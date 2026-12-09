@@ -45,8 +45,9 @@ export function parseInfoResult(
       const pureRoleMatch = roleName.match(/(?:^\d+号-)?(.+)$/);
       const pureRole = pureRoleMatch ? pureRoleMatch[1] : "";
       if (pureRole) {
+        const escapedRole = pureRole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         clean = clean.replace(
-          new RegExp(`^${pureRole}\\s*[（(]\\d+号[）)]\\s*`, "g"),
+          new RegExp(`^${escapedRole}\\s*[（(]\\d+号[）)]\\s*`, "g"),
           ""
         );
       }

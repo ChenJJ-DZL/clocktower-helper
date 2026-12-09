@@ -47,7 +47,7 @@ let installed = false;
  *      因此**调用顺序（ensureHost 前后）完全不影响**。
  * ⚠️ `renderDialog` 这个「经 effect 中转」的间接层已彻底删除，禁止恢复。
  */
-let dialogState: DialogState = null;
+let dialogQueue: Array<Exclude<DialogState, null>> = [];
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -58,7 +58,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 function getSnapshot(): DialogState {
-  return dialogState;
+  return dialogQueue[0] ?? null;
 }
 
 /** SSR / 首帧占位：弹窗只在客户端可能非空 */
@@ -66,8 +66,13 @@ function getServerSnapshot(): DialogState {
   return null;
 }
 
-function setDialog(next: DialogState): void {
-  dialogState = next;
+function enqueueDialog(next: Exclude<DialogState, null>): void {
+  dialogQueue = [...dialogQueue, next];
+  for (const listener of listeners) listener();
+}
+
+function shiftDialog(): void {
+  dialogQueue = dialogQueue.slice(1);
   for (const listener of listeners) listener();
 }
 
@@ -81,7 +86,7 @@ function DialogHost() {
       <GenericAlertModal
         title={dialog.title}
         message={dialog.message}
-        onClose={() => setDialog(null)}
+        onClose={() => shiftDialog()}
       />
     );
   }
@@ -93,12 +98,15 @@ function DialogHost() {
       confirmLabel={dialog.confirmLabel}
       cancelLabel={dialog.cancelLabel}
       onConfirm={() => {
-        dialog.onConfirm();
-        setDialog(null);
+        const cb = dialog.onConfirm;
+        // 先出队再执行回调，避免回调内触发的 showAlert/showConfirm 被随后清掉
+        shiftDialog();
+        cb();
       }}
       onCancel={() => {
-        dialog.onCancel?.();
-        setDialog(null);
+        const cb = dialog.onCancel;
+        shiftDialog();
+        cb?.();
       }}
     />
   );
@@ -114,8 +122,8 @@ function ensureHost() {
 
 export function showAlert(message: string, title?: string) {
   ensureHost();
-  // ⭐ 直接落 store：mount 前调用也不会丢（DialogHost 挂载时即读到本值）
-  setDialog({ kind: "alert", title, message });
+  // ⭐ 直接入队：mount 前调用也不会丢（DialogHost 挂载时即读到队首）
+  enqueueDialog({ kind: "alert", title, message });
 }
 
 export function showConfirm(options: {
@@ -127,7 +135,7 @@ export function showConfirm(options: {
   onCancel?: () => void;
 }) {
   ensureHost();
-  setDialog({ kind: "confirm", ...options });
+  enqueueDialog({ kind: "confirm", ...options });
 }
 
 export function installNativeDialogShim() {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Role, Seat } from "../../../app/data";
 import {
   type CharacterWikiDetails,
+  ensureCharacterWikiLoaded,
   getCharacterWikiDetails,
 } from "../../utils/characterWikiLookup";
 import { getCharadeDisplayRole } from "../../utils/charadeDisplay";
@@ -37,6 +38,18 @@ export function IdentityShowcaseModal({
 
   // 防窥遮罩状态：默认开启防窥状态，切换座位时自动恢复防窥
   const [isMasked, setIsMasked] = useState(true);
+  const [wikiReady, setWikiReady] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void ensureCharacterWikiLoaded().then((ok) => {
+      if (!cancelled && ok) setWikiReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   // 当 initialSeatId 变化时定位到指定座位
   useEffect(() => {
@@ -68,7 +81,7 @@ export function IdentityShowcaseModal({
   const wikiDetails: CharacterWikiDetails | null = useMemo(() => {
     if (!displayRole) return null;
     return getCharacterWikiDetails(displayRole);
-  }, [displayRole]);
+  }, [displayRole, wikiReady]);
 
   // 切换上一位（额外保险：切换后始终以防窥状态显示）
   const handlePrev = useCallback(() => {

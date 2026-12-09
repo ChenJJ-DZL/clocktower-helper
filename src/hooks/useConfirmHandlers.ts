@@ -258,17 +258,12 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
       setCurrentModal(null);
 
       const targetSeat = seats.find((s) => s.id === targetId);
-      const isGood =
-        targetSeat?.role &&
-        ["townsfolk", "outsider"].includes(targetSeat.role.type);
+      const isGood = targetSeat ? !isEvil(targetSeat) : false;
+
+      const isNightPhase =
+        gamePhase === "firstNight" || gamePhase === "night";
 
       if (isGood) {
-        /**
-         * 🌙 月之子结算日志（2026-10-22 用户要求补全文案）。
-         * 官方：「你要**公开**选择一名存活的玩家。如果他是善良的，在当晚他会死亡。」
-         * ⇒ 日志写「谁选了谁 + 结果」，但**不写目标阵营**（阵营由玩家自己从死亡与否推断，
-         *   说书人日志不该把答案直接摆出来）。
-         */
         addLog(
           `${sourceId + 1}号(月之子) 公开选择 ${targetId + 1}号：该玩家在当晚死亡`
         );
@@ -276,7 +271,7 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
           onAfterKill: (latestSeats: Seat[]) => {
             onResolve?.(latestSeats);
             moonchildChainPendingRef.current = false;
-            if (!moonchildChainPendingRef.current) {
+            if (!moonchildChainPendingRef.current && isNightPhase && !onResolve) {
               continueToNextAction();
             }
           },
@@ -287,14 +282,16 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
         );
         moonchildChainPendingRef.current = false;
         onResolve?.();
-        if (!moonchildChainPendingRef.current) {
+        if (!moonchildChainPendingRef.current && isNightPhase && !onResolve) {
           continueToNextAction();
         }
       }
     },
     [
       currentModal,
+      gamePhase,
       seats,
+      isEvil,
       killPlayer,
       continueToNextAction,
       addLog,
@@ -378,11 +375,15 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
 
     if (outcome.losingAlignment === "evil") {
       // 呆瓜自身已被转为邪恶 ⇒ 选中邪恶时落败的是**邪恶**阵营（官方「你的阵营」）
+      const reason = "呆瓜（邪恶阵营）选中邪恶玩家，善良阵营获胜";
       addLog(
         `${sourceId + 1}号(呆瓜) 选择${target.id + 1}号（邪恶）；呆瓜属邪恶阵营 ⇒ 邪恶阵营落败，善良获胜`
       );
+      victoryRef.current = { winner: "good", reason };
       setWinResult("good");
+      setWinReason(reason);
       setGamePhase("gameOver");
+      setCurrentModal({ type: "GAME_OVER", data: null });
       return;
     }
 
@@ -400,7 +401,9 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
     setKlutzChoiceTarget,
     addLog,
     setWinResult,
+    setWinReason,
     setGamePhase,
+    victoryRef,
   ]);
 
   const confirmStorytellerDeath = useCallback(

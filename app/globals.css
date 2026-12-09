@@ -956,33 +956,9 @@ body > * {
   color: var(--green);
 }
 
-.theme-modern .text-cyan-100,
-.theme-modern .text-cyan-200 {
-  color: #0e7490;
-}
-
-.theme-modern .text-amber-100,
-.theme-modern .text-amber-200,
-.theme-modern .text-amber-300 {
-  color: var(--orange);
-}
-
-.theme-modern .text-rose-100,
-.theme-modern .text-rose-200 {
-  color: var(--red);
-}
-
-.theme-modern .text-purple-100,
-.theme-modern .text-purple-200 {
-  color: var(--purple);
-}
-
 .theme-modern .text-indigo-100,
 .theme-modern .text-indigo-200,
 .theme-modern .text-indigo-300,
-.theme-modern .text-violet-100,
-.theme-modern .text-violet-200,
-.theme-modern .text-violet-300,
 .theme-modern .text-blue-100,
 .theme-modern .text-blue-200 {
   color: var(--ink-600);
@@ -1362,12 +1338,19 @@ body > * {
   box-shadow: none !important; /* 除按钮外不允许有投影（2026-10-15） */
 }
 
-/* 无障碍：系统减弱动效时关闭 transition */
+/* 无障碍：系统减弱动效时关闭 transition 与关键帧动画 */
 @media (prefers-reduced-motion: reduce) {
   .theme-modern .seat-token,
   .theme-modern .btn-arcane-primary,
   .theme-modern .btn-arcane-info {
     transition: none;
+  }
+  .theme-modern button:active:not(:disabled),
+  .theme-modern .seat-node:active .seat-token,
+  .theme-modern [data-testid^="script-card-"]:active,
+  .theme-modern .theme-capsule-btn:active,
+  .theme-modern .seat-token.dead-cracked {
+    animation: none !important;
   }
 }
 
@@ -1399,21 +1382,21 @@ body > * {
 /* ── 特效 1：水墨微物理湮染触感（生宣吸墨浸润涟漪 160ms，干脆利落） ── */
 @keyframes washiInkRipple {
   0% {
-    transform: scale(0.97);
+    scale: 0.97;
     box-shadow: 0 0 0 0 rgba(166, 75, 42, 0.4);
   }
   40% {
-    transform: scale(0.985);
+    scale: 0.985;
     box-shadow: 0 0 0 6px rgba(166, 75, 42, 0.16);
   }
   100% {
-    transform: scale(1);
+    scale: 1;
     box-shadow: 0 0 0 14px rgba(166, 75, 42, 0);
   }
 }
 
 .theme-modern button:active:not(:disabled),
-.theme-modern .seat-node:active,
+.theme-modern .seat-node:active .seat-token,
 .theme-modern [data-testid^="script-card-"]:active,
 .theme-modern .theme-capsule-btn:active {
   animation: washiInkRipple 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
@@ -1479,7 +1462,6 @@ body > * {
 .theme-classic .btn-arcane-primary,
 .theme-classic .btn-arcane-info {
   animation: none;
-  background-image: none;
 }
 
 /* 🎭 伪装配置提示渐入渐出动画（持续2.7秒，逐渐浮现+逐渐消失，无按钮） */

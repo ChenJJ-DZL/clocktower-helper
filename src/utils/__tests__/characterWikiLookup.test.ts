@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { getCharacterWikiDetails } from "../characterWikiLookup";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  ensureCharacterWikiLoaded,
+  getCharacterWikiDetails,
+} from "../characterWikiLookup";
+
+beforeAll(async () => {
+  await ensureCharacterWikiLoaded();
+});
 
 describe("角色百科官方详情解析 (getCharacterWikiDetails) 测试", () => {
   const poppygandaRoleIds = [

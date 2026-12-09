@@ -81,6 +81,8 @@ export function InfoResultModal({
     <ModalWrapper
       title={`${roleName} - 结果`}
       onClose={() => {}}
+      hideClose={true}
+      closeOnOverlayClick={false}
       size="fullscreen90"
       className="w-[90vw] h-[90vh]"
       footer={
@@ -142,8 +144,7 @@ export function InfoResultModal({
 
           {storytellerFacing && (
             <div className="text-xs sm:text-sm text-amber-300 bg-amber-950/40 rounded-xl p-3 border border-amber-500/50 mt-4">
-              🎙️
-              本页为**说书人专用**（军团代操作）：含真值与全员信息，请勿展示给玩家。
+              🎙️ 本页为<strong>说书人专用</strong>（军团代操作）：含真值与全员信息，请勿展示给玩家。
             </div>
           )}
         </div>

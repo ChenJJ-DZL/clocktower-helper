@@ -496,12 +496,6 @@ export async function executeViaNewEngine(
     activeFabled: (context as any).activeFabled ?? null,
   };
 
-  // 🌙 本角色**已经**被唤醒过 ⇒ 记进本夜集合（供之后行动的角色统计）。
-  //   与能力是否生效无关（官方：被叫起来就算「被唤醒」）。
-  if (currentActorId >= 0) {
-    context.wokenThisNight?.add(currentActorId);
-  }
-
   // 🎭 能力继承路由（SST：utils/grantedAbilityHelper）
   //   小精灵/哲学家「角色不变、能力叠加」——原角色不在场时由继承者顶上其行动槽。
   //   ⚠️ 2026-09-20：此前这里硬编码 `role.id === "pixie"`，哲学家无法走通。
@@ -516,6 +510,11 @@ export async function executeViaNewEngine(
     context.nightInfo?.effectiveRole?.name || actorSeat?.role?.name || roleId;
   const seatPrefix = actorId >= 0 ? `${actorId + 1}号-` : "";
   const roleName = `${seatPrefix}${rawRoleName.replace(/^\d+号[-_]/, "")}`;
+  const playerFacingRoleObj =
+    context.nightInfo?.playerFacingRole ?? getPlayerFacingRole(actorSeat);
+  const playerFacingRoleLabel = playerFacingRoleObj?.name
+    ? seatPrefix + String(playerFacingRoleObj.name).replace(/^\d+号[-_]/, "")
+    : roleName;
 
   const middlewareContext = {
     snapshot: gameStateSnapshot,
@@ -618,12 +617,7 @@ export async function executeViaNewEngine(
           .map((id) => `${id + 1}号`)
           .join("和");
         const resultText = abilityResult ? "有恶魔" : "没有恶魔";
-        const corruptionTag = isCorrupted
-          ? isVortox
-            ? "【涡流干扰·信息必假】"
-            : "【受中毒/醉酒干扰】"
-          : "";
-        actionDescription = `${roleName}${corruptionTag}探查【${targetLabels}】：${resultText}`;
+        actionDescription = `${playerFacingRoleLabel}探查【${targetLabels}】：${resultText}`;
       }
 
       // 男爵：纯被动设置角色，不唤醒且不弹窗，直接推进
@@ -938,26 +932,13 @@ export async function executeViaNewEngine(
             ? "⚠️ 场上有存活的亡魂，请将亡魂与邪恶玩家共同唤醒并在场监督。"
             : undefined;
 
-        const combinedNotes = [
-          // ⚠️ 干扰提示必须按**成因**分语义（2026-10-20 用户质询）：
-          //   · 醉酒/中毒：官方「能力可能不生效」——效果可能被取消；
-          //   · 涡流在场：官方「信息**一定**是错误的」——能力生效，产出必假。
-          //   旧实现一刀切写「醉酒/中毒状态，能力可能不生效」，在纯涡流局
-          //   （无人醉毒）里是假话 + 语义反了。本条只进说书人操作页
-          //   （findPlayerViewLeaks 词表已禁「能力可能不生效」入玩家页）。
-          isCorrupted
-            ? isVortox
-              ? "涡流在场：该角色的信息必定错误（哪怕其醉酒/中毒，信息也一定错误）"
-              : "该角色处于醉酒/中毒状态，能力可能不生效"
-            : null,
-          wraithNote,
-        ].filter(Boolean);
+        const combinedNotes = [wraithNote].filter(Boolean);
 
         // 执行后需要 UI 确认，不要自动跳过
         context.setCurrentModal({
           type: "NIGHT_ACTION_CONFIRM",
           data: {
-            roleName,
+            roleName: isLegionActor ? roleName : playerFacingRoleLabel,
             actionDescription: mergedActionDesc,
             targetDescriptions: mergedTargets,
             extraNote:
@@ -1131,7 +1112,7 @@ export async function executeViaNewEngine(
         context.setCurrentModal({
           type: "NIGHT_ACTION_CONFIRM",
           data: {
-            roleName,
+            roleName: playerFacingRoleLabel,
             roleId,
             actionDescription,
             targetDescriptions,
@@ -1546,7 +1527,7 @@ export async function executeViaNewEngine(
         context.setCurrentModal({
           type: "NIGHT_ACTION_CONFIRM",
           data: {
-            roleName: `${roleName}（双子告知）`,
+            roleName: `${playerFacingRoleLabel}（双子告知）`,
             actionDescription: `👥【双子告知】请先告知${actorId + 1}号玩家：\n${evilTwinSeat.id + 1}号是镜像双子！`,
             targetDescriptions: [
               `【双子告知】${evilTwinSeat.id + 1}号是镜像双子`,
@@ -1567,6 +1548,9 @@ export async function executeViaNewEngine(
     }
 
     // ============ 非预览模式：执行完整管道 ============
+    if (actorId !== undefined && actorId >= 0) {
+      context.wokenThisNight?.add(actorId);
+    }
     console.log(
       `[executeViaNewEngine] FULL EXECUTION for ${roleId}, targets:`,
       context.selectedTargets
@@ -1694,7 +1678,6 @@ export async function executeViaNewEngine(
 
     if (syncedSeats.length > 0) {
       syncedSeats = checkAndUpdatePixieAbility(syncedSeats, context.addLog);
-      context.setSeats(syncedSeats);
       // 🔧 补调 setDeadThisNight：新引擎管道（imp.ability 等）只设 markedForDeath → isDead，
       //   不调 killPlayer 也不记录 deadThisNight，导致天亮报告永远"平安夜"、
       //   送葬者技能失效。此处比较 prev / new isDead，对新增死亡补记。
@@ -1707,6 +1690,140 @@ export async function executeViaNewEngine(
           if (!newlyDead.includes(newSeat.id)) newlyDead.push(newSeat.id);
         }
       });
+
+      // 👵 祖母连带死亡处理：如果死者是恶魔击杀的孙子，祖母连带暴毙
+      if (isDemonActor && newlyDead.length > 0) {
+        for (const deadId of [...newlyDead]) {
+          const grandmaDeaths = resolveGrandmotherChainDeaths(
+            syncedSeats as any,
+            deadId,
+            true
+          );
+          for (const gid of grandmaDeaths) {
+            if (!newlyDead.includes(gid)) {
+              newlyDead.push(gid);
+              syncedSeats = syncedSeats.map((s) =>
+                s.id === gid
+                  ? {
+                      ...s,
+                      isDead: true,
+                      markedForDeath: true,
+                      diedAtNight: context.nightCount,
+                      killedBy: "grandmother_chain",
+                      deathSource: "grandmother_chain",
+                      statusDetails: [
+                        ...(s.statusDetails ?? []),
+                        `孙子${deadId + 1}号被恶魔杀死`,
+                      ],
+                    }
+                  : s
+              );
+              context.addLog(
+                `👵 祖母连带死亡：${gid + 1}号祖母因孙子${deadId + 1}号被恶魔杀死而连带暴毙`
+              );
+            }
+          }
+        }
+      }
+
+      // 收集死亡触发唤醒 & 不可变标记 hasAbilityEvenDead / 红唇女郎继承 / 一次性消耗标记
+      const deathWakeupsToEnqueue: Array<{ seatId: number; roleId: string }> = [];
+      const selfDeadTriggerIds = new Set<number>();
+      if (newlyDead.length > 0 && context.enqueueDeathTriggeredIfNeeded) {
+        for (const id of newlyDead) {
+          const deadSeat = syncedSeats.find((s) => s.id === id);
+          if (!deadSeat) continue;
+          const wakeups = resolveDeathEventWakeups(
+            syncedSeats,
+            id,
+            deadSeat.role?.id
+          );
+          for (const w of wakeups) {
+            if (w.reason === "self") selfDeadTriggerIds.add(w.seatId);
+            deathWakeupsToEnqueue.push({ seatId: w.seatId, roleId: w.roleId });
+          }
+        }
+      }
+
+      // 💄 红唇女郎继承恶魔：若恶魔死亡且死后存活玩家≥4（排除旅行者），红唇女郎立刻变成恶魔
+      const deadDemon = newlyDead.find((id) => {
+        const seat = syncedSeats.find((s) => s.id === id);
+        return seat?.role?.type === "demon" && !seat.isDemonSuccessor;
+      });
+      let scarletWomanSuccessor: { swId: number; demonRoleId: string; demonRoleName: string } | null = null;
+      if (deadDemon != null) {
+        const aliveNonTravelers = syncedSeats.filter(
+          (s) => isSeatAlive(s) && s.role?.type !== "traveler"
+        ).length;
+        const swSeat = syncedSeats.find(
+          (s) =>
+            s.role?.id === "scarlet_woman" &&
+            isSeatAlive(s) &&
+            !s.isDrunk &&
+            !s.isPoisoned
+        );
+        if (aliveNonTravelers >= 4 && swSeat) {
+          const deadDemonSeat = syncedSeats.find((s) => s.id === deadDemon);
+          scarletWomanSuccessor = {
+            swId: swSeat.id,
+            demonRoleId: deadDemonSeat?.role?.id || "imp",
+            demonRoleName: deadDemonSeat?.role?.name || "小恶魔",
+          };
+        }
+      }
+
+      // 同步 isGoodTwin / 一次性夜间能力消耗 / selfDeadTrigger hasAbilityEvenDead（全不可变更新后再统一 setSeats）
+      const goodTwinSeatIdFromPair =
+        evilTwinPair != null
+          ? (evilTwinPair.goodSeatId ?? evilTwinPair.goodId)
+          : null;
+      syncedSeats = syncedSeats.map((s) => {
+        let nextSeat: any = s;
+        if (selfDeadTriggerIds.has(s.id) && !nextSeat.hasAbilityEvenDead) {
+          nextSeat = { ...nextSeat, hasAbilityEvenDead: true };
+        }
+        if (scarletWomanSuccessor && s.id === scarletWomanSuccessor.swId) {
+          nextSeat = {
+            ...nextSeat,
+            role: {
+              ...(nextSeat.role ?? {}),
+              id: scarletWomanSuccessor.demonRoleId,
+              name: scarletWomanSuccessor.demonRoleName,
+              type: "demon",
+            },
+            roleId: scarletWomanSuccessor.demonRoleId,
+            isDemonSuccessor: true,
+          };
+        }
+        if (goodTwinSeatIdFromPair != null) {
+          nextSeat = { ...nextSeat, isGoodTwin: s.id === goodTwinSeatIdFromPair };
+        }
+        if (actorId !== undefined && actorId >= 0 && s.id === actorId) {
+          if (roleId.trim() === "juggler") {
+            nextSeat = {
+              ...nextSeat,
+              jugglerNightSettled: true,
+              hasUsedNightAbility: true,
+            };
+          }
+          if (seatHasAcquiredAbility(nextSeat, roleId)) {
+            const consumed: string[] = Array.isArray(nextSeat.inheritedAbilityConsumed)
+              ? nextSeat.inheritedAbilityConsumed
+              : [];
+            nextSeat = {
+              ...nextSeat,
+              ...(nextSeat.role?.id === "pixie" ? { pixieAbilityUsed: true } : {}),
+              inheritedAbilityConsumed: consumed.includes(roleId)
+                ? consumed
+                : [...consumed, roleId],
+            };
+          }
+        }
+        return nextSeat as Seat;
+      });
+
+      context.setSeats(syncedSeats);
+
       if (newlyDead.length > 0 && context.setDeadThisNight) {
         context.setDeadThisNight((prev: number[]) => {
           const set = new Set(prev);
@@ -1714,38 +1831,9 @@ export async function executeViaNewEngine(
           return Array.from(set);
         });
       }
-      // 🔧 守鸦人修复：恶魔杀守鸦人后动态插入新引擎觉醒节点
-      //   （W8.10.5 把守鸦人改为 deathTriggered 条件入队，但夜间开始生成队列时
-      //    守鸦人还活着 → 被过滤；小恶魔正常杀人路径又未调用入队函数，
-      //    导致守鸦人被恶魔杀后永远不觉醒。此处对 newlyDead 中守鸦人补调。）
-      if (newlyDead.length > 0 && context.enqueueDeathTriggeredIfNeeded) {
-        for (const id of newlyDead) {
-          const deadSeat = syncedSeats.find((s) => s.id === id);
-          if (!deadSeat) continue;
-          /**
-           * ⭐ 2026-09-21：统一走**死亡事件分发器**（SST `resolveDeathEventWakeups`）。
-           *   一次覆盖两类，且**不再**在调用点判断角色名：
-           *     ① 自己死亡触发（`triggerTiming` 含 ON_DEATH）：守鸦人/农夫/报丧女妖/
-           *        月之子/瘟疫医生/心上人/理发师/贤者/帽匠…
-           *     ② 他人死亡订阅（`deathEventWatch`）：唱诗男孩（订阅国王）
-           *
-           * ⚠️ 原为硬编码 `=== "ravenkeeper"`（P1-10 修）⇒ 再退化成散落白名单就麻烦了。
-           */
-          const wakeups = resolveDeathEventWakeups(
-            syncedSeats,
-            id,
-            deadSeat.role?.id
-          );
-          for (const w of wakeups) {
-            const target = syncedSeats.find((s) => s.id === w.seatId);
-            if (!target) continue;
-            // 🔧 `hasAbilityEvenDead` 只给「自己死亡触发」的**死者**设置：
-            //   让下方 continueToNextAction(syncedSeats) 的 latestSeats 含该标记，
-            //   否则 nightInfo.seat 的 isDead=true + 无标记 → preProcessAbility blocked → 永不行动。
-            //   （订阅类座位是**存活**的，无需该标记。）
-            if (w.reason === "self") target.hasAbilityEvenDead = true;
-            context.enqueueDeathTriggeredIfNeeded(w.seatId, w.roleId);
-          }
+      if (deathWakeupsToEnqueue.length > 0 && context.enqueueDeathTriggeredIfNeeded) {
+        for (const w of deathWakeupsToEnqueue) {
+          context.enqueueDeathTriggeredIfNeeded(w.seatId, w.roleId);
         }
       }
 
@@ -1787,90 +1875,16 @@ export async function executeViaNewEngine(
         }
       }
 
-      // 👵 祖母连带死亡处理：如果死者是恶魔击杀的孙子，祖母连带暴毙
-      if (isDemonActor && newlyDead.length > 0) {
-        for (const deadId of [...newlyDead]) {
-          const grandmaDeaths = resolveGrandmotherChainDeaths(
-            syncedSeats as any,
-            deadId,
-            true
-          );
-          for (const gid of grandmaDeaths) {
-            if (!newlyDead.includes(gid)) {
-              newlyDead.push(gid);
-              syncedSeats = syncedSeats.map((s) =>
-                s.id === gid
-                  ? {
-                      ...s,
-                      isDead: true,
-                      markedForDeath: true,
-                      diedAtNight: context.nightCount,
-                      killedBy: "grandmother_chain",
-                      deathSource: "grandmother_chain",
-                      statusDetails: [
-                        ...(s.statusDetails ?? []),
-                        `孙子${deadId + 1}号被恶魔杀死`,
-                      ],
-                    }
-                  : s
-              );
-              context.addLog(
-                `👵 祖母连带死亡：${gid + 1}号祖母因孙子${deadId + 1}号被恶魔杀死而连带暴毙`
-              );
-            }
-          }
-        }
-      }
-
-      // 💄 红唇女郎继承恶魔：若恶魔死亡且死后存活玩家≥4（排除旅行者），红唇女郎立刻变成恶魔
-      const deadDemon = newlyDead.find((id) => {
-        const seat = syncedSeats.find((s) => s.id === id);
-        return seat?.role?.type === "demon" && !seat.isDemonSuccessor;
-      });
       if (deadDemon != null) {
-        const aliveNonTravelers = syncedSeats.filter(
-          (s) => isSeatAlive(s) && s.role?.type !== "traveler"
-        ).length;
-        const swSeat = syncedSeats.find(
-          (s) =>
-            s.role?.id === "scarlet_woman" &&
-            isSeatAlive(s) &&
-            !s.isDrunk &&
-            !s.isPoisoned
-        );
-        if (aliveNonTravelers >= 4 && swSeat) {
-          const deadDemonSeat = syncedSeats.find((s) => s.id === deadDemon);
-          const demonRoleId = deadDemonSeat?.role?.id || "imp";
-          const demonRoleName = deadDemonSeat?.role?.name || "小恶魔";
-          syncedSeats = syncedSeats.map((s) =>
-            s.id === swSeat.id
-              ? {
-                  ...s,
-                  role: {
-                    ...(s.role ?? {}),
-                    id: demonRoleId,
-                    name: demonRoleName,
-                    type: "demon",
-                  },
-                  roleId: demonRoleId,
-                  isDemonSuccessor: true,
-                }
-              : s
-          );
+        if (scarletWomanSuccessor) {
           context.addLog(
-            `💄 红唇女郎（${swSeat.id + 1}号）继承为新的恶魔【${demonRoleName}】，游戏继续！`
+            `💄 红唇女郎（${scarletWomanSuccessor.swId + 1}号）继承为新的恶魔【${scarletWomanSuccessor.demonRoleName}】，游戏继续！`
           );
         } else if (context.checkGameOver) {
           context.checkGameOver(syncedSeats, deadDemon, false);
           context.addLog(`⚔️ 恶魔 ${deadDemon + 1} 号死亡，触发胜负判定`);
         }
       } else if (newlyDead.length > 0 && context.checkGameOver) {
-        /**
-         * ⭐ 2026-10-21 补：官方「仅剩 2 名玩家存活 ⇒ 邪恶胜」。
-         *   此前这段只在「死者里有恶魔」时判终局 —— 恶魔活着把人杀光时**永不终局**。
-         *   5 人局 E2E 实测：4 死 1 活（恶魔）仍显示对局继续，12 个昼夜都不结束。
-         *   判据交给 checkGameOver（内部按官方四条算），这里只负责「死亡落库后立刻问一次」。
-         */
         const aliveAfterNight = syncedSeats.filter(
           (s: any) => s.role && s.isDead !== true
         ).length;
@@ -2022,9 +2036,6 @@ export async function executeViaNewEngine(
         const goodSeatId = evilTwinPair.goodSeatId ?? evilTwinPair.goodId;
         const evilSeatId = evilTwinPair.evilSeatId ?? evilTwinPair.evilId;
         if (goodSeatId != null) {
-          syncedSeats.forEach((s) => {
-            s.isGoodTwin = s.id === goodSeatId;
-          });
           if (context.dispatch) {
             context.dispatch({
               type: "UPDATE_STATE",
@@ -2064,19 +2075,13 @@ export async function executeViaNewEngine(
             },
           });
         }
-        // 🧠 被洗脑玩家的独立行动节点：给目标座位打上"当夜待送达"的洗脑告知标记。
-        //    用夜号做夜限（cerenovusNoticeNight），换夜后自动失效，无需清理逻辑。
-        //    目标自身有夜间技能 → 该技能节点即为他的步骤，告知合并渲染；
-        //    目标没有任何夜间信息 → nightInfoAdapter 产出「得知自己被洗脑」合成节点，
-        //    避免空步骤被安全网自动跳过而丢信息。
+        syncedSeats = syncedSeats.map((s) =>
+          s.id === cerenovusRes.targetId
+            ? ({ ...s, cerenovusNoticeNight: context.nightCount } as Seat)
+            : s
+        );
         if (context.setSeats) {
-          context.setSeats((prev: Seat[]) =>
-            prev.map((s) =>
-              s.id === cerenovusRes.targetId
-                ? ({ ...s, cerenovusNoticeNight: context.nightCount } as Seat)
-                : s
-            )
-          );
+          context.setSeats(syncedSeats);
         }
         // ⭐⭐ 2026-09-24（用户实测复报「洗脑后缺少唤醒被洗脑者的环节」，参考镜像双子流程）：
         //   把被洗脑者作为**独立节点**插进本夜唤醒队列，**紧跟洗脑师当前步骤之后**。
@@ -2391,15 +2396,16 @@ export async function executeViaNewEngine(
         (context.gamePhase === "firstNight" || context.nightCount === 1) &&
         evilTwinSeat &&
         isGoodTwin(actorId);
+      const effectiveDisplayInfo = displayInfo ? { ...displayInfo } : displayInfo;
       if (isGoodTwinActor && evilTwinSeat) {
         const twinNotice = `【双子告知】${evilTwinSeat.id + 1}号是镜像双子`;
         if (customResultText) {
           if (!customResultText.includes(twinNotice)) {
             customResultText = `${twinNotice}\n${customResultText}`;
           }
-        } else if (displayInfo?.log) {
-          if (!displayInfo.log.includes(twinNotice)) {
-            displayInfo.log = `${twinNotice}\n${displayInfo.log}`;
+        } else if (effectiveDisplayInfo?.log) {
+          if (!effectiveDisplayInfo.log.includes(twinNotice)) {
+            effectiveDisplayInfo.log = `${twinNotice}\n${effectiveDisplayInfo.log}`;
           }
         } else {
           customResultText = twinNotice;
@@ -2424,16 +2430,10 @@ export async function executeViaNewEngine(
        *   3. 角色名前缀改用 playerFacingRole（疯子 → 其假恶魔名）。
        * 说书人控制台与日志仍使用真实 roleName（见上方 addLog 分支），真相不丢。
        */
-      const playerFacingRoleObj =
-        context.nightInfo?.playerFacingRole ?? getPlayerFacingRole(actorSeat);
-      const playerFacingRoleLabel = playerFacingRoleObj?.name
-        ? seatPrefix +
-          String(playerFacingRoleObj.name).replace(/^\d+号[-_]/, "")
-        : roleName;
       const rawResultText =
-        (displayInfo as any).playerFacingLog ||
+        (effectiveDisplayInfo as any).playerFacingLog ||
         customResultText ||
-        displayInfo.log ||
+        effectiveDisplayInfo.log ||
         (guideInfo
           ? `${playerFacingRoleLabel}获得信息：${guideInfo}`
           : "技能已执行");
@@ -2451,11 +2451,11 @@ export async function executeViaNewEngine(
           : typeof resultContext.meta.abilityResult === "number" ||
               typeof resultContext.meta.abilityResult === "boolean"
             ? resultContext.meta.abilityResult
-            : Array.isArray((displayInfo as any)?.targetIds) &&
-                (displayInfo as any).targetIds.length > 0
-              ? (displayInfo as any).targetIds
-              : (displayInfo as any)?.targetId != null
-                ? [(displayInfo as any).targetId]
+            : Array.isArray((effectiveDisplayInfo as any)?.targetIds) &&
+                (effectiveDisplayInfo as any).targetIds.length > 0
+              ? (effectiveDisplayInfo as any).targetIds
+              : (effectiveDisplayInfo as any)?.targetId != null
+                ? [(effectiveDisplayInfo as any).targetId]
                 : (context.selectedTargets ?? []);
       const corruptedMask = maskCorruptedResult(rawResultText, trueValue);
       const resultText = corruptedMask
@@ -2478,7 +2478,7 @@ export async function executeViaNewEngine(
       const isLegionResult =
         roleId === "legion" || (actorSeat as any)?.role?.id === "legion";
       const finalResultText = isLegionResult
-        ? (displayInfo as any).log || customResultText || "技能已执行"
+        ? (effectiveDisplayInfo as any).log || customResultText || "技能已执行"
         : resultText;
 
       const infoSynced = syncedSeats.length > 0 ? syncedSeats : undefined;
@@ -2507,7 +2507,7 @@ export async function executeViaNewEngine(
            * ⚠️ 玩家视角永不渲染该字段。
            */
           storytellerCorrection:
-            (displayInfo as any).storytellerCorrection ?? undefined,
+            (effectiveDisplayInfo as any).storytellerCorrection ?? undefined,
           onNext: () => {
             context.setCurrentModal(null);
             context.continueToNextAction(infoSynced);
@@ -2525,28 +2525,6 @@ export async function executeViaNewEngine(
     // 标记能力已使用
     if (actorId !== undefined && actorId >= 0) {
       context.markAbilityUsed(roleId, actorId);
-      const actorSeat = syncedSeats.find((s) => s.id === actorId);
-      if (actorSeat && roleId === "juggler") {
-        (actorSeat as any).jugglerNightSettled = true;
-        (actorSeat as any).hasUsedNightAbility = true;
-      }
-      // 🎭 继承者代打后须标记「该继承来的能力已消耗」（一次性语义）
-      //   SST：utils/grantedAbilityHelper::isInheritedAbilityConsumed 会读这些标记，
-      //   避免队列层反复把一次性能力排进后续夜晚（空唤醒）。
-      //   ⚠️ 2026-09-20：此前只认 pixie；现泛化到所有继承型角色（含哲学家）。
-      if (actorSeat && seatHasAcquiredAbility(actorSeat, roleId)) {
-        if (actorSeat.role?.id === "pixie") {
-          (actorSeat as any).pixieAbilityUsed = true;
-        }
-        const consumed: string[] = Array.isArray(
-          (actorSeat as any).inheritedAbilityConsumed
-        )
-          ? (actorSeat as any).inheritedAbilityConsumed
-          : [];
-        if (!consumed.includes(roleId)) {
-          (actorSeat as any).inheritedAbilityConsumed = [...consumed, roleId];
-        }
-      }
     }
 
     return true;

@@ -241,13 +241,22 @@ export function pickFakeTargets(
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   const picked = shuffled.slice(0, Math.min(count, shuffled.length));
-  // 极端情况（可用座位不足）：硬保证与真值不同
+  // 极端情况（可用座位不足）：硬保证与真值不同且不越界
   if (
     picked.length > 0 &&
     picked.length === trueTargetIds.length &&
     picked.every((id, idx) => id === trueTargetIds[idx])
   ) {
-    picked[0] = trueTargetIds[0] === picked[0] ? picked[0] + 1 : picked[0];
+    const altPool = (candidateSeatIds ?? []).filter(
+      (id) => !trueTargetIds.includes(id)
+    );
+    if (altPool.length > 0) {
+      picked[0] = altPool[0];
+    } else if (picked[0] > 0) {
+      picked[0] = picked[0] - 1;
+    } else {
+      picked[0] = picked[0] + 1;
+    }
   }
   return picked;
 }
@@ -313,8 +322,9 @@ export function rewriteTextWithFakeValue(
     const t = String(trueValue ?? "");
     const f = String(fakeValue ?? "");
     if (!t) return text;
+    const escapedT = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // 只替换"独立数字"（避免把座位号里的数字也换掉，如 "3号"→ 保留）
-    return text.replace(new RegExp(`(?<![0-9号])${t}(?![0-9])`, "g"), f);
+    return text.replace(new RegExp(`(?<![0-9号])${escapedT}(?![0-9号])`, "g"), f);
   }
   if (kind === "boolean") {
     const fake = Boolean(fakeValue);
@@ -560,11 +570,15 @@ export function buildCorruptedInfoPlayerText(input: {
           input.displayInfo,
           input.selectedTargets ?? []
         );
+  const resolvedTrueValue =
+    typeof input.trueValue === "number" || typeof input.trueValue === "boolean"
+      ? input.trueValue
+      : trueTargets;
   const masked = buildCorruptedInfoMask({
     roleId: input.roleId,
     roleName: input.roleName,
     truthText: input.truthText,
-    trueValue: trueTargets,
+    trueValue: resolvedTrueValue,
     actorSeatId: input.actorSeatId,
     nightCount: input.nightCount,
     candidateSeatIds: input.candidateSeatIds,

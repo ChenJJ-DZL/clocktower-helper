@@ -1,5 +1,34 @@
 # 更新日志
 
+## W12.9.1 — 全量代码审查（P0–P3）综合修复、UI 胶水层测试加固与首屏体积瘦身（2026-12-09）
+
+### 一、P0 核心安全、交互与状态流修复
+1. **私密防窥与玩家视角脱敏**：
+   - `GlobalPrivacyShield` 通过 Portal 挂至 `document.body` 最高层级（`role="dialog"`、`aria-modal="true"`），禁用遮罩点击与 `Space` 误解锁；
+   - `GameStage` 为控制台角色泄密日志加上 `!isPrivacyShieldActive` 守卫；`NightActionConfirmModal` 将 `useMemo` 移至早返回前并剥除对白/提示中的受干扰标签；
+   - `InfoResultModal` 禁用了误触关闭并清理原始 Markdown 星号；`GameModals` 修复 `confirmStorytellerDeath(targetId)` 传参保留 `null`；
+   - 修复 `GameLayout` 的 `data-night` 透传与 `globals.css` 和纸涟漪动效、`prefers-reduced-motion` 支持、`SpyGrimoireModal` 空转探针与 token key、原生对话框队列序列化及 `VoteInputModal` 过早清弹窗问题。
+2. **处决、投票与阶段切换边界修复**：
+   - 修复 `fortune_teller.ability` 覆盖/假值分支仍坠落真实判定；修复 `zombuul` 首死误判终局、醉酒/中毒伪死未阻断及二死未走完整继承判胜链；
+   - 收口 `useExecutionHandlers`：按有效主动管家校验、先计官员/窃贼票再判军团零票、结算前保护枪手/维齐尔连环弹窗、处决保护后正确置位 `hasExecutedThisDay`、应用巫毒师门槛、同步清理候选人与票数并统一路由入夜回调；
+   - 收口 `useGameFlow`：`handleSwitchScript` 全量重置对局状态、修复 `grandchildId === 0` 假值判断、改为不可变批量更新。
+
+### 二、性能重构、状态持久化与引擎/规则修复
+1. **渲染与快照性能优化**：
+   - `GameContext` 补齐 `SET_WIN_RESULT(null)` / `SET_HISTORY` / `UPDATE_VOTED_THIS_ROUND` 去重 / `DECLARE_MAYOR_WIN` 弹窗状态，引入懒初始化与 Context 值 `useMemo`；
+   - `useNightEngine` 改为单实例 `engineRef`，避免每次渲染重建能力表；`useGameController` 自动存档改读 `latestGameStateRef` 并预截断历史深度，在 `persistence.ts` 抽出 `buildRestoreUpdatesFromSnapshot` 与 `schemaVersion` 校验；
+   - 修复 `GlobalNavBar`、`GameModals`、`GameRecordsModal` 与 `ScriptSelection` 存档恢复、自定义剧本校验和历史状态遗漏。
+2. **夜晚队列、能力中间件、白天规则与复盘导出**：
+   - 修复 `useNightActionHandler` 提前写入 `wokenThisNight`、Post-`setSeats` 原地突变、`displayInfo.log` 突变以及 `juggler` / 继承能力消耗未落库问题；
+   - 修复 `useNightSnapshot` 当晚死亡集合滞后与 100ms 定时器竞态；补齐 `abilityPriorityMiddleware` 非信息类镇民清单、No Dashii 邻近中毒和咖啡师清除标志；
+   - 清理 `abilityRegistry` 重复 `devil_s_advocateAbility` 并补注册 `shamanAbility`（修复 `firstNightPriority` 及清理失效 waiver），提升精确匹配优先级；
+   - 修复 `corruptedInfo` 越界与数字正则替换、`dynamicQueueGenerator` 罂粟健康度/农夫夜次/赏金猎人时序、`tea_lady`/`godfather`/`pukka`/`oracle` 边界、`useDayActions` 女巫（计非旅行者存活数且保持提名流）与魔像状态隔离、`*Rule.ts` 提线木偶阵营判定、`useConfirmHandlers` 月之子与呆瓜终局弹窗；
+   - 增强 `exportReview.ts` 与 `GameOverOverlay` / `ReviewModal`：兼容 Tailwind v4 `oklch()` 转 `rgba()`、清理 `ScaleLayout` 缩放与滚动截断并支持主题自适应背景。
+
+### 三、UI 胶水层测试、无障碍优化、工具链与瘦身
+1. **UI 胶水层测试与无障碍修复**：新增 `src/components/__tests__/ui_glue_regression.test.tsx`，收紧 `e2e_skip_ratchet` 覆盖 `describe.skip` / `test.fail` 与 `e2eAssertions` 跳过过滤；修复 `ScriptSelection` 嵌套 `<button>`、`ModalWrapper` 双重 `role="dialog"` 与 `Escape` 关闭以及 `app/layout.tsx` 缩放限制。
+2. **体积瘦身与仓库治理**：将 `officialRoleDocs.json` 与 `all_characters.json` 改为动态分包按需加载（`ensureRoleDocsLoaded` / `ensureCharacterWikiLoaded`），卸载未使用的 `clsx` / `tailwind-merge`，清理遗留 `.bak`/临时脚本/未引用静态图，并补充 `.dockerignore`、`.github/workflows/ci.yml` 及 `madge`/`vitest` 配置修正。
+
 ## W26.11.2 — 全 9 大官方与权威实机剧本「百局疯狂测试方案」（Chaos Engine）100% 零违例全通里程碑（2026-11-02）
 
 ### 一、百局疯狂混沌测试发生器（Chaos Engine）全剧本通用化

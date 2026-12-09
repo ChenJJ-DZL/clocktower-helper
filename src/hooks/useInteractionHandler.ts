@@ -550,7 +550,7 @@ export function useInteractionHandler(deps: {
         );
       }
     },
-    [contextMenu, dispatch, seats, state]
+    [contextMenu, dispatch, seats, state, deps.handleDayAbility]
   );
 
   const toggleStatus = useCallback(

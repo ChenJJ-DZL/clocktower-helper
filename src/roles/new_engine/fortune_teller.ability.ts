@@ -428,44 +428,45 @@ const calculateResult = async (
   // 优先级 2：说书人预设假信息（仅能力被干扰时）
   else if (!abilityEffective && storytellerInput?.fakeResult !== undefined) {
     result = Boolean(storytellerInput.fakeResult);
-  }
-  // 先计算真实结果（用于生成 100% 相反的假结果）
-  const realResult = (() => {
-    const target1 = seats.find((s: PlayerLookup) => s.id === targetIds[0]);
-    const target2 = seats.find((s: PlayerLookup) => s.id === targetIds[1]);
-
-    // 咖啡师效果下不检查干扰项（规则："不再把干扰项错认成恶魔"）
-    const checkBoon = meta.prioritySource !== "barista";
-    const boonSeatId = fortuneTellerBoonManager.getCurrentBoon(gameId);
-
-    const t1IsDemon = target1
-      ? isEffectivelyDemon(
-          target1,
-          boonSeatId === target1.id,
-          checkBoon,
-          meta,
-          context
-        )
-      : false;
-    const t2IsDemon = target2
-      ? isEffectivelyDemon(
-          target2,
-          boonSeatId === target2.id,
-          checkBoon,
-          meta,
-          context
-        )
-      : false;
-
-    return t1IsDemon || t2IsDemon;
-  })();
-
-  // 优先级 3：动态判定（能力有效时返回真实结果）
-  if (abilityEffective) {
-    result = realResult;
   } else {
-    // 醉酒/中毒/Vortox → 100% 错误信息（与真实结果相反）
-    result = generateFakeResult(realResult);
+    // 先计算真实结果（用于生成 100% 相反的假结果）
+    const realResult = (() => {
+      const target1 = seats.find((s: PlayerLookup) => s.id === targetIds[0]);
+      const target2 = seats.find((s: PlayerLookup) => s.id === targetIds[1]);
+
+      // 咖啡师效果下不检查干扰项（规则："不再把干扰项错认成恶魔"）
+      const checkBoon = meta.prioritySource !== "barista";
+      const boonSeatId = fortuneTellerBoonManager.getCurrentBoon(gameId);
+
+      const t1IsDemon = target1
+        ? isEffectivelyDemon(
+            target1,
+            boonSeatId === target1.id,
+            checkBoon,
+            meta,
+            context
+          )
+        : false;
+      const t2IsDemon = target2
+        ? isEffectivelyDemon(
+            target2,
+            boonSeatId === target2.id,
+            checkBoon,
+            meta,
+            context
+          )
+        : false;
+
+      return t1IsDemon || t2IsDemon;
+    })();
+
+    // 优先级 3：动态判定（能力有效时返回真实结果）
+    if (abilityEffective) {
+      result = realResult;
+    } else {
+      // 醉酒/中毒/Vortox → 100% 错误信息（与真实结果相反）
+      result = generateFakeResult(realResult);
+    }
   }
 
   return {

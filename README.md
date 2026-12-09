@@ -4,7 +4,7 @@
 > 
 > 为《血染钟楼》（Blood on the Clocktower）说书人倾力打造的现代化全功能线上魔典与跑局辅助工具。支持 200+ 角色新引擎能力、9 大完整精选剧本、深层语义防作弊、自动化夜晚拓扑、双主题视觉、多端自适应与复盘长图导出。
 
-[![Version](https://img.shields.io/badge/version-W10.8.1-crimson.svg)](#)
+[![Version](https://img.shields.io/badge/version-W12.9.1-crimson.svg)](#)
 [![Next.js](https://img.shields.io/badge/Next.js-15.1.6-black.svg?logo=next.js)](#)
 [![React](https://img.shields.io/badge/React-19.2.0-blue.svg?logo=react)](#)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-3178c6.svg?logo=typescript)](#)

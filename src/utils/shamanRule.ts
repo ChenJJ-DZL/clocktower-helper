@@ -27,6 +27,7 @@ export interface ShamanSeatLike {
 export const SHAMAN_CONVERSION_TOKEN_NAME = "被视为邪恶(灵言师)";
 
 function effectiveType(seat: ShamanSeatLike): string | null {
+  if (seat.role?.id === "marionette") return seat.role.type ?? "minion";
   const role = seat.charadeRole ?? seat.role ?? null;
   return role?.type ?? null;
 }

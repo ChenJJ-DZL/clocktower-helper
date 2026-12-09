@@ -7,6 +7,7 @@ interface GameLayoutProps {
   topBar?: ReactNode;
   leftPanel: ReactNode;
   rightPanel: ReactNode;
+  isNight?: boolean;
 }
 
 /**
@@ -19,7 +20,12 @@ interface GameLayoutProps {
  * Both panels are contained within a full-viewport container with no overflow.
  * Uses high-performance CSS backgrounds with zero-overhead GPU compositing to prevent mobile browser crashes.
  */
-export function GameLayout({ topBar, leftPanel, rightPanel }: GameLayoutProps) {
+export function GameLayout({
+  topBar,
+  leftPanel,
+  rightPanel,
+  isNight = false,
+}: GameLayoutProps) {
   return (
     <div className="h-full w-full overflow-hidden bg-transparent flex flex-col">
       {/* Top Bar - Navbar / Toolbar */}
@@ -34,6 +40,7 @@ export function GameLayout({ topBar, leftPanel, rightPanel }: GameLayoutProps) {
         {/* Left Panel - Table/Seating Chart */}
         <main
           data-surface="table"
+          data-night={isNight ? "true" : undefined}
           className="flex-1 relative overflow-hidden bg-slate-950"
         >
           {/* 高性能魔典桌盘背景 - 纯色与轻量径向渐变，零网络传输、零 GPU 显存解码峰值，防止移动端 OOM 崩溃 */}

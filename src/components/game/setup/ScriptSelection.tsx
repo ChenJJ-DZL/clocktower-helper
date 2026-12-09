@@ -17,6 +17,7 @@ import type { GameRecord } from "../../../types/game";
 import { showAlert, showConfirm } from "../../../utils/nativeDialogShim";
 import {
   clearCurrentSnapshot,
+  deleteGameRecord,
   isRealUnfinishedGame,
   loadCurrentSnapshot,
   loadGameRecords,
@@ -81,7 +82,14 @@ export default function ScriptSelection({
     try {
       const stored = localStorage.getItem("customScripts");
       if (stored) {
-        setCustomScripts(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          setCustomScripts(
+            parsed.filter(
+              (s) => s && typeof s === "object" && typeof s.id === "string"
+            )
+          );
+        }
       }
     } catch (e) {
       console.error("Failed to load custom scripts", e);
@@ -209,7 +217,7 @@ export default function ScriptSelection({
           winResult: (snap!.winResult as "good" | "evil" | null) ?? null,
           winReason: snap!.winReason ?? null,
           seats: snap!.seats ?? [],
-          gameLogs: (snap as any).history ?? [],
+          gameLogs: (snap as any).gameLogs ?? [],
           isCompleted: false,
           snapshot: snap!,
         };
@@ -221,6 +229,15 @@ export default function ScriptSelection({
     startFreshGame(script);
   };
 
+  const persistCustomScripts = (list: Script[]) => {
+    try {
+      localStorage.setItem("customScripts", JSON.stringify(list));
+    } catch (err) {
+      console.error("Failed to save custom scripts:", err);
+      showAlert("本地存储空间不足，自定义剧本保存失败，请删除旧记录后重试。");
+    }
+  };
+
   const handleDeleteCustomScript = (e: React.MouseEvent, scriptId: string) => {
     e.stopPropagation();
     showConfirm({
@@ -230,7 +247,7 @@ export default function ScriptSelection({
       onConfirm: () => {
         const updated = customScripts.filter((s) => s.id !== scriptId);
         setCustomScripts(updated);
-        localStorage.setItem("customScripts", JSON.stringify(updated));
+        persistCustomScripts(updated);
       },
     });
   };
@@ -251,46 +268,78 @@ export default function ScriptSelection({
       return { ...s, fabledIds: next.length > 0 ? next : undefined };
     });
     setCustomScripts(updated);
-    localStorage.setItem("customScripts", JSON.stringify(updated));
+    persistCustomScripts(updated);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 1024 * 1024) {
+      showAlert("导入失败：剧本文件过大（需小于 1MB）");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const text = event.target?.result as string;
+        const text = event.target?.result;
+        if (typeof text !== "string") {
+          showAlert("解析失败：剧本文件内容无效");
+          return;
+        }
         const data = JSON.parse(text);
 
-        let scriptName = file.name.replace(".json", "");
+        let scriptName = file.name.replace(/\.json$/i, "").trim().slice(0, 60) || "自定义剧本";
         let roleIds: string[] = [];
 
         // 官方 JSON 通常是一个数组
         if (Array.isArray(data)) {
+          if (data.length > 200) {
+            showAlert("导入失败：剧本条目过多（最多支持 200 条）");
+            return;
+          }
           // 查找是否有 _meta 对象获取剧本名
-          const metaInfo = data.find((item) => item.id === "_meta");
-          if (metaInfo?.name) {
-            scriptName = metaInfo.name;
+          const metaInfo = data.find(
+            (item) => item && typeof item === "object" && item.id === "_meta"
+          );
+          if (typeof metaInfo?.name === "string" && metaInfo.name.trim()) {
+            scriptName = metaInfo.name.trim().slice(0, 60);
           }
 
           roleIds = data
-            .filter((item) => item.id && item.id !== "_meta")
+            .filter(
+              (item) =>
+                item &&
+                typeof item === "object" &&
+                typeof item.id === "string" &&
+                item.id !== "_meta"
+            )
             .map((item) => item.id);
-        } else if (data.id && data.roles) {
+        } else if (
+          data &&
+          typeof data === "object" &&
+          typeof data.id === "string" &&
+          Array.isArray(data.roles)
+        ) {
           // 其他可能的格式
-          scriptName = data.name || scriptName;
-          roleIds = data.roles;
+          if (typeof data.name === "string" && data.name.trim()) {
+            scriptName = data.name.trim().slice(0, 60);
+          }
+          roleIds = data.roles.filter((r: unknown): r is string => typeof r === "string");
+        } else {
+          showAlert("解析失败：不支持的剧本 JSON 结构");
+          return;
         }
 
-        if (roleIds.length === 0) {
+        const uniqueRoleIds = Array.from(new Set(roleIds));
+        if (uniqueRoleIds.length === 0) {
           showAlert("解析失败：未找到角色列表");
           return;
         }
 
         // 过滤出我们系统里支持的角色
-        const validRoleIds = roleIds.filter((id) =>
+        const validRoleIds = uniqueRoleIds.filter((id) =>
           roles.some((r) => r.id === id)
         );
 
@@ -299,7 +348,7 @@ export default function ScriptSelection({
           return;
         }
 
-        const missingCount = roleIds.length - validRoleIds.length;
+        const missingCount = uniqueRoleIds.length - validRoleIds.length;
         if (missingCount > 0) {
           showAlert(
             `提示：剧本中有 ${missingCount} 个角色当前系统暂不支持，部分角色会被忽略。`
@@ -317,7 +366,7 @@ export default function ScriptSelection({
 
         const updated = [...customScripts, newScript];
         setCustomScripts(updated);
-        localStorage.setItem("customScripts", JSON.stringify(updated));
+        persistCustomScripts(updated);
       } catch (err) {
         console.error("JSON parsing error", err);
         showAlert("解析失败：剧本文件格式不正确");
@@ -350,7 +399,7 @@ export default function ScriptSelection({
 
     const updated = [...customScripts, newScript];
     setCustomScripts(updated);
-    localStorage.setItem("customScripts", JSON.stringify(updated));
+    persistCustomScripts(updated);
     setShowBuilderModal(false);
   };
 
@@ -373,7 +422,7 @@ export default function ScriptSelection({
 
     const updated = [...customScripts, newScript];
     setCustomScripts(updated);
-    localStorage.setItem("customScripts", JSON.stringify(updated));
+    persistCustomScripts(updated);
     setShowBuilderModal(false);
 
     // 立即以此自定义剧本开始游戏配置
@@ -469,10 +518,21 @@ export default function ScriptSelection({
               script.fabledIds?.includes(f.id)
             );
             return (
-              <button
+              <div
                 key={script.id}
+                role="button"
+                tabIndex={0}
                 data-testid={`script-card-${script.id}`}
                 onClick={() => handleScriptClick(script)}
+                onKeyDown={(e) => {
+                  if (
+                    e.target === e.currentTarget &&
+                    (e.key === "Enter" || e.key === " ")
+                  ) {
+                    e.preventDefault();
+                    handleScriptClick(script);
+                  }
+                }}
                 className={`group relative overflow-hidden rounded-2xl px-5 sm:px-6 py-4 text-left shadow-xl transition-all duration-300 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 cursor-pointer ${
                   isUnofficial
                     ? "border-2 border-amber-400/80 bg-gradient-to-br from-[#452003]/90 via-[#321703]/95 to-[#1f0d01] hover:border-amber-300 hover:from-[#572904] hover:to-[#2b1202] hover:shadow-amber-500/25 shadow-amber-950/60 focus-visible:ring-amber-400"
@@ -530,6 +590,7 @@ export default function ScriptSelection({
                     <div className="flex items-center gap-2">
                       {script.id.startsWith("custom_") && (
                         <button
+                          type="button"
                           className="text-red-400 hover:text-red-300 mr-1 z-10 relative text-xs cursor-pointer font-bold"
                           onClick={(e) =>
                             handleDeleteCustomScript(e, script.id)
@@ -570,7 +631,7 @@ export default function ScriptSelection({
                     </div>
                   )}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -599,6 +660,10 @@ export default function ScriptSelection({
           gameRecords={gameRecords}
           isPortrait={false}
           onContinue={onContinue}
+          onDeleteRecord={(recordId) => {
+            deleteGameRecord(recordId);
+            dispatch(gameActions.setGameRecords(loadGameRecords()));
+          }}
         />
       )}
 

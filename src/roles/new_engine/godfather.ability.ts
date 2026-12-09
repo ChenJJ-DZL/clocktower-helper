@@ -41,6 +41,7 @@ const calculate = async (
    */
   const isFirstNight = (ctx.snapshot as any)?.nightCount === 1;
   if (isFirstNight) {
+    const abilityEffective = ctx.meta.abilityEffective ?? true;
     const outsiders = ctx.snapshot.seats
       .filter((s: any) => !s.isDead && isSeatOutsider(s))
       .map((s: any) => ({ id: s.id, name: s.role?.name ?? s.role?.id ?? "?" }));
@@ -48,10 +49,12 @@ const calculate = async (
       ...ctx,
       meta: {
         ...ctx.meta,
+        ...(abilityEffective ? {} : { isCorrupted: true }),
         abilityResult: {
           isFirstNight: true,
           killed: false,
           outsiderInfo: outsiders,
+          corrupted: !abilityEffective,
         },
       },
     };
@@ -65,6 +68,14 @@ const calculate = async (
       ...ctx,
       aborted: true,
       abortReason: "今日无外来者死亡，教父无法行动",
+    };
+  }
+
+  if (targetId == null) {
+    return {
+      ...ctx,
+      aborted: true,
+      abortReason: "未选择击杀目标",
     };
   }
 
@@ -179,9 +190,10 @@ const postProcess = async (
     };
   }
 
-  const log = r?.killed
-    ? `[Godfather] 有外来者死亡，击杀 ${r.targetId + 1}号`
-    : "[Godfather] 今日无外来者死亡";
+  const log =
+    r?.killed && r?.targetId != null
+      ? `[Godfather] 有外来者死亡，击杀 ${r.targetId + 1}号`
+      : "[Godfather] 今日无外来者死亡";
   console.log(log);
   return {
     ...ctx,

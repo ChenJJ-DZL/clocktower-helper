@@ -35,8 +35,9 @@ export interface MinstrelLikeSeat {
   [k: string]: unknown;
 }
 
-/** 有效角色（伪装身份优先：酒鬼/木偶按「以为的角色」判定） */
+/** 有效角色（提线木偶以真实爪牙身份计；其余酒鬼/伪装按以为的角色判定） */
 function effectiveRole(seat: MinstrelLikeSeat) {
+  if (seat.role?.id === "marionette") return seat.role;
   return seat.charadeRole ?? seat.role ?? null;
 }
 

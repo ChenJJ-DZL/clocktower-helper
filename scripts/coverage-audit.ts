@@ -223,8 +223,15 @@ const report = {
   scripts: ledger,
 };
 
-fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify(report, null, 2), "utf-8");
+const allowEmpty = process.argv.includes("--allow-empty");
+if (lineups.length === 0 && fs.existsSync(OUT) && !allowEmpty) {
+  console.warn(
+    `⚠️ temp/ 下无模拟报告（${TEMP}），保留已有 ${path.relative(ROOT, OUT)} 避免清零执行覆盖数据；若确定覆盖写回请传 --allow-empty。`
+  );
+} else {
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, JSON.stringify(report, null, 2), "utf-8");
+}
 
 console.log(`剧本 ${report.totals.scripts} 个 / 实跑模拟 ${report.totals.games} 局`);
 console.log(

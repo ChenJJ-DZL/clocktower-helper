@@ -58,8 +58,6 @@ import { damselAbility } from "./damsel.ability";
 import { dawnAbility } from "./dawn.ability";
 import { deusExFiascoAbility } from "./deus_ex_fiasco.ability";
 import { devil_s_advocateAbility } from "./devil_s_advocate.ability";
-// ⚠️ 已注释: 与 devil_s_advocate.ability.ts 重复，保留下划线版本
-import { devils_advocateAbility } from "./devils_advocate.ability";
 import { diAbility } from "./di.ability";
 import { divinerAbility } from "./diviner.ability";
 import { doctorAbility } from "./doctor.ability";
@@ -321,8 +319,6 @@ export function registerAllNewEngineAbilities(): void {
     dawnAbility,
     deusExFiascoAbility,
     devil_s_advocateAbility,
-    // ⚠️ 已注释: 与 devil_s_advocate.ability.ts 重复，保留下划线版本
-    devils_advocateAbility,
     diAbility,
     divinerAbility,
     doctorAbility,
@@ -542,10 +538,12 @@ export function getAbilityForRole(
   roleId: string
 ): import("../core/roleAbility.types").IRoleAbility | null {
   const abilityMap = getRawAbilityMap();
-  const abilityKey = Object.keys(abilityMap).find(
-    (k) => k.startsWith(roleId) || abilityMap[k].roleId === roleId
+  const exactKey = Object.keys(abilityMap).find(
+    (k) => k === roleId || abilityMap[k].roleId === roleId
   );
-  return abilityKey ? abilityMap[abilityKey] : null;
+  if (exactKey) return abilityMap[exactKey];
+  const prefixKey = Object.keys(abilityMap).find((k) => k.startsWith(roleId));
+  return prefixKey ? abilityMap[prefixKey] : null;
 }
 
 export function getRegisteredAbilityCount(): number {
@@ -557,6 +555,7 @@ export function isRoleAbilitiesRegistered(roleId: string): boolean {
 }
 
 export function clearAllAbilities(): void {
+  rawAbilityMap.clear();
   unifiedRoleDefinition.clearRegistry();
   console.log("[AbilityRegistry] 已清除所有能力");
 }

@@ -21,6 +21,11 @@ import { DayActionModal } from "../modals/DayActionModal";
 import { DreamerResultModal } from "../modals/DreamerResultModal";
 import { DrunkCharadeSelectModal } from "../modals/DrunkCharadeSelectModal";
 import { ExecutionResultModal } from "../modals/ExecutionResultModal";
+import {
+  createSnapshotFromState,
+  deleteGameRecord,
+  loadGameRecords,
+} from "../../utils/persistence";
 import { GameRecordsModal } from "../modals/GameRecordsModal";
 import { GenericAlertModal } from "../modals/GenericAlertModal";
 import { GenericConfirmModal } from "../modals/GenericConfirmModal";
@@ -104,13 +109,19 @@ export function GameModals() {
 
   const { nightInfo } = actions;
 
-  // 在打开对局记录弹窗前自动保存当前游戏状态，确保记录实时更新
+  // 在打开对局记录弹窗前自动保存当前进行中的对局状态，确保记录实时更新
   const prevModalTypeRef = useRef<string | null>(null);
   useEffect(() => {
     const currType = currentModal?.type ?? null;
+    const hasAssignedRoles = seats.some((s) => Boolean(s.role));
+    const isActiveGame =
+      gamePhase !== "scriptSelection" &&
+      gamePhase !== "setup" &&
+      hasAssignedRoles;
     if (
       (currType === "GAME_RECORDS" || currType === "SPY_RECORDS") &&
-      prevModalTypeRef.current !== currType
+      prevModalTypeRef.current !== currType &&
+      isActiveGame
     ) {
       try {
         const now = new Date();
@@ -118,28 +129,18 @@ export function GameModals() {
           id: `auto-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           scriptName: selectedScript?.name ?? "未知剧本",
           startTime:
-            (actions as any).startTime?.toISOString?.() ?? now.toISOString(),
+            gameState.startTime?.toISOString?.() ?? now.toISOString(),
           endTime: now.toISOString(),
-          duration: (actions as any).timer ?? 0,
-          winResult: null,
-          winReason: null,
+          duration: gameState.timer ?? 0,
+          winResult: gameState.winResult ?? null,
+          winReason: gameState.winReason ?? null,
           seats: JSON.parse(JSON.stringify(seats)),
           gameLogs: gameLogs as any[],
-          snapshot: {
-            gamePhase,
-            nightCount: (actions as any).nightCount ?? 1,
-            seats: JSON.parse(JSON.stringify(seats)),
-            initialSeats: (actions as any).initialSeats ?? [],
-            victorySnapshot: victorySnapshot ?? [],
-            gameLogs: gameLogs ?? [],
-            winResult: null,
-            winReason: null,
-            deadThisNight: (actions as any).deadThisNight ?? [],
-            wakeQueueIds: (actions as any).wakeQueueIds ?? [],
-            currentWakeIndex: (actions as any).currentWakeIndex ?? 0,
-          },
+          snapshot: createSnapshotFromState(gameState as any, {
+            maxHistory: 5,
+          }),
         };
-        (actions as any).saveGameRecord?.(record);
+        actions.saveGameRecord?.(record);
       } catch (e) {
         console.error("[GameModals] 自动保存对局记录失败:", e);
       }
@@ -152,6 +153,7 @@ export function GameModals() {
     gameLogs,
     gamePhase,
     victorySnapshot,
+    gameState,
     actions,
   ]);
 
@@ -488,7 +490,7 @@ export function GameModals() {
             : 0
         }
         seats={seats}
-        onConfirm={(targetId) => actions.confirmStorytellerDeath(targetId ?? 0)}
+        onConfirm={(targetId) => actions.confirmStorytellerDeath(targetId)}
       />
 
       <SweetheartDrunkModal
@@ -607,6 +609,10 @@ export function GameModals() {
         gameRecords={gameRecords}
         isPortrait={isPortrait}
         onContinue={(actions as any).handleContinueGame}
+        onDeleteRecord={(recordId) => {
+          deleteGameRecord(recordId);
+          dispatch(gameActions.setGameRecords(loadGameRecords()));
+        }}
       />
 
       {/**

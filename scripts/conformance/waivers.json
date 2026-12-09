@@ -112,5 +112,6 @@
       "reason": "戏法师为自定义角色（未用于任何内置剧本，scripts: []）；官方文本的猜测获胜语义尚未在项目实现（判胜注册表无对应 reasonCode）。登记为已知缺口，待实现该角色能力时按 winReasonCodes 契约补 code+evidence+正反例。",
       "owner": "Lead",
       "date": "2026-11-01"
-    }  ]
+    }
+  ]
 }

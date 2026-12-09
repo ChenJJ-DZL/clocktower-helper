@@ -4,6 +4,7 @@
  */
 
 import type { MiddlewareContext } from "./middlewareTypes";
+import { getNoDashiiPoisonedPlayers, isBaristaCleared } from "./gameRules";
 
 /**
  * 全局优先级计算中间件
@@ -75,6 +76,13 @@ export const abilityPriorityCalculation = async (
     "engineer",
     "golem",
     "nightwatchman",
+    "night_watchman",
+    "philosopher",
+    "gossip",
+    "lycanthrope",
+    "gambler",
+    "alchemist",
+    "cannibal",
   ]);
 
   const isDrunkRole = seat.role?.id === "drunk";
@@ -95,6 +103,33 @@ export const abilityPriorityCalculation = async (
       hasAliveVortoxDemon
   );
 
+  const poisonedFromEffects = effects.some((e: any) => e.type === "poisoned");
+  const drunkFromEffects = effects.some((e: any) => e.type === "drunk");
+  const poisonedFromLegacy = !!(seat as any).isPoisoned;
+  const drunkFromLegacy = !!(seat as any).isDrunk;
+  const noDashiiPoisoned =
+    !seat.isDead &&
+    effectiveType === "townsfolk" &&
+    Array.isArray(snapshot?.seats) &&
+    getNoDashiiPoisonedPlayers(snapshot.seats as any[]).includes(seat.id);
+  const isPoisoned =
+    poisonedFromEffects || poisonedFromLegacy || noDashiiPoisoned;
+  const isDrunk = drunkFromEffects || drunkFromLegacy;
+
+  // ☕ 咖啡师「解除并免受醉酒和中毒影响」统一标志
+  if (isBaristaCleared(seat)) {
+    return {
+      ...context,
+      meta: {
+        ...meta,
+        abilityEffective: true,
+        isDrunk: false,
+        isPoisoned: false,
+        prioritySource: "barista",
+      },
+    };
+  }
+
   // 仅信息获取类镇民在涡流下获得 100% 错误信息；非信息类镇民能力完全正常生效
   if (
     isVortoxWorld &&
@@ -108,6 +143,8 @@ export const abilityPriorityCalculation = async (
         abilityEffective: false,
         vortoxAffected: true,
         isCorrupted: true,
+        ...(isDrunk ? { isDrunk: true } : {}),
+        ...(isPoisoned ? { isPoisoned: true } : {}),
         prioritySource: "vortox",
       },
     };
@@ -128,13 +165,6 @@ export const abilityPriorityCalculation = async (
   //     「**裸**木偶座位（尚无 drunk 效果）不得被判失效」作为负向对照。
   //   ⇒ 加上 role.id 判定会同时打破这两条既有契约，故**保持原样**。
   //     正确做法是让夹具带上 permanent drunk 效果，而不是改中间件。
-  const poisonedFromEffects = effects.some((e: any) => e.type === "poisoned");
-  const drunkFromEffects = effects.some((e: any) => e.type === "drunk");
-  const poisonedFromLegacy = !!(seat as any).isPoisoned;
-  const drunkFromLegacy = !!(seat as any).isDrunk;
-  const isPoisoned = poisonedFromEffects || poisonedFromLegacy;
-  const isDrunk = drunkFromEffects || drunkFromLegacy;
-
   if (isPoisoned || isDrunk) {
     return {
       ...context,

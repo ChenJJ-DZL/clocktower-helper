@@ -1,7 +1,7 @@
 {
   "//": "by 拜甘教成员-大长老",
   "name": "clocktower-helper",
-  "version": "W11.2.1",
+  "version": "W12.9.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -11,10 +11,10 @@
     "test": "vitest run",
     "fix": "biome check --write .",
     "type": "tsc --noEmit",
-    "circular": "madge --circular src/index.ts",
+    "circular": "madge --circular --ts-config tsconfig.json app/page.tsx src/index.ts",
     "check": "npm run fix && npm run type && npm run test && npm run circular",
     "check:all": "npm run fix && npm run type && npm run test && npm run circular",
-    "check:ci": "tsc --noEmit && vitest run && madge --circular src/index.ts",
+    "check:ci": "tsc --noEmit && vitest run && madge --circular --ts-config tsconfig.json app/page.tsx src/index.ts",
     "conformance:spec": "tsx scripts/conformance/extract-spec.ts",
     "conformance:audit": "tsx scripts/conformance/audit.ts",
     "conformance:baseline": "tsx scripts/conformance/audit.ts --write-baseline",
@@ -37,13 +37,11 @@
     "audit:roles": "tsx scripts/audit-role-e2e.ts"
   },
   "dependencies": {
-    "clsx": "^2.1.1",
     "framer-motion": "^11.11.17",
     "html2canvas": "^1.4.1",
     "next": "^15.1.6",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "tailwind-merge": "^2.5.4"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.7",

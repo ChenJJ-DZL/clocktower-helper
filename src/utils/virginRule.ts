@@ -75,8 +75,12 @@ export function resolveVirginTrigger(
 
   const isFirstTime = virginSeat.hasBeenNominated !== true;
   const nominatorRole = effectiveRole(nominatorSeat);
+  const isBareDisguisedRole =
+    nominatorSeat.role?.id === "drunk" ||
+    nominatorSeat.role?.id === "marionette";
   const nominatorIsTownsfolk =
-    (nominatorRole?.type === "townsfolk" &&
+    (!isBareDisguisedRole &&
+      nominatorRole?.type === "townsfolk" &&
       nominatorRole?.id !== "drunk" &&
       !isSeatDisabled(nominatorSeat)) ||
     (nominatorRole?.id === "spy" && (nominatorSeat as any).registerAsTownsfolk !== false);

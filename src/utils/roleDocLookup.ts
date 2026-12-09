@@ -15,7 +15,27 @@ type RoleDocSummary = {
   prompts?: string;
 };
 
-import officialDocs from "../data/officialRoleDocs.json";
+let officialDocsCache: Record<string, string> | null = null;
+let officialDocsPromise: Promise<Record<string, string> | null> | null = null;
+
+/**
+ * 懒加载官方角色文档大 JSON，将其拆离首页首屏包（按需加载并缓存）。
+ */
+export async function ensureRoleDocsLoaded(): Promise<Record<string, string> | null> {
+  if (officialDocsCache) return officialDocsCache;
+  if (!officialDocsPromise) {
+    officialDocsPromise = import("../data/officialRoleDocs.json")
+      .then((mod) => {
+        officialDocsCache = ((mod as any).default ?? mod) as Record<
+          string,
+          string
+        >;
+        return officialDocsCache;
+      })
+      .catch(() => null);
+  }
+  return officialDocsPromise;
+}
 
 /**
  * 🀄 官方文档的**译名分歧**别名表（本地显示名 → `officialRoleDocs.json` 的键）
@@ -41,11 +61,14 @@ const ROLE_DOC_ALIASES: Record<string, string> = {
 // We first try to get the official verbatim doc from officialRoleDocs.json.
 // If it's not present (e.g. custom roles), we fall back to the RoleDefinition.
 const getRoleDocFromRegistry = (roleName: string): string | undefined => {
-  const table = officialDocs as Record<string, string>;
+  const table = officialDocsCache;
+  if (!table) {
+    void ensureRoleDocsLoaded();
+  }
   // Direct lookup in official docs by name（先原名，再别名）
-  if (officialDocs && table[roleName]) return table[roleName];
+  if (table && table[roleName]) return table[roleName];
   const alias = ROLE_DOC_ALIASES[roleName];
-  if (alias && table[alias]) return table[alias];
+  if (alias && table && table[alias]) return table[alias];
 
   // Fallback to RoleDefinitions using ID or name
   const allDefs = getAllRoleDefinitions();

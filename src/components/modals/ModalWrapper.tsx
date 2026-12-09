@@ -73,6 +73,17 @@ export function ModalWrapper({
     setPortalNode(root);
   }, []);
 
+  useEffect(() => {
+    if (!mounted || hideClose || !closeOnOverlayClick) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mounted, hideClose, closeOnOverlayClick, onClose]);
+
   const activePortalNode =
     portalNode && document.body.contains(portalNode)
       ? portalNode
@@ -96,7 +107,6 @@ export function ModalWrapper({
 
   return createPortal(
     <div
-      role="dialog"
       data-modal-key={portalKey}
       className={`${
         isInsideScaleStage ? "absolute inset-0" : "fixed inset-0"

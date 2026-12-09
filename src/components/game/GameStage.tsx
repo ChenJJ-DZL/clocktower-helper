@@ -188,10 +188,17 @@ export const GameStage = () => {
 
   // VFX State
   const [_isShaking, setIsShaking] = useState(false);
+  const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const triggerShake = useCallback(() => {
     setIsShaking(true);
-    setTimeout(() => setIsShaking(false), 600);
+    if (shakeTimerRef.current) {
+      clearTimeout(shakeTimerRef.current);
+    }
+    shakeTimerRef.current = setTimeout(() => {
+      setIsShaking(false);
+      shakeTimerRef.current = null;
+    }, 600);
   }, []);
   const defenseTimerRef = useRef<number | null>(null);
   const [_lastCallSecondsLeft, setLastCallSecondsLeft] = useState<number>(0);
@@ -266,9 +273,12 @@ export const GameStage = () => {
     return () => {
       stopDefenseTimer();
       stopLastCallTimer();
-      playSound("vote");
+      if (shakeTimerRef.current) {
+        clearTimeout(shakeTimerRef.current);
+        shakeTimerRef.current = null;
+      }
     };
-  }, [stopDefenseTimer, stopLastCallTimer, playSound]);
+  }, [stopDefenseTimer, stopLastCallTimer]);
 
   // 每次进入黄昏阶段时，重置本地黄昏状态，避免历史遗留状态导致按钮长时间不可用
   useEffect(() => {
@@ -728,9 +738,8 @@ export const GameStage = () => {
                   e.preventDefault();
                   setContextMenu({ x: e.clientX, y: e.clientY, seatId });
                 }}
-                onTouchStart={(e, seatId) => {
+                onTouchStart={(e, _seatId) => {
                   e.stopPropagation();
-                  handleDuskSeatClick(seatId);
                 }}
                 onTouchEnd={(e, _seatId) => {
                   e.stopPropagation();
@@ -822,7 +831,8 @@ export const GameStage = () => {
                               {lastNominator !== null
                                 ? `${lastNominator + 1}号`
                                 : "提名者"}
-                              {lastNominator !== null &&
+                              {!isPrivacyShieldActive &&
+                              lastNominator !== null &&
                               seats[lastNominator]?.role?.name
                                 ? ` (${seats[lastNominator].role.name})`
                                 : ""}
@@ -838,7 +848,8 @@ export const GameStage = () => {
                             让{" "}
                             <strong className="text-cyan-300">
                               {pendingVoteFor + 1}号
-                              {seats[pendingVoteFor]?.role?.name
+                              {!isPrivacyShieldActive &&
+                              seats[pendingVoteFor]?.role?.name
                                 ? ` (${seats[pendingVoteFor].role.name})`
                                 : ""}
                             </strong>{" "}
@@ -879,7 +890,7 @@ export const GameStage = () => {
                           </span>
                           <span className="text-amber-300 font-bold">
                             {nominator + 1}号{" "}
-                            {seats[nominator]?.role?.name
+                            {!isPrivacyShieldActive && seats[nominator]?.role?.name
                               ? `(${seats[nominator].role.name})`
                               : ""}
                           </span>
@@ -893,7 +904,7 @@ export const GameStage = () => {
                           </span>
                           <span className="text-cyan-300 font-bold">
                             {nominee + 1}号{" "}
-                            {seats[nominee]?.role?.name
+                            {!isPrivacyShieldActive && seats[nominee]?.role?.name
                               ? `(${seats[nominee].role.name})`
                               : ""}
                           </span>
@@ -923,7 +934,7 @@ export const GameStage = () => {
                         已选提名者：
                         <strong className="text-amber-300">
                           {nominator + 1}号{" "}
-                          {seats[nominator]?.role?.name
+                          {!isPrivacyShieldActive && seats[nominator]?.role?.name
                             ? `(${seats[nominator].role.name})`
                             : ""}
                         </strong>
@@ -1028,7 +1039,7 @@ export const GameStage = () => {
                                   )}
                                   <span>
                                     {c.id + 1}号{" "}
-                                    {seats[c.id]?.role?.name
+                                    {!isPrivacyShieldActive && seats[c.id]?.role?.name
                                       ? `(${seats[c.id]?.role?.name})`
                                       : ""}
                                   </span>
@@ -1060,7 +1071,7 @@ export const GameStage = () => {
                                     <span className="text-gray-500">⚪</span>
                                     <span>
                                       {n.id + 1}号{" "}
-                                      {seats[n.id]?.role?.name
+                                      {!isPrivacyShieldActive && seats[n.id]?.role?.name
                                         ? `(${seats[n.id]?.role?.name})`
                                         : ""}
                                     </span>
@@ -1302,13 +1313,6 @@ export const GameStage = () => {
                           triggerShake();
                           executeJudgment();
                           setPendingVoteFor(null);
-                          setSeats((prev) =>
-                            prev.map((s) => ({
-                              ...s,
-                              isCandidate: false,
-                              voteCount: 0,
-                            }))
-                          );
                         } catch (error) {
                           console.error("[GameStage] 执行处决时出错:", error);
                           showAlert(
@@ -1353,13 +1357,6 @@ export const GameStage = () => {
                             triggerShake();
                             executeJudgment();
                             setPendingVoteFor(null);
-                            setSeats((prev) =>
-                              prev.map((s) => ({
-                                ...s,
-                                isCandidate: false,
-                                voteCount: 0,
-                              }))
-                            );
                           } catch (error) {
                             console.error("[GameStage] 执行处决时出错:", error);
                             showAlert(
@@ -1397,6 +1394,7 @@ export const GameStage = () => {
     <>
       <GameLayout
         topBar={<GlobalNavBar />}
+        isNight={gamePhase === "firstNight" || gamePhase === "night"}
         leftPanel={
           <div className="relative w-full h-full p-4">
             {/* 左上角快捷操作栏：相克规则 + 全局防窥遮罩 */}
@@ -1447,58 +1445,14 @@ export const GameStage = () => {
                 e.preventDefault();
                 setContextMenu({ x: e.clientX, y: e.clientY, seatId });
               }}
-              onTouchStart={(e, seatId) => {
+              onTouchStart={(e, _seatId) => {
                 e.stopPropagation();
-                const existingTimer = longPressTimerRef.current.get(seatId);
-                if (existingTimer) clearTimeout(existingTimer);
-                setLongPressingSeats((prev: Set<number>) =>
-                  new Set(prev).add(seatId)
-                );
-                longPressTriggeredRef.current.delete(seatId);
-                const timer = setTimeout(() => {
-                  setContextMenu({
-                    x: e.touches[0]?.clientX ?? 0,
-                    y: e.touches[0]?.clientY ?? 0,
-                    seatId,
-                  });
-                  longPressTriggeredRef.current.add(seatId);
-                  longPressTimerRef.current.delete(seatId);
-                  setLongPressingSeats((prev: Set<number>) => {
-                    const next = new Set(prev);
-                    next.delete(seatId);
-                    return next;
-                  });
-                }, 500);
-                longPressTimerRef.current.set(seatId, timer as any);
               }}
-              onTouchEnd={(e, seatId) => {
+              onTouchEnd={(e, _seatId) => {
                 e.stopPropagation();
-                const timer = longPressTimerRef.current.get(seatId);
-                if (timer) {
-                  clearTimeout(timer);
-                  longPressTimerRef.current.delete(seatId);
-                  if (!longPressTriggeredRef.current.has(seatId)) {
-                    onSeatClick(seatId);
-                  }
-                }
-                setLongPressingSeats((prev: Set<number>) => {
-                  const next = new Set(prev);
-                  next.delete(seatId);
-                  return next;
-                });
               }}
-              onTouchMove={(e, seatId) => {
+              onTouchMove={(e, _seatId) => {
                 e.stopPropagation();
-                const timer = longPressTimerRef.current.get(seatId);
-                if (timer) {
-                  clearTimeout(timer);
-                  longPressTimerRef.current.delete(seatId);
-                }
-                setLongPressingSeats((prev: Set<number>) => {
-                  const next = new Set(prev);
-                  next.delete(seatId);
-                  return next;
-                });
               }}
               setSeatRef={(id, el) => {
                 if (el) seatRefs.current[id] = el;

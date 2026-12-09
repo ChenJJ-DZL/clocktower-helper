@@ -31,6 +31,8 @@ export interface MastermindLikeSeat {
 }
 
 function effectiveRole(seat: MastermindLikeSeat) {
+  // 提线木偶真身为爪牙（邪恶），额外一天处决阵营判定不得按伪装善良计算
+  if (seat.role?.id === "marionette") return seat.role;
   return seat.charadeRole ?? seat.role ?? null;
 }
 

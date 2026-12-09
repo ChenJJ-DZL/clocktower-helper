@@ -28,7 +28,10 @@ function recordActionError(where: string, error: unknown) {
     };
   } catch {}
 }
-import { getRoleDocSummary } from "../../../utils/roleDocLookup";
+import {
+  ensureRoleDocsLoaded,
+  getRoleDocSummary,
+} from "../../../utils/roleDocLookup";
 import { getLunaticNightHint } from "../../../utils/playerView";
 import { StorytellerTuningPanel } from "../StorytellerTuningPanel";
 
@@ -233,12 +236,23 @@ export const GameConsole = React.memo(function GameConsole({
   //    避免误判成「能力被禁」。
   const isLunaticActor = currentActorSeat?.role?.id === "lunatic";
 
+  const [roleDocsReady, setRoleDocsReady] = React.useState(false);
+  React.useEffect(() => {
+    let cancelled = false;
+    void ensureRoleDocsLoaded().then((docs) => {
+      if (!cancelled && docs) setRoleDocsReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Optimize: Memoize roleDoc lookup
   const roleDoc = React.useMemo(() => {
     return currentActorRoleName
       ? getRoleDocSummary(currentActorRoleName)
       : null;
-  }, [currentActorRoleName]);
+  }, [currentActorRoleName, roleDocsReady]);
 
   // Debug logging for role documentation
   React.useEffect(() => {

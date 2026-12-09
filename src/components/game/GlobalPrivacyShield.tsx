@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 interface GlobalPrivacyShieldProps {
   /** 遮罩是否处于激活状态 */
@@ -28,11 +29,17 @@ export function GlobalPrivacyShield({
   onDismiss,
   isNightPhase = false,
 }: GlobalPrivacyShieldProps) {
-  // 监听键盘 ESC 快速解除遮罩
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // 监听键盘 ESC 解除遮罩（禁用空格与整屏单击误触，防递交手机时意外暴露）
   useEffect(() => {
     if (!isActive) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === " ") {
+      if (e.key === "Escape") {
         e.preventDefault();
         onDismiss();
       }
@@ -43,10 +50,12 @@ export function GlobalPrivacyShield({
 
   if (!isActive) return null;
 
-  return (
+  const content = (
     <div
-      onClick={onDismiss}
-      className="fixed inset-0 z-[99999] flex flex-col items-center justify-between bg-gradient-to-b from-slate-950/98 via-slate-900/95 to-slate-950/98 backdrop-blur-2xl text-white select-none transition-all duration-300 p-6 sm:p-10 cursor-pointer animate-fadeIn"
+      role="dialog"
+      aria-modal="true"
+      aria-label="全局防窥遮罩"
+      className="fixed inset-0 z-[2147483647] flex flex-col items-center justify-between bg-gradient-to-b from-slate-950/98 via-slate-900/95 to-slate-950/98 backdrop-blur-2xl text-white select-none transition-all duration-300 p-6 sm:p-10 animate-fadeIn"
     >
       {/* 顶部提示条 */}
       <div className="w-full flex items-center justify-between max-w-2xl px-4 py-2 rounded-xl bg-slate-900/90 border border-amber-500/30 text-xs text-amber-300 shadow-lg">
@@ -56,10 +65,7 @@ export function GlobalPrivacyShield({
         </div>
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDismiss();
-          }}
+          onClick={onDismiss}
           className="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition cursor-pointer font-medium"
         >
           ✕ 解除遮罩 (ESC)
@@ -67,10 +73,7 @@ export function GlobalPrivacyShield({
       </div>
 
       {/* 中央主卡片 */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-3xl bg-slate-900/90 border-2 border-amber-500/40 p-8 sm:p-10 flex flex-col items-center text-center space-y-6 shadow-[0_0_80px_rgba(245,158,11,0.2)] backdrop-blur-xl transition-transform"
-      >
+      <div className="w-full max-w-lg rounded-3xl bg-slate-900/90 border-2 border-amber-500/40 p-8 sm:p-10 flex flex-col items-center text-center space-y-6 shadow-[0_0_80px_rgba(245,158,11,0.2)] backdrop-blur-xl transition-transform">
         {/* 动态光晕图标 */}
         <div className="w-28 h-28 rounded-full bg-amber-500/10 border-2 border-amber-500/40 flex items-center justify-center text-6xl shadow-[0_0_40px_rgba(245,158,11,0.25)] animate-pulse">
           🙈
@@ -104,7 +107,7 @@ export function GlobalPrivacyShield({
         </div>
 
         <p className="text-xs text-slate-500">
-          💡 提示：点击屏幕任意空白处、按空格键或左上角眼睛按钮亦可快速解除
+          💡 提示：请点击上方按钮或按 ESC 键解除遮罩（已禁用空白区误触解锁）
         </p>
       </div>
 
@@ -112,4 +115,9 @@ export function GlobalPrivacyShield({
       <div className="h-6" />
     </div>
   );
+
+  if (mounted && typeof document !== "undefined") {
+    return createPortal(content, document.body);
+  }
+  return content;
 }

@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+.next
+temp
+outputs
+playwright-report
+test-results
+screenshots
+test_automation
+*.log
+*.tsv
+.env*

@@ -36,9 +36,17 @@ export function GameOverOverlay() {
       const { exportReviewAsImage } = await import("../../utils/exportReview");
       // 捕获复盘弹窗内容（先打开复盘弹窗再导出）
       actions.setCurrentModal({ type: "REVIEW", data: null });
-      // 等待弹窗渲染
-      await new Promise((r) => setTimeout(r, 500));
-      const el = document.querySelector('[role="dialog"]') as HTMLElement;
+      // 等待 ReviewModal 挂载到 DOM（避免固定延迟竞态）
+      let el: HTMLElement | null = null;
+      for (let i = 0; i < 30; i++) {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve())
+        );
+        el =
+          (document.querySelector('[data-review-export="true"]') as HTMLElement) ||
+          (document.querySelector('[role="dialog"]') as HTMLElement);
+        if (el) break;
+      }
       if (el) {
         await exportReviewAsImage({
           targetElement: el,

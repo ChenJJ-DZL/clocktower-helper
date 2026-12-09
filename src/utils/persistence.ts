@@ -1,11 +1,15 @@
 "use client";
 
 import type { GameState } from "../contexts/GameContext";
+import type { Script } from "../../app/data";
 import type { GameRecord, GameSnapshot } from "../types/game";
+import { TRAVELER_MAX } from "./fabledLock";
 import { applyCharadePermanentDrunk } from "./charadeSetup";
 
 const STORAGE_KEY = "clocktower_game_records";
 const SNAPSHOT_KEY = "clocktower_current_snapshot";
+const CUSTOM_SCRIPTS_KEY = "customScripts";
+export const SNAPSHOT_SCHEMA_VERSION = 2;
 
 /**
  * 对局记录最多保留条数。
@@ -15,6 +19,21 @@ const SNAPSHOT_KEY = "clocktower_current_snapshot";
 const MAX_GAME_RECORDS = 12;
 
 /**
+ * 运行时快照结构基础校验（防止损坏的 JSON 字段污染运行时）
+ */
+export function isValidSnapshotShape(data: unknown): data is GameSnapshot {
+  if (!data || typeof data !== "object") return false;
+  const obj = data as Record<string, unknown>;
+  if (typeof obj.gamePhase !== "string" || obj.gamePhase.length === 0) {
+    return false;
+  }
+  if (!Array.isArray(obj.seats)) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * 从 localStorage 加载所有游戏记录
  */
 export function loadGameRecords(): GameRecord[] {
@@ -22,8 +41,15 @@ export function loadGameRecords(): GameRecord[] {
     if (typeof window === "undefined") return [];
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (!stored) return [];
-    const records = JSON.parse(stored) as GameRecord[];
-    return records;
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (r) =>
+        r &&
+        typeof r === "object" &&
+        typeof r.id === "string" &&
+        typeof r.scriptName === "string"
+    ) as GameRecord[];
   } catch (error) {
     console.error(
       "Failed to load game records, clearing corrupted data:",
@@ -100,8 +126,20 @@ function safeJsonClone(value: unknown): any {
   }
 }
 
-export function createSnapshotFromState(state: GameState): GameSnapshot {
+export function createSnapshotFromState(
+  state: GameState,
+  options?: { maxHistory?: number }
+): GameSnapshot {
+  const historySource = Array.isArray(state.history) ? state.history : [];
+  const rawHistory =
+    typeof options?.maxHistory === "number"
+      ? historySource.slice(-options.maxHistory).map((h) => ({
+          ...h,
+          history: [],
+        }))
+      : historySource;
   return {
+    schemaVersion: SNAPSHOT_SCHEMA_VERSION,
     gamePhase: state.gamePhase,
     nightCount: state.nightCount,
     deadThisNight: [...state.deadThisNight],
@@ -147,7 +185,7 @@ export function createSnapshotFromState(state: GameState): GameSnapshot {
     votedThisRound: [...state.votedThisRound],
     lastDuskExecution: state.lastDuskExecution,
     currentDuskExecution: state.currentDuskExecution,
-    history: safeJsonClone(state.history),
+    history: safeJsonClone(rawHistory),
     historyIndex: state.historyIndex ?? -1,
     reminderTokens: safeJsonClone(state.reminderTokens ?? {}),
     seats: safeJsonClone(state.seats),
@@ -181,6 +219,9 @@ export function createSnapshotFromState(state: GameState): GameSnapshot {
     hadesiaChoiceEnabled: state.hadesiaChoiceEnabled,
     lastExecutedPlayerId: state.lastExecutedPlayerId,
     fangGuConvertedSeatId: null,
+    exileProposedToday: state.exileProposedToday
+      ? safeJsonClone(state.exileProposedToday)
+      : null,
     // 📋 操作记录随快照持久化（2026-09-24 用户实测：刷新/继续对局后复盘"没有信息"
     //    —— 快照此前不含 gameLogs ⇒ 自动恢复的对局只剩恢复之后新产生的日志）。
     //    复盘从落座开始依赖完整日志，必须随档走。
@@ -373,7 +414,12 @@ export function loadCurrentSnapshot(): GameSnapshot | null {
     if (typeof window === "undefined") return null;
     const stored = window.localStorage.getItem(SNAPSHOT_KEY);
     if (!stored) return null;
-    const snapshot = JSON.parse(stored) as GameSnapshot;
+    const snapshot = JSON.parse(stored);
+    if (!isValidSnapshotShape(snapshot)) {
+      console.warn("Invalid snapshot shape detected, clearing corrupted data");
+      window.localStorage.removeItem(SNAPSHOT_KEY);
+      return null;
+    }
     // 🔧 死亡标记统一迁移（见 migrateLegacyDeathMarkers 注释）
     const migrated = migrateLegacyDeathMarkers(snapshot);
     // 🍺 酒鬼 / 提线木偶的「永久醉酒」兜底（见 utils/charadeSetup.ts 注释）：
@@ -409,4 +455,307 @@ export function clearCurrentSnapshot(): void {
  */
 export function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+}
+
+const DEFAULT_TRAVELER_HOOK_CHOICES = {
+  scapegoatSubstituteForId: null,
+  gunslingerEligibleVoterIds: [],
+  gunslingerTargetId: null,
+  gunslingerWindowNight: null,
+  gunslingerUsedNight: null,
+  judgeUsedThisGame: false,
+  butcherExtraExecutionDay: null,
+  boneCollectorUsed: false,
+  boneCollectorTargetId: null,
+  baristaTargetId: null,
+  baristaEffect: null,
+  harlotTargetId: null,
+  harlotAgreed: false,
+  harlotDoomed: false,
+  apprenticeGrantedRoleId: null,
+  matronSwaps: [],
+};
+
+const DEFAULT_FABLED_STATE = {
+  fibbinUsed: false,
+  fibbinTargetId: null,
+  angelProtectedSeatId: null,
+  angelPunishedSeatId: null,
+  revolutionaryPair: null,
+  revolutionaryDisguiseUsed: false,
+  sentinelOutsiderDelta: 0,
+  spiritOfIvoryCapped: false,
+  ferrymanLastDayResolved: false,
+  toymakerAttackSkipped: false,
+  revolutionaryDisguise: null,
+  fiddlerPair: null,
+  fiddlerWinner: null,
+  fiddlerUsed: false,
+  duchessVisitIds: [],
+  duchessEvilCount: null,
+};
+
+function resolveRestoredScript(
+  record: GameRecord,
+  snap: Record<string, any>,
+  builtinScripts: Script[]
+): Script | undefined {
+  if (snap.selectedScript?.id && Array.isArray(snap.selectedScript?.roleIds)) {
+    return snap.selectedScript;
+  }
+  const byBuiltin = builtinScripts.find(
+    (s) =>
+      (snap.scriptId && s.id === snap.scriptId) ||
+      s.name === (snap.scriptName || record.scriptName)
+  );
+  if (byBuiltin) return byBuiltin;
+  if (typeof window !== "undefined") {
+    try {
+      const stored = window.localStorage.getItem(CUSTOM_SCRIPTS_KEY);
+      if (stored) {
+        const customList = JSON.parse(stored);
+        if (Array.isArray(customList)) {
+          const found = customList.find(
+            (s: any) =>
+              (snap.scriptId && s?.id === snap.scriptId) ||
+              s?.name === (snap.scriptName || record.scriptName)
+          );
+          if (found) return found;
+        }
+      }
+    } catch {
+      // ignore corrupted customScripts
+    }
+  }
+  return snap.selectedScript || undefined;
+}
+
+/**
+ * 唯一事实来源：从 GameRecord.snapshot 构造安全、完整的状态恢复对象
+ * 供 `app/page.tsx` 与 `useGameController.ts` 共用，避免双份逻辑分叉。
+ */
+export function buildRestoreUpdatesFromSnapshot(
+  record: GameRecord,
+  builtinScripts: Script[]
+): Record<string, any> | null {
+  if (!record?.snapshot || typeof record.snapshot !== "object") return null;
+  const rawSnap = record.snapshot as Record<string, any>;
+  const migratedSnap =
+    (migrateCharadePermanentDrunk(
+      migrateLegacyDeathMarkers(rawSnap as GameSnapshot)
+    ) as Record<string, any>) || rawSnap;
+
+  const rawNominators = migratedSnap.nominationRecords?.nominators;
+  const rawNominees = migratedSnap.nominationRecords?.nominees;
+  const restoredNominationRecords = {
+    nominators: new Set<number>(
+      Array.isArray(rawNominators)
+        ? rawNominators
+        : rawNominators instanceof Set
+          ? Array.from(rawNominators)
+          : []
+    ),
+    nominees: new Set<number>(
+      Array.isArray(rawNominees)
+        ? rawNominees
+        : rawNominees instanceof Set
+          ? Array.from(rawNominees)
+          : []
+    ),
+  };
+
+  const resolvedScript = resolveRestoredScript(
+    record,
+    migratedSnap,
+    builtinScripts
+  );
+  const restoredHistory = Array.isArray(migratedSnap.history)
+    ? safeJsonClone(migratedSnap.history)
+    : [];
+
+  const updates: Record<string, any> = {
+    showIntroLoading: false,
+    gamePhase: migratedSnap.gamePhase || migratedSnap.phase || "setup",
+    nightCount: migratedSnap.nightCount ?? 1,
+    hasCompletedFirstNight:
+      migratedSnap.hasCompletedFirstNight ??
+      (migratedSnap.nightCount ?? 1) > 1,
+    seats: Array.isArray(migratedSnap.seats)
+      ? safeJsonClone(migratedSnap.seats)
+      : [],
+    initialSeats: Array.isArray(migratedSnap.initialSeats)
+      ? safeJsonClone(migratedSnap.initialSeats)
+      : [],
+    victorySnapshot: Array.isArray(migratedSnap.victorySnapshot)
+      ? safeJsonClone(migratedSnap.victorySnapshot)
+      : [],
+    winResult: migratedSnap.winResult ?? null,
+    winReason: migratedSnap.winReason ?? null,
+    deadThisNight: Array.isArray(migratedSnap.deadThisNight)
+      ? [...migratedSnap.deadThisNight]
+      : [],
+    executedPlayerId: migratedSnap.executedPlayerId ?? null,
+    wakeQueueIds: Array.isArray(migratedSnap.wakeQueueIds)
+      ? [...migratedSnap.wakeQueueIds]
+      : [],
+    currentWakeIndex: migratedSnap.currentWakeIndex ?? 0,
+    selectedActionTargets: Array.isArray(migratedSnap.selectedActionTargets)
+      ? [...migratedSnap.selectedActionTargets]
+      : [],
+    currentHint: migratedSnap.currentHint
+      ? safeJsonClone(migratedSnap.currentHint)
+      : { isPoisoned: false, guide: "", speak: "" },
+    inspectionResult: migratedSnap.inspectionResult ?? null,
+    inspectionResultKey: migratedSnap.inspectionResultKey ?? 0,
+    todayDemonVoted: migratedSnap.todayDemonVoted ?? false,
+    todayMinionNominated: migratedSnap.todayMinionNominated ?? false,
+    todayExecutedId: migratedSnap.todayExecutedId ?? null,
+    witchCursedId: migratedSnap.witchCursedId ?? null,
+    witchActive: migratedSnap.witchActive ?? false,
+    cerenovusTarget: migratedSnap.cerenovusTarget
+      ? { ...migratedSnap.cerenovusTarget }
+      : null,
+    isVortoxWorld: migratedSnap.isVortoxWorld ?? false,
+    fangGuConverted: migratedSnap.fangGuConverted ?? false,
+    jugglerGuesses:
+      migratedSnap.jugglerGuesses &&
+      typeof migratedSnap.jugglerGuesses === "object"
+        ? safeJsonClone(migratedSnap.jugglerGuesses)
+        : {},
+    evilTwinPair: migratedSnap.evilTwinPair
+      ? { ...migratedSnap.evilTwinPair }
+      : null,
+    outsiderDiedToday: migratedSnap.outsiderDiedToday ?? false,
+    gossipStatementToday: migratedSnap.gossipStatementToday ?? "",
+    gossipTrueTonight: migratedSnap.gossipTrueTonight ?? false,
+    gossipSourceSeatId: migratedSnap.gossipSourceSeatId ?? null,
+    timer: migratedSnap.timer ?? 0,
+    startTime: migratedSnap.startTime
+      ? new Date(migratedSnap.startTime)
+      : null,
+    selectedRole: migratedSnap.selectedRole ?? null,
+    spyDisguiseMode: migratedSnap.spyDisguiseMode ?? "default",
+    spyDisguiseProbability: migratedSnap.spyDisguiseProbability ?? 0.8,
+    poppyGrowerDead: migratedSnap.poppyGrowerDead ?? false,
+    pukkaPoisonQueue: Array.isArray(migratedSnap.pukkaPoisonQueue)
+      ? safeJsonClone(migratedSnap.pukkaPoisonQueue)
+      : [],
+    poChargeState:
+      migratedSnap.poChargeState && typeof migratedSnap.poChargeState === "object"
+        ? { ...migratedSnap.poChargeState }
+        : {},
+    usedOnceAbilities:
+      migratedSnap.usedOnceAbilities &&
+      typeof migratedSnap.usedOnceAbilities === "object"
+        ? safeJsonClone(migratedSnap.usedOnceAbilities)
+        : {},
+    usedDailyAbilities:
+      migratedSnap.usedDailyAbilities &&
+      typeof migratedSnap.usedDailyAbilities === "object"
+        ? safeJsonClone(migratedSnap.usedDailyAbilities)
+        : {},
+    balloonistKnownTypes:
+      migratedSnap.balloonistKnownTypes &&
+      typeof migratedSnap.balloonistKnownTypes === "object"
+        ? safeJsonClone(migratedSnap.balloonistKnownTypes)
+        : {},
+    hasExecutedThisDay: migratedSnap.hasExecutedThisDay ?? false,
+    votedThisRound: Array.isArray(migratedSnap.votedThisRound)
+      ? [...migratedSnap.votedThisRound]
+      : [],
+    lastDuskExecution: migratedSnap.lastDuskExecution ?? null,
+    currentDuskExecution: migratedSnap.currentDuskExecution ?? null,
+    history: restoredHistory,
+    historyIndex:
+      typeof migratedSnap.historyIndex === "number"
+        ? migratedSnap.historyIndex
+        : restoredHistory.length - 1,
+    reminderTokens:
+      migratedSnap.reminderTokens &&
+      typeof migratedSnap.reminderTokens === "object"
+        ? safeJsonClone(migratedSnap.reminderTokens)
+        : {},
+    mayorRedirectTarget: migratedSnap.mayorRedirectTarget ?? null,
+    damselGuessed: migratedSnap.damselGuessed ?? false,
+    damselGuessUsedBy: Array.isArray(migratedSnap.damselGuessUsedBy)
+      ? [...migratedSnap.damselGuessUsedBy]
+      : [],
+    klutzChoiceTarget: migratedSnap.klutzChoiceTarget ?? null,
+    shamanKeyword: migratedSnap.shamanKeyword ?? null,
+    shamanTriggered: migratedSnap.shamanTriggered ?? false,
+    shamanConvertTarget: migratedSnap.shamanConvertTarget ?? null,
+    autoRedHerringInfo: migratedSnap.autoRedHerringInfo ?? null,
+    dayAbilityLogs: Array.isArray(migratedSnap.dayAbilityLogs)
+      ? safeJsonClone(migratedSnap.dayAbilityLogs)
+      : [],
+    nominationMap:
+      migratedSnap.nominationMap &&
+      typeof migratedSnap.nominationMap === "object"
+        ? { ...migratedSnap.nominationMap }
+        : {},
+    nominationRecords: restoredNominationRecords,
+    mastermindFinalDay: migratedSnap.mastermindFinalDay ?? null,
+    remainingDays: migratedSnap.remainingDays ?? null,
+    goonDrunkedThisNight: migratedSnap.goonDrunkedThisNight ?? false,
+    hadesiaChoices:
+      migratedSnap.hadesiaChoices &&
+      typeof migratedSnap.hadesiaChoices === "object"
+        ? { ...migratedSnap.hadesiaChoices }
+        : {},
+    virginGuideInfo: migratedSnap.virginGuideInfo ?? null,
+    voteRecords: Array.isArray(migratedSnap.voteRecords)
+      ? safeJsonClone(migratedSnap.voteRecords)
+      : [],
+    seatNotes:
+      migratedSnap.seatNotes && typeof migratedSnap.seatNotes === "object"
+        ? { ...migratedSnap.seatNotes }
+        : {},
+    hadesiaChoiceEnabled: migratedSnap.hadesiaChoiceEnabled ?? false,
+    lastExecutedPlayerId: migratedSnap.lastExecutedPlayerId ?? null,
+    exileProposedToday: migratedSnap.exileProposedToday ?? null,
+    gameLogs: Array.isArray(migratedSnap.gameLogs)
+      ? safeJsonClone(migratedSnap.gameLogs)
+      : Array.isArray(record.gameLogs)
+        ? safeJsonClone(record.gameLogs)
+        : [],
+    activeFabled: Array.isArray(migratedSnap.activeFabled)
+      ? safeJsonClone(migratedSnap.activeFabled)
+      : [],
+    travelers:
+      Array.isArray(migratedSnap.travelers) &&
+      migratedSnap.travelers.length === TRAVELER_MAX
+        ? safeJsonClone(migratedSnap.travelers)
+        : Array.from({ length: TRAVELER_MAX }, () => null),
+    twilightStepIndex: migratedSnap.twilightStepIndex ?? 0,
+    twilightVoteTargets: {
+      bureaucratTargetId:
+        migratedSnap.twilightVoteTargets?.bureaucratTargetId ?? null,
+      thiefTargetId: migratedSnap.twilightVoteTargets?.thiefTargetId ?? null,
+    },
+    travelerHookChoices: {
+      ...DEFAULT_TRAVELER_HOOK_CHOICES,
+      ...(migratedSnap.travelerHookChoices || {}),
+    },
+    fabledState: {
+      ...DEFAULT_FABLED_STATE,
+      ...(migratedSnap.fabledState || {}),
+    },
+    travelerAlignments:
+      migratedSnap.travelerAlignments &&
+      typeof migratedSnap.travelerAlignments === "object"
+        ? { ...migratedSnap.travelerAlignments }
+        : {},
+    beggarState: {
+      tokens: migratedSnap.beggarState?.tokens ?? 0,
+      donations: Array.isArray(migratedSnap.beggarState?.donations)
+        ? [...migratedSnap.beggarState.donations]
+        : [],
+    },
+    currentModal: null,
+    contextMenu: null,
+  };
+  if (resolvedScript) {
+    updates.selectedScript = resolvedScript;
+  }
+  return updates;
 }

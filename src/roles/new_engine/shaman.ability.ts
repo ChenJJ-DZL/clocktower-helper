@@ -15,6 +15,7 @@ import {
 } from "../core/deterministicRandom";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
@@ -49,7 +50,7 @@ export const shamanAbility = createRoleAbility({
   firstNightOnly: true,
   wakePromptId: "role.shaman.wake",
   targetConfig: { min: 0, max: 0, allowSelf: false, allowDead: false },
-  preCheck: [],
+  preCheck: [commonPreCheckAlive],
   calculate: [
     async (ctx) => {
       // 🎲 确定性随机：同一夜、同一角色的重复计算必须得到同一个关键词

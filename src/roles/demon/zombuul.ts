@@ -76,6 +76,19 @@ export const zombuul: RoleDefinition = {
    */
   onExecution: (context: ExecutionContext): ExecutionResult => {
     const { executedSeat } = context;
+    const isDisabled =
+      executedSeat.isPoisoned ||
+      executedSeat.isDrunk ||
+      executedSeat.statusEffects?.some(
+        (e: any) =>
+          e.type === "poison" || e.type === "poisoned" || e.type === "drunk"
+      );
+    if (isDisabled) {
+      return {
+        handled: false,
+      };
+    }
+
     const zombuulLives = executedSeat.zombuulLives ?? 1;
 
     // 如果还有生命且是第一次假死
@@ -100,32 +113,23 @@ export const zombuul: RoleDefinition = {
           },
         ],
         logs: {
-          publicLog: `${executedSeat.id + 1}号僵 被处决假死游戏继续`,
+          publicLog: `${executedSeat.id + 1}号僵怖被处决（首次假死，游戏继续）`,
         },
         shouldContinueToNight: true, // 继续到下一个夜晚
       };
     }
 
-    // 如果生命耗尽，真正死亡
+    // 如果生命耗尽，更新真死标记并交由常规处决流程处理死亡、红唇女郎继任与终局判定
     if (zombuulLives <= 0 || executedSeat.isZombuulTrulyDead) {
       return {
-        handled: true,
+        handled: false,
         seatUpdates: [
           {
             id: executedSeat.id,
-            isDead: true,
             isZombuulTrulyDead: true,
             zombuulLives: 0,
           },
         ],
-        gameOver: {
-          winResult: "good",
-          winReason: "僵怖被处决",
-        },
-        logs: {
-          publicLog: `${executedSeat.id + 1}号僵 被处决真正死亡`,
-          privateLog: "游戏结束：僵怖被处决，好人阵营获胜",
-        },
       };
     }
 

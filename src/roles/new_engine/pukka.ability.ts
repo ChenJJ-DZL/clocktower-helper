@@ -104,6 +104,9 @@ const updatePoisonState = async (
        *   ⇒ 本次跳过即可，标记留着，等普卡恢复清醒的那晚再毒发。
        */
       if (oldPoison && !seat.isDead && isAbilityEffective) {
+        const remainingEffects = (seat.statusEffects ?? []).filter(
+          (e: any) => e?.source !== "pukka"
+        );
         return {
           ...seat,
           isDead: true,
@@ -118,10 +121,8 @@ const updatePoisonState = async (
             return d?.source !== "pukka";
           }),
           // 同步清除**普卡自己**下的中毒效果（其它来源的中毒不受影响）
-          statusEffects: (seat.statusEffects ?? []).filter(
-            (e: any) => e?.source !== "pukka"
-          ),
-          isPoisoned: false,
+          statusEffects: remainingEffects,
+          isPoisoned: remainingEffects.some((e: any) => e?.type === "poisoned"),
         };
       }
       // 新目标：下毒

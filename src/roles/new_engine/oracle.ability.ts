@@ -104,7 +104,10 @@ const calculateResult = async (
 
   if (storytellerInput?.overrideResult !== undefined) {
     finalCount = Number(storytellerInput.overrideResult);
-  } else if (storytellerInput?.fakeResult !== undefined) {
+  } else if (
+    storytellerInput?.fakeResult !== undefined &&
+    (isCorrupted || hasVortox || isVortoxWorld)
+  ) {
     finalCount = Number(storytellerInput.fakeResult);
   } else if (isCorrupted || hasVortox || isVortoxWorld) {
     // 醉酒/中毒/涡流时：必须返回与 deadEvilCount 不同的错误数字

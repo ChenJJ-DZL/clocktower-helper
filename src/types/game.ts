@@ -211,6 +211,8 @@ export interface GameSnapshot {
   hadesiaChoiceEnabled: boolean;
   lastExecutedPlayerId: number | null;
   fangGuConvertedSeatId: number | null;
+  exileProposedToday?: any;
+  schemaVersion?: number;
   seats?: any[];
   selectedScript?: any;
   scriptId?: string;

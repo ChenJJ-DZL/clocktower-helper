@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getInitialState } from "../../contexts/GameContext";
-import { createSnapshotFromState } from "../persistence";
+import { createSnapshotFromState, buildRestoreUpdatesFromSnapshot } from "../persistence";
 
 /**
  * 📋 快照必须携带操作记录（gameLogs）—— 2026-09-24 用户实测回归防线
@@ -49,25 +49,44 @@ describe("快照携带操作记录（gameLogs）", () => {
     expect((snap as any).gameLogs).toEqual([]);
   });
 
-  it("③⭐ 源码级护栏：继续对局的恢复必须写回 gameLogs", () => {
-    const src = require("fs").readFileSync(
+  it("③⭐ 源码级+行为护栏：继续对局的恢复必须写回 gameLogs", () => {
+    const controllerSrc = require("fs").readFileSync(
       require("path").resolve(__dirname, "../../hooks/useGameController.ts"),
       "utf-8"
     ) as string;
-    // 定位 handleContinueGame 的 updates 收尾段（最后一个字段的写入处）
-    const anchor = src.indexOf(
-      "lastExecutedPlayerId: snap.lastExecutedPlayerId ?? null,"
+    const fnAt = controllerSrc.indexOf("const handleContinueGame = useCallback(");
+    expect(fnAt, "❌ 未找到 handleContinueGame").toBeGreaterThan(-1);
+    const fnWin = controllerSrc.slice(fnAt, fnAt + 350);
+    expect(
+      fnWin.includes("buildRestoreUpdatesFromSnapshot"),
+      "❌ handleContinueGame 应复用 buildRestoreUpdatesFromSnapshot 统一恢复路径"
+    ).toBe(true);
+
+    const logs = [
+      { day: 0, phase: "setup", message: "🎬 开局落座完成", seq: 1, ts: 1000 },
+      { day: 1, phase: "firstNight", message: "🌙 进入首夜", seq: 2, ts: 2000 },
+    ];
+    const snap = createSnapshotFromState({
+      ...getInitialState(),
+      gameLogs: logs,
+    } as any);
+    const updates = buildRestoreUpdatesFromSnapshot(
+      {
+        id: "rec_test",
+        scriptName: "暗流涌动",
+        playerCount: 7,
+        startTime: Date.now(),
+        duration: 10,
+        status: "ongoing",
+        snapshot: snap,
+        gameLogs: logs,
+      } as any,
+      []
     );
     expect(
-      anchor,
-      "❌ 未找到 handleContinueGame 的 updates 段（锚点变了）"
-    ).toBeGreaterThan(-1);
-    const win = src.slice(anchor, anchor + 400);
-    expect(
-      win.includes("gameLogs"),
-      "❌ handleContinueGame 恢复时没有写回 gameLogs —— " +
-        "继续对局后复盘将没有任何操作记录（2026-09-24 用户实测缺陷）"
-    ).toBe(true);
+      updates?.gameLogs,
+      "❌ buildRestoreUpdatesFromSnapshot 恢复时没有写回 gameLogs —— 继续对局后复盘将丢失历史日志"
+    ).toEqual(logs);
   });
 
   it("④⭐ 源码级护栏：开局咽喉必须写入「落座完成」日志（复盘从落座开始）", () => {

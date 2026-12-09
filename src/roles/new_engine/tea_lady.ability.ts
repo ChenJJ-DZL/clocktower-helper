@@ -9,6 +9,7 @@ import {
 } from "../core/roleAbility.types";
 
 import { getAliveNeighbors, isDrunkOrPoisoned, isGoodSeat } from "../../utils/bmrMechanics";
+import { isBaristaCleared } from "../../utils/gameRules";
 
 // 预检查：检查茶艺师存活与清醒状态
 const preCheckPassive = async (
@@ -19,7 +20,7 @@ const preCheckPassive = async (
   if (!seat || seat.isDead) {
     return { ...context, aborted: true, abortReason: "茶艺师已死亡" };
   }
-  if (isDrunkOrPoisoned(seat)) {
+  if (!isBaristaCleared(seat) && isDrunkOrPoisoned(seat)) {
     return { ...context, aborted: true, abortReason: "茶艺师醉酒或中毒" };
   }
   return context;

@@ -226,6 +226,7 @@ export function NightActionConfirmModal({
 
     return filtered.length > 0 ? filtered : sourceRoles;
   }, [
+    isRoleSelectorActive,
     isCerenovus,
     data?.availableRoles,
     data?.selectedScript,
@@ -251,6 +252,27 @@ export function NightActionConfirmModal({
     return groups;
   }, [scriptRoles]);
 
+  const actorSeatIdForCount = data?.actorSeatId;
+  const allowSelfForCount = data?.allowSelf ?? true;
+  const aliveOnlyForCount = data?.aliveOnly ?? false;
+  /**
+   * 🛟 可选座位数：与下面 renderItem 的 `isDisabled` 判据**必须同源**
+   *   （自己不允许 ⇒ 禁；aliveOnly 且已死 ⇒ 禁）。
+   *   用途：min ≥ 1 但一个都选不了时，允许「无合法目标 ⇒ 跳过」，否则夜序死锁。
+   *   ⚠️ Hooks 必须在条件早返回 `if (!data) return null` 之前无条件调用。
+   */
+  const selectableCount = useMemo(
+    () =>
+      seatedPlayers.filter(
+        (s) =>
+          !(
+            (s.id === actorSeatIdForCount && allowSelfForCount === false) ||
+            (s.isDead && aliveOnlyForCount === true)
+          )
+      ).length,
+    [seatedPlayers, actorSeatIdForCount, allowSelfForCount, aliveOnlyForCount]
+  );
+
   if (!data) return null;
 
   const {
@@ -271,22 +293,6 @@ export function NightActionConfirmModal({
   const min = targetLimit?.min ?? 0;
   const max = targetLimit?.max ?? 0;
   const needsTargetSelection = max > 0;
-  /**
-   * 🛟 可选座位数：与下面 renderItem 的 `isDisabled` 判据**必须同源**
-   *   （自己不允许 ⇒ 禁；aliveOnly 且已死 ⇒ 禁）。
-   *   用途：min ≥ 1 但一个都选不了时，允许「无合法目标 ⇒ 跳过」，否则夜序死锁。
-   */
-  const selectableCount = useMemo(
-    () =>
-      seatedPlayers.filter(
-        (s) =>
-          !(
-            (s.id === actorSeatId && allowSelf === false) ||
-            (s.isDead && aliveOnly === true)
-          )
-      ).length,
-    [seatedPlayers, actorSeatId, allowSelf, aliveOnly]
-  );
   /** 需要选目标、但场上没有任何合法目标 ⇒ 必须放行「跳过」 */
   const noLegalTarget =
     needsTargetSelection && min >= 1 && selectableCount === 0;
@@ -464,35 +470,7 @@ export function NightActionConfirmModal({
         <div className="space-y-4 text-white w-full flex flex-col h-full">
           {/* 顶部行动指引 */}
           <div className="text-center space-y-1.5 max-w-full">
-            {isCerenovus ? (
-              <div className="text-lg sm:text-xl md:text-2xl font-bold text-slate-100 break-words leading-relaxed px-2">
-                确认为
-                <span className="text-indigo-300 font-black">
-                  【{roleName}】
-                </span>
-                指定洗脑：
-                {selectedTargets.length > 0 ? (
-                  <span className="text-amber-400 font-black">
-                    【{selectedTargets[0] + 1}号】
-                  </span>
-                ) : (
-                  <span className="text-slate-400 font-normal">
-                    【请点选座位】
-                  </span>
-                )}
-                &nbsp;➔ 疯狂证明自己是&nbsp;
-                {selectedRoleId ? (
-                  <span className="text-emerald-400 font-black">
-                    【{chosenRoleObj?.name || selectedRoleId}】
-                  </span>
-                ) : (
-                  <span className="text-slate-400 font-normal">
-                    【请点选角色】
-                  </span>
-                )}
-                吗？
-              </div>
-            ) : isRoleSelectorActive ? (
+            {isRoleSelectorActive ? (
               <div className="text-lg sm:text-xl md:text-2xl font-bold text-slate-100 break-words leading-relaxed px-2">
                 确认为
                 <span className="text-indigo-300 font-black">

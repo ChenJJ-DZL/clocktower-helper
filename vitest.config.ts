@@ -32,13 +32,15 @@ export default defineConfig({
      */
     maxWorkers: 6,
     // 旧测试已全部清除（过期），保留框架以备后续新建测试
-    passWithNoTests: true,
+    passWithNoTests: false,
     include: ["**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
     exclude: [
       "**/node_modules/**",
       "**/dist/**",
       "**/cypress/**",
       "**/.{idea,git,cache,output,temp}/**",
+      "**/temp/**",
+      "**/outputs/**",
       "**/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build}.config.*",
       // 排除Playwright E2E测试文件
       "**/*.e2e.spec.ts",

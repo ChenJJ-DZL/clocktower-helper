@@ -256,6 +256,20 @@ export function useNightSnapshot(
           ? externalLatestSeatsRef.current
           : latestSeatsRef.current) ??
         seats;
+      // 合并当晚同步产生的死亡 ID（避免在同一同步事件内 deadThisNight state 尚未刷新）
+      const effectiveDeadThisNight = Array.from(
+        new Set([
+          ...deadThisNight,
+          ...currentSeats
+            .filter(
+              (s) =>
+                s.isDead &&
+                ((s as any).diedAtNight === nightCount ||
+                  (s as any).markedForDeath === true)
+            )
+            .map((s) => s.id),
+        ])
+      );
 
       // 🔧 修复：若 index 0 尚未显示且队列非空，先定位第一个有效行动角色
       if (!hasShownIndexZeroRef.current && latestQueue.length > 0) {
@@ -284,7 +298,7 @@ export function useNightSnapshot(
           const canActWhileDead =
             candidateSeat.hasAbilityEvenDead ||
             (isDeathTriggeredRole(roleId) &&
-              deadThisNight.includes(candidateSeatId));
+              effectiveDeadThisNight.includes(candidateSeatId));
           if (canActWhileDead) break;
           firstValidIndex++;
         }
@@ -300,8 +314,8 @@ export function useNightSnapshot(
             type: "NIGHT_DEATH_REPORT",
             data: {
               message: buildDawnMessageFor(
-                deadThisNight,
-                externalLatestSeatsRef?.current ?? latestSeatsRef.current ?? seats,
+                effectiveDeadThisNight,
+                currentSeats,
                 nightCount
               ),
             },
@@ -360,7 +374,7 @@ export function useNightSnapshot(
         const canActWhileDead =
           candidateSeat.hasAbilityEvenDead ||
           (isDeathTriggeredRole(roleId) &&
-            deadThisNight.includes(candidateSeatId));
+            effectiveDeadThisNight.includes(candidateSeatId));
 
         if (canActWhileDead) {
           break;
@@ -402,8 +416,8 @@ export function useNightSnapshot(
           type: "NIGHT_DEATH_REPORT",
           data: {
             message: buildDawnMessageFor(
-              deadThisNight,
-              externalLatestSeatsRef?.current ?? latestSeatsRef.current ?? seats,
+              effectiveDeadThisNight,
+              currentSeats,
               nightCount
             ),
           },
@@ -476,12 +490,15 @@ export function useNightSnapshot(
     ) {
       const idxChanged = lastSnapshotIdxRef.current !== currentWakeIndex;
       const phaseChanged = lastSnapshotPhaseRef.current !== gamePhase;
-      if (idxChanged || phaseChanged) {
+      if (idxChanged || phaseChanged || (!activeNightStep && currentWakeIndex === 0 && !hasShownIndexZeroRef.current)) {
         lastSnapshotIdxRef.current = currentWakeIndex;
         lastSnapshotPhaseRef.current = gamePhase;
+        if (currentWakeIndex === 0) {
+          hasShownIndexZeroRef.current = true;
+        }
         updateSnapshot(
           currentWakeIndex,
-          externalLatestSeatsRef?.current ?? seats,
+          externalLatestSeatsRef?.current ?? latestSeatsRef.current ?? seats,
           gamePhase
         );
       }
@@ -494,6 +511,7 @@ export function useNightSnapshot(
     gamePhase,
     wakeQueueIds,
     seats,
+    activeNightStep,
     updateSnapshot,
     externalLatestSeatsRef,
   ]);
@@ -504,27 +522,6 @@ export function useNightSnapshot(
       addLog(activeNightStep.logMessage);
     }
   }, [activeNightStep, addLog]);
-
-  // 🔧 修复：首夜/夜间队列更新后，若 index 0 尚未显示（wakeIndexRef 仍为 0 且
-  //   activeNightStep 为空），自动刷新 index 0 —— 否则首夜第一个角色（小恶魔等）
-  //   被跳过（confirmNightOrderPreview 设置队列后，没人显示 index 0）。
-  useEffect(() => {
-    const isNight = gamePhase === "firstNight" || gamePhase === "night";
-    if (
-      isNight &&
-      wakeQueueIds.length > 0 &&
-      wakeIndexRef.current === 0 &&
-      !hasShownIndexZeroRef.current &&
-      !activeNightStep
-    ) {
-      const t = setTimeout(() => {
-        if (!hasShownIndexZeroRef.current) {
-          updateSnapshot(0, latestSeatsRef.current ?? seats, gamePhase);
-        }
-      }, 100);
-      return () => clearTimeout(t);
-    }
-  }, [wakeQueueIds, activeNightStep, gamePhase, seats, updateSnapshot]);
 
   return {
     wakeIndexRef,

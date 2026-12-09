@@ -37,6 +37,8 @@ export interface KlutzLikeSeat {
 type Alignment = "good" | "evil";
 
 function effectiveRole(seat: KlutzLikeSeat) {
+  // 提线木偶本身就是爪牙（邪恶），阵营判定不能被其善良伪装误导
+  if (seat.role?.id === "marionette") return seat.role;
   return seat.charadeRole ?? seat.role ?? null;
 }
 

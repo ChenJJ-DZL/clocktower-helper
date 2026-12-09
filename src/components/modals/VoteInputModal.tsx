@@ -33,9 +33,9 @@ function computeButlerInfos(
     if (!seat) continue;
     const rawMaster = (seat as any).masterId;
     const isButler =
-      seat.role?.id === "butler" ||
-      seat.role?.id === "qutler" ||
-      rawMaster !== undefined;
+      (seat.role?.id === "butler" || seat.role?.id === "qutler") &&
+      !seat.isDrunk &&
+      !seat.isPoisoned;
     const hasValidMaster =
       rawMaster !== undefined && rawMaster !== null && rawMaster !== id;
     if (!isButler || !hasValidMaster) continue;
@@ -186,7 +186,6 @@ export function VoteInputModalContent(props: {
     props.registerVotes?.(effectiveVoters);
     props.submitVotes(displayVoteCount, effectiveVoters);
     setSelectedVoters([]);
-    props.setCurrentModal(null);
     if (props.setShowVoteInputModal) {
       props.setShowVoteInputModal(null);
     }

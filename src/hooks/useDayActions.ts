@@ -22,6 +22,11 @@ import {
   revokeNominationOnVoteCancelled,
 } from "../utils/nominationEligibility";
 import { isSeatDead } from "../utils/seatAlive";
+import {
+  isSeatDemon,
+  isSeatMinion,
+  isSeatTraveler,
+} from "../utils/seatAlignment";
 import { hasTravelerRole } from "../utils/travelerHooks";
 
 /**
@@ -261,8 +266,16 @@ export function useDayActions(deps: DayActionsDeps) {
           (e: any) => e.type === "cursed" && e.source === "witch"
         );
       if (isNomineeWitchCursed) {
-        const aliveCount = seats.filter((s) => !s.isDead).length;
-        if (aliveCount > 3) {
+        const witchSeat = seats.find((s) => s.role?.id === "witch");
+        const witchHealthy =
+          !witchSeat ||
+          ((!witchSeat.isDead || witchSeat.hasAbilityEvenDead) &&
+            !isActorDisabledByPoisonOrDrunk(witchSeat));
+        // 官方【女巫】：「当只有三名玩家存活时（不计旅行者），你失去能力。」
+        const aliveCount = seats.filter(
+          (s) => !s.isDead && !isSeatTraveler(s)
+        ).length;
+        if (witchHealthy && aliveCount > 3) {
           addLog(`${sourceId + 1}发起提名触发女巫诅咒立刻死亡`);
           killPlayer(sourceId, {
             skipGameOverCheck: false,
@@ -283,7 +296,9 @@ export function useDayActions(deps: DayActionsDeps) {
                 : s
             )
           );
-          return false;
+          if (sourceId === id || (nominatorSeat && isSeatDemon(nominatorSeat))) {
+            return false;
+          }
         }
       }
       // 🗣️ 合并写入而不是整体覆盖：nominationMap 是「被提名者 → 提名者」的映射，
@@ -301,7 +316,7 @@ export function useDayActions(deps: DayActionsDeps) {
         (nominatorSeat as any).registerAsGood !== false &&
         (nominatorSeat as any).registerAsEvil !== true;
       const isActualMinion =
-        nominatorSeat?.role?.type === "minion" && !isSpyGood;
+        nominatorSeat && isSeatMinion(nominatorSeat) && !isSpyGood;
       if (isActualMinion || isRecluseMinion) {
         setTodayMinionNominated(true);
       }
@@ -445,7 +460,6 @@ export function useDayActions(deps: DayActionsDeps) {
       if (nominatorSeat?.role?.id === "golem") {
         const hasUsedGolem =
           hasUsedAbility("golem", sourceId) ||
-          nominatorSeat.hasUsedSlayerAbility ||
           (nominatorSeat as any).golemUsed ||
           (nominatorSeat as any).abilityUsed;
         if (hasUsedGolem) {
@@ -490,7 +504,6 @@ export function useDayActions(deps: DayActionsDeps) {
           s.id === sourceId
             ? {
                 ...s,
-                hasUsedSlayerAbility: true,
                 golemUsed: true,
                 abilityUsed: true,
               }
@@ -502,13 +515,16 @@ export function useDayActions(deps: DayActionsDeps) {
           addLog(
             `🗿 【${sourceId + 1}号-魔像】提名了【${id + 1}号】，被提名者不是恶魔，被魔像直接处决杀死！（不进行常规投票）`
           );
-          killPlayer(id, { source: "golem", recordNightDeath: false });
-          checkGameOver(updatedSeats, id);
+          killPlayer(id, {
+            source: "golem",
+            recordNightDeath: false,
+            skipGameOverCheck: false,
+          });
           setCurrentModal({
             type: "EXECUTION_RESULT",
             data: {
               message: `【${sourceId + 1}号-魔像】提名了【${id + 1}号】！\n被提名者不是恶魔，直接被魔像处决杀死！（不进行常规投票）`,
-              isVirginTrigger: true,
+              isInstantNight: true,
             },
           });
         } else {
@@ -519,7 +535,7 @@ export function useDayActions(deps: DayActionsDeps) {
             type: "EXECUTION_RESULT",
             data: {
               message: `【${sourceId + 1}号-魔像】提名了【${id + 1}号】！\n被提名者是恶魔，未产生击杀。（魔像能力已消耗，不进行常规投票）`,
-              isVirginTrigger: true,
+              isInstantNight: true,
             },
           });
         }
@@ -1310,89 +1326,7 @@ export function useDayActions(deps: DayActionsDeps) {
         )
       );
 
-      if (meta.effectType === "slayer_check" && targetSeatId !== undefined) {
-        const targetSeat = seats.find((s) => s.id === targetSeatId);
-        logMessage += ` 射击了 ${targetSeatId + 1}号`;
-
-        if (!targetSeat) {
-          logMessage += " -> ❌ 目标不存在";
-          addLog(logMessage);
-          showAlert("❌ 目标座位不存在");
-          return;
-        }
-
-        if (targetSeat.isDead) {
-          logMessage += " -> 💨 未命中 (目标已死亡)";
-          addLog(logMessage);
-          showAlert("💨 杀手射击失败。\n目标已死亡。");
-          return;
-        }
-
-        const targetRole = targetSeat.role;
-        // 官方规则：如果目标是恶魔、恶魔继承者、或注册为恶魔的陌客（陌客默认注册为恶魔）
-        const isDemon =
-          targetRole?.type === "demon" ||
-          targetSeat.isDemonSuccessor ||
-          (targetRole?.id === "recluse" &&
-            (targetSeat as any).registerAsDemon !== false &&
-            (targetSeat as any).registerAsEvil !== false) ||
-          (targetRole?.id === "spy" &&
-            (targetSeat as any).registerAsDemon === true);
-        const isRealSlayer =
-          sourceSeat.role?.id === "slayer" &&
-          !sourceSeat.isDrunk &&
-          !sourceSeat.isPoisoned &&
-          !isActorDisabledByPoisonOrDrunk(sourceSeat);
-
-        if (isDemon && isRealSlayer) {
-          killPlayer(targetSeatId, {
-            skipGameOverCheck: false,
-            onAfterKill: () => {
-              logMessage += " -> 🎯 命中！恶魔死亡！";
-              addLog(logMessage);
-
-              // 检查是否有红唇女郎继任（死前≥5人存活，即幸存≥4人）
-              const aliveCount = seats.filter(
-                (s) =>
-                  !s.isDead &&
-                  s.id !== targetSeatId &&
-                  s.role?.type !== "traveler"
-              ).length;
-              const hasScarletWomanSuccessor = seats.some(
-                (s) =>
-                  s.role?.id === "scarlet_woman" &&
-                  !s.isDead &&
-                  !s.isDrunk &&
-                  !s.isPoisoned &&
-                  aliveCount >= 4
-              );
-
-              if (!hasScarletWomanSuccessor) {
-                addLog("猎手的子弹击中了恶魔，善良阵营获胜！");
-                setWinReason("猎手击杀恶魔");
-              } else {
-                addLog(
-                  "猎手的子弹击中了恶魔，但红唇女郎（存活≥4人）继承为新的恶魔，游戏继续！"
-                );
-              }
-              showAlert(
-                `🎯 杀手射击成功！\n${targetSeatId + 1}号 [${targetRole?.name || "未知"}] 死亡！`
-              );
-            },
-          });
-        } else {
-          if (
-            sourceSeat.role?.id === "drunk" ||
-            isActorDisabledByPoisonOrDrunk(sourceSeat)
-          ) {
-            logMessage += ` -> 💨 未命中 (${sourceSeat.role?.id === "drunk" ? "酒鬼" : "中毒/醉酒"}能力失效)`;
-          } else {
-            logMessage += " -> 💨 未命中 (目标不是恶魔)";
-          }
-          addLog(logMessage);
-          showAlert(`💨 杀手射击未生效。\n${targetSeatId + 1}号未死亡。`);
-        }
-      } else if (meta.effectType === "kill" && targetSeatId !== undefined) {
+      if (meta.effectType === "kill" && targetSeatId !== undefined) {
         const targetSeat = seats.find((s) => s.id === targetSeatId);
         if (targetSeat) {
           logMessage += ` 对 ${targetSeatId + 1}号使用`;

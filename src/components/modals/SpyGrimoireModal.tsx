@@ -127,12 +127,7 @@ export function SpyGrimoireModal({
   reminderTokens = {},
   isPortrait: _isPortrait = false,
 }: SpyGrimoireModalProps) {
-  // TEMP-PROBE: 每秒一次空转重渲染，用于验证「驱动器依赖周期重渲染」假设
-  const [, forceTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => forceTick((x: number) => x + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
+
 
   // ─── 当前选中聚焦的座位（用于圆桌点击联动右侧情报） ───────────────────────
   const [selectedSeatId, setSelectedSeatId] = useState<number | null>(null);
@@ -697,7 +692,7 @@ export function SpyGrimoireModal({
                       )}
                       {tokens.map((token, tIdx) => (
                         <span
-                          key={tIdx}
+                          key={`${token.label}-${tIdx}`}
                           className="text-[7px] px-1 py-0.2 rounded bg-slate-800 text-amber-200 border border-slate-600 font-medium truncate max-w-[40px]"
                           title={token.label}
                         >

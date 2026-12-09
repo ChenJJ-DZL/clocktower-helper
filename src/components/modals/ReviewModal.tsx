@@ -77,6 +77,7 @@ export function ReviewModal({
     >
       <div
         ref={contentRef}
+        data-review-export="true"
         className={`bg-black/50 ${isPortrait ? "p-3" : "p-6"} rounded-xl ${isPortrait ? "flex-col" : "flex"} gap-6`}
       >
         <div className={`${isPortrait ? "w-full" : "w-1/3"}`}>

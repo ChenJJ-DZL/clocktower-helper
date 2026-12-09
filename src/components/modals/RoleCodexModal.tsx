@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { type Role, type RoleType, roles, scripts } from "../../../app/data";
-import { getCharacterWikiDetails } from "../../utils/characterWikiLookup";
+import {
+  ensureCharacterWikiLoaded,
+  getCharacterWikiDetails,
+} from "../../utils/characterWikiLookup";
 import { RoleTokenBadge } from "../common/RoleTokenBadge";
 import { ModalWrapper } from "./ModalWrapper";
 
@@ -164,10 +167,23 @@ export function RoleCodexModal({
   }, [currentScriptRoles]);
 
   // 详情页：获取当前查看角色的详细百科信息
+  const [wikiReady, setWikiReady] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void ensureCharacterWikiLoaded().then((ok) => {
+      if (!cancelled && ok) setWikiReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   const inspectingWikiDetails = useMemo(() => {
     if (!inspectingRole) return null;
     return getCharacterWikiDetails(inspectingRole);
-  }, [inspectingRole]);
+  }, [inspectingRole, wikiReady]);
 
   // 详情页：前后翻阅导航
   const currentInspectIndex = useMemo(() => {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-01T13:04:07.552Z",
+  "generatedAt": "2026-12-09T07:51:24.448Z",
   "findings": [
     "INFO|ability.atom.setup.adjustment|atheist",
     "INFO|ability.atom.setup.adjustment|balloonist",
@@ -106,7 +106,7 @@
     "fuzzActions": 246,
     "fuzzViolations": 0,
     "e2eAssertionRoles": 94,
-    "e2eAssertions": 796,
+    "e2eAssertions": 798,
     "waivedFindings": 16,
     "findingsP0": 0,
     "findingsP1": 0,

@@ -46,6 +46,7 @@ import { resolveMayorDuskWin } from "../utils/mayorRule";
 import { resolveMinstrelIntoxication } from "../utils/minstrelRule";
 import { showAlert } from "../utils/nativeDialogShim";
 import {
+  buildRestoreUpdatesFromSnapshot,
   createSnapshotFromState,
   saveCurrentSnapshot,
 } from "../utils/persistence";
@@ -1066,7 +1067,8 @@ export function useGameController() {
         setDeadThisNight((prev: number[]) =>
           prev.includes(targetId) ? prev : [...prev, targetId]
         );
-      if (getSeatRoleId(targetId) === "outsider") setOutsiderDiedToday(true);
+      const diedSeat = seatsRef.current.find((s) => s.id === targetId);
+      if (diedSeat?.role?.type === "outsider") setOutsiderDiedToday(true);
       /**
        * 🔴 先判终局、再跑 `onAfterKill`：
        *   放在 `onAfterKill` **之前**，是为了让调用方自己的 `checkGameOver(...)`
@@ -1166,136 +1168,8 @@ export function useGameController() {
   // 从对局记录快照恢复游戏
   const handleContinueGame = useCallback(
     (record: GameRecord) => {
-      if (!record.snapshot) return;
-      const snap = record.snapshot;
-
-      const script = scripts.find((s) => s.name === record.scriptName);
-      const updates: Record<string, any> = {
-        gamePhase: snap.gamePhase || "setup",
-        nightCount: snap.nightCount ?? 1,
-        seats: snap.seats || [],
-        initialSeats: snap.initialSeats || [],
-        victorySnapshot: snap.victorySnapshot || [],
-        winResult: snap.winResult || null,
-        winReason: snap.winReason || null,
-        deadThisNight: snap.deadThisNight || [],
-        executedPlayerId: snap.executedPlayerId ?? null,
-        wakeQueueIds: snap.wakeQueueIds || [],
-        currentWakeIndex: snap.currentWakeIndex ?? 0,
-        selectedActionTargets: snap.selectedActionTargets || [],
-        inspectionResult: snap.inspectionResult ?? null,
-        inspectionResultKey: snap.inspectionResultKey ?? 0,
-        todayDemonVoted: snap.todayDemonVoted ?? false,
-        todayMinionNominated: snap.todayMinionNominated ?? false,
-        todayExecutedId: snap.todayExecutedId ?? null,
-        witchCursedId: snap.witchCursedId ?? null,
-        witchActive: snap.witchActive ?? false,
-        cerenovusTarget: snap.cerenovusTarget ?? null,
-        isVortoxWorld: snap.isVortoxWorld ?? false,
-        fangGuConverted: snap.fangGuConverted ?? false,
-        jugglerGuesses: snap.jugglerGuesses ?? null,
-        evilTwinPair: snap.evilTwinPair ?? null,
-        outsiderDiedToday: snap.outsiderDiedToday ?? false,
-        gossipStatementToday: snap.gossipStatementToday ?? "",
-        gossipTrueTonight: snap.gossipTrueTonight ?? false,
-        gossipSourceSeatId: snap.gossipSourceSeatId ?? null,
-        timer: snap.timer ?? 0,
-        startTime: snap.startTime ? new Date(snap.startTime) : null,
-        selectedRole: snap.selectedRole ?? null,
-        spyDisguiseMode: snap.spyDisguiseMode ?? "off",
-        spyDisguiseProbability: snap.spyDisguiseProbability ?? 0,
-        poppyGrowerDead: snap.poppyGrowerDead ?? false,
-        pukkaPoisonQueue: snap.pukkaPoisonQueue || [],
-        poChargeState: snap.poChargeState ?? null,
-        usedOnceAbilities: snap.usedOnceAbilities || {},
-        usedDailyAbilities: snap.usedDailyAbilities || {},
-        balloonistKnownTypes: snap.balloonistKnownTypes || {},
-        hasExecutedThisDay: snap.hasExecutedThisDay ?? false,
-        votedThisRound: snap.votedThisRound || [],
-        lastDuskExecution: snap.lastDuskExecution ?? null,
-        currentDuskExecution: snap.currentDuskExecution ?? null,
-        history: snap.history || [],
-        mayorRedirectTarget: snap.mayorRedirectTarget ?? null,
-        damselGuessed: snap.damselGuessed ?? false,
-        damselGuessUsedBy: snap.damselGuessUsedBy || [],
-        klutzChoiceTarget: snap.klutzChoiceTarget ?? null,
-        shamanKeyword: snap.shamanKeyword ?? null,
-        shamanTriggered: snap.shamanTriggered ?? false,
-        shamanConvertTarget: snap.shamanConvertTarget ?? null,
-        autoRedHerringInfo: snap.autoRedHerringInfo ?? null,
-        dayAbilityLogs: snap.dayAbilityLogs || [],
-        nominationMap: snap.nominationMap || {},
-        nominationRecords: snap.nominationRecords || {
-          nominators: [],
-          nominees: [],
-        },
-        mastermindFinalDay: snap.mastermindFinalDay ?? null,
-        remainingDays: snap.remainingDays ?? null,
-        goonDrunkedThisNight: snap.goonDrunkedThisNight ?? false,
-        hadesiaChoices: snap.hadesiaChoices || {},
-        virginGuideInfo: snap.virginGuideInfo ?? null,
-        voteRecords: snap.voteRecords || [],
-        seatNotes: snap.seatNotes || {},
-        hadesiaChoiceEnabled: snap.hadesiaChoiceEnabled ?? false,
-        lastExecutedPlayerId: snap.lastExecutedPlayerId ?? null,
-        // 📋 恢复操作记录（2026-09-24 用户实测「继续对局后复盘没有信息」：
-        //   恢复此前不含 gameLogs ⇒ 座位/阶段都在而日志全丢）。旧档无此字段 ⇒ 空数组。
-        gameLogs: (snap as any).gameLogs ?? [],
-        // ⭐ 恢复传奇角色 / 旅行者座位（随快照持久化，刷新/继续对局不得丢选择）
-        activeFabled: (snap as any).activeFabled ?? [],
-        travelers:
-          Array.isArray((snap as any).travelers) &&
-          (snap as any).travelers.length === 4
-            ? (snap as any).travelers
-            : Array.from({ length: 4 }, () => null),
-        // 🔴 2026-10-16 修复：以下字段是**独立 state**（不存在于 seats 里），
-        //    restore 的显式白名单此前漏掉它们 ⇒「继续对局」后表现为：
-        //      · 暮色步骤回到第 1 步、官员/窃贼当晚选的加成目标蒸发；
-        //      · 替罪羊/枪手的说书人裁决与频次闩锁丢失（同一天可再射一次）；
-        //      · **旅行者阵营全部回到默认善良**（邪恶替罪羊代刑永久失效）；
-        //      · 乞丐收到的投票标记清零（"又能无限投票了"）。
-        twilightStepIndex: (snap as any).twilightStepIndex ?? 0,
-        twilightVoteTargets: (snap as any).twilightVoteTargets ?? {
-          bureaucratTargetId: null,
-          thiefTargetId: null,
-        },
-        travelerHookChoices: (snap as any).travelerHookChoices ?? {
-          scapegoatSubstituteForId: null,
-          gunslingerEligibleVoterIds: [],
-          gunslingerTargetId: null,
-          gunslingerWindowNight: null,
-          gunslingerUsedNight: null,
-          judgeUsedThisGame: false,
-          butcherExtraExecutionDay: null,
-          boneCollectorUsed: false,
-          boneCollectorTargetId: null,
-          baristaTargetId: null,
-          baristaEffect: null,
-          harlotTargetId: null,
-          harlotAgreed: false,
-          harlotDoomed: false,
-          apprenticeGrantedRoleId: null,
-          matronSwaps: [],
-        },
-        fabledState: (snap as any).fabledState ?? {
-          fibbinUsed: false,
-          fibbinTargetId: null,
-          angelProtectedSeatId: null,
-          angelPunishedSeatId: null,
-          revolutionaryPair: null,
-          revolutionaryDisguiseUsed: false,
-          sentinelOutsiderDelta: 0,
-          spiritOfIvoryCapped: false,
-          ferrymanLastDayResolved: false,
-          toymakerAttackSkipped: false,
-        },
-        travelerAlignments: (snap as any).travelerAlignments ?? {},
-        beggarState: (snap as any).beggarState ?? {
-          tokens: 0,
-          donations: [],
-        },
-      };
-      if (script) updates.selectedScript = script;
+      const updates = buildRestoreUpdatesFromSnapshot(record, scripts);
+      if (!updates) return;
       baseDispatch(gameActions.updateState(updates));
     },
     [baseDispatch]
@@ -1423,8 +1297,23 @@ export function useGameController() {
   );
 
   // 包装 continueToNextAction，在推进队列前重置预览状态
-  // 自动保存游戏快照到 localStorage（进行中的对局：排除 setup/check/scriptSelection/gameOver）
+  const latestGameStateRef = useRef(gameState);
+  latestGameStateRef.current = gameState;
+
+  // 若通过撤销/重做/重置/开新局退出 gameOver，同步重置终局幂等闩锁
   useEffect(() => {
+    if (
+      gameState.winResult === null &&
+      gamePhase !== "gameOver" &&
+      victoryRef.current !== null
+    ) {
+      victoryRef.current = null;
+    }
+  }, [gameState.winResult, gamePhase, victoryRef]);
+
+  // 自动保存游戏快照到 localStorage（排除 1Hz timer/history 抖动，避免每秒深拷贝落盘）
+  const persistCurrentGameSnapshot = useCallback(() => {
+    const latest = latestGameStateRef.current;
     const inProgressPhases = [
       "firstNight",
       "night",
@@ -1433,27 +1322,60 @@ export function useGameController() {
       "voting",
       "nightSummary",
     ];
-    /**
-     * ⚠️ 2026-10-21（seed 94013 实测）：**终局快照必须落盘**。
-     *
-     *   此前只存「进行中」的快照 ⇒ 终局那一刻的状态（尤其**角色身份的变化**）
-     *   永远存不下来。典型：方古跳变（外来者变恶魔、原恶魔死亡）恰好就是终局条件，
-     *   于是持久化快照里的该座位仍是**旧身份**（外来者）⇒ 任何按快照复核
-     *   「官方四条」的判据都会读出「恶魔已死 ⇒ 善良胜」，与真实胜方（邪恶胜）相反。
-     *
-     *   终局快照带 `winResult` + `gamePhase=gameOver`
-     *   ⇒ `isRealUnfinishedGame` 判 false ⇒ 不会被当成「可续局对局」，
-     *   与「终局不可续局」的既有语义一致。
-     */
-    const isTerminal = gamePhase === "gameOver" || !!gameState.winResult;
+    const isTerminal =
+      latest.gamePhase === "gameOver" || Boolean(latest.winResult);
     if (
       isTerminal ||
-      (inProgressPhases.includes(gamePhase) && !gameState.winResult)
+      (inProgressPhases.includes(latest.gamePhase) && !latest.winResult)
     ) {
-      const snapshot = createSnapshotFromState(gameState as any);
+      const snapshot = createSnapshotFromState(latest as any, {
+        maxHistory: 5,
+      });
       saveCurrentSnapshot(snapshot);
     }
-  }, [gamePhase, gameState]);
+  }, []);
+
+  useEffect(() => {
+    persistCurrentGameSnapshot();
+  }, [
+    persistCurrentGameSnapshot,
+    gamePhase,
+    seats,
+    nightCount,
+    deadThisNight,
+    todayExecutedId,
+    currentWakeIndex,
+    wakeQueueIds,
+    gameState.winResult,
+    gameState.winReason,
+    gameState.activeFabled,
+    gameState.travelers,
+    gameLogs.length,
+    gameState.fabledState,
+    gameState.travelerHookChoices,
+    gameState.twilightVoteTargets,
+    gameState.twilightStepIndex,
+    gameState.beggarState,
+    gameState.reminderTokens,
+    gameState.seatNotes,
+    nominationMap,
+    gameState.jugglerGuesses,
+    gameState.poChargeState,
+    gameState.evilTwinPair,
+    cerenovusTarget,
+    witchCursedId,
+    isVortoxWorld,
+    gameState.hasExecutedThisDay,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePageHide = () => persistCurrentGameSnapshot();
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+    };
+  }, [persistCurrentGameSnapshot]);
 
   const continueToNextAction = useCallback(
     (latestSeats?: Seat[]) => {
@@ -1519,6 +1441,7 @@ export function useGameController() {
     []
   );
 
+  const executionProcessingRef = useRef(false);
   const executionHandlers = useExecutionHandlers({
     seats,
     roles,
@@ -1531,6 +1454,7 @@ export function useGameController() {
     voteRecords,
     isVortoxWorld,
     todayExecutedId,
+    hasExecutedThisDay,
     mastermindFinalDay,
     winResult,
     winReason,
@@ -1547,6 +1471,7 @@ export function useGameController() {
     setDeadThisNight,
     setTodayDemonVoted,
     setTodayExecutedId,
+    setHasExecutedThisDay,
     setVotedThisRound,
     setNominationRecords,
     setNominationMap,
@@ -1583,7 +1508,8 @@ export function useGameController() {
     nightLogic,
     getMisinformation,
     findNearestAliveNeighbor,
-    processingRef: { current: false } as any,
+    processingRef: executionProcessingRef,
+    onEnterNextNight: () => handleStartNight(false),
     moonchildChainPendingRef: gameState.moonchildChainPendingRef,
     victoryRef,
     markAbilityUsed,
@@ -1757,6 +1683,7 @@ export function useGameController() {
           gamePhase,
           nightCount,
           roles: roles || [],
+          activeFabled,
           vortoxWorld: isVortoxWorld,
           // 🔧 送葬者修复：能力管道需要 todayExecutedId 定位被处决者
           todayExecutedId,
@@ -2269,6 +2196,7 @@ export function useGameController() {
        * ⚠️ 幂等：`victoryRef.current` 已有值（上一路径已判过）⇒ 直接进夜。
        */
       const hasExecutionToday =
+        hasExecutedThisDay ||
         todayExecutedId != null ||
         seatsRef.current.some((s: any) => s.executedToday === true);
 
@@ -2333,7 +2261,7 @@ export function useGameController() {
     };
     // todayExecutedId 必须进依赖：否则闭包读到白天开始时的旧值（= null），
     // 处决过的一天也会被误判成「今日无人被处决」
-  }, [startSubsequentNight, todayExecutedId]);
+  }, [startSubsequentNight, todayExecutedId, hasExecutedThisDay]);
 
   // 初始化/刷新夜晚步骤信息
   const lastNightRefreshIdxRef = useRef<number | null>(null);

@@ -1266,10 +1266,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return { ...state, gameLogs: [...state.gameLogs, action.log] };
 
     case "SET_WIN_RESULT":
+      if (action.result === null) {
+        return {
+          ...state,
+          winResult: null,
+          winReason: action.reason ?? null,
+        };
+      }
       // 🔧 P0 修复：原子更新 winResult + winReason，并自动弹出游戏结束弹窗
       return {
         ...state,
-        winResult: action.result ?? state.winResult,
+        winResult: action.result,
         winReason: action.reason ?? state.winReason,
         gamePhase: "gameOver",
         currentModal: { type: "GAME_OVER", data: null },

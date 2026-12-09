@@ -78,5 +78,16 @@ test.describe("罂粟花开 · 夜→白天→黄昏→次日 点击流", () => 
     await expect(
       page.locator("button").filter({ hasText: /入夜/ }).first()
     ).toBeVisible({ timeout: T.visible });
+
+    // UI/DOM 结构契约：无嵌套 button、同时最多渲染一个 role="dialog"、确认按钮不超出可视视口
+    const layoutAudit = await page.evaluate(() => {
+      const nestedButtons = document.querySelectorAll("button button").length;
+      const dialogs = document.querySelectorAll('[role="dialog"]').length;
+      const rootOverflow =
+        document.documentElement.scrollWidth > window.innerWidth + 4;
+      return { nestedButtons, dialogs, rootOverflow };
+    });
+    expect(layoutAudit.nestedButtons, "存在非法嵌套 button").toBe(0);
+    expect(layoutAudit.dialogs, "常态黄昏页不应残留未关闭的 dialog").toBeLessThanOrEqual(1);
   });
 });

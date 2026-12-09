@@ -289,22 +289,36 @@ function convertToNightStateMachineSnapshot(
 }
 
 export function useNightEngine(gameState: NightLogicGameState) {
-  // 从 gameState 创建初始快照
-  const initialSnapshot = useMemo(() => {
-    const snap = createSnapshotFromGameState(gameState);
-    return convertToNightStateMachineSnapshot(snap);
-  }, [gameState]);
+  // 初始化夜晚引擎实例（仅创建一次，避免每次渲染重建 218 个能力映射并触发 reset()）
+  const engineRef = useRef<NightEngine | null>(null);
+  if (!engineRef.current) {
+    const initialSnap = convertToNightStateMachineSnapshot(
+      createSnapshotFromGameState(gameState)
+    );
+    engineRef.current = new NightEngine(initialSnap, ENGINE_CONFIG);
+  }
+  const engine = engineRef.current;
 
-  // 初始化夜晚引擎实例（仅创建一次，后续通过updateSnapshot更新状态）
-  const engine = useMemo(() => {
-    return new NightEngine(initialSnapshot, ENGINE_CONFIG);
-  }, [initialSnapshot]);
-
-  // 当外部快照更新时，同步到引擎内部
+  // 当夜间引擎真正依赖的状态更新时，同步到引擎内部（排除 timer 等无关渲染）
   useEffect(() => {
     const snap = createSnapshotFromGameState(gameState);
     engine.updateSnapshot(convertToNightStateMachineSnapshot(snap));
-  }, [engine, gameState]);
+  }, [
+    engine,
+    gameState.seats,
+    gameState.gamePhase,
+    gameState.nightCount,
+    gameState.hasCompletedFirstNight,
+    gameState.deadThisNight,
+    gameState.todayExecutedId,
+    gameState.pukkaPoisonQueue,
+    gameState.poChargeState,
+    gameState.witchCursedId,
+    gameState.witchActive,
+    gameState.cerenovusTarget,
+    gameState.outsiderDiedToday,
+    gameState.isVortoxWorld,
+  ]);
 
   // 🔧 持有最新 gameState 的 ref：startNight 可能在处决/继承等状态变更后
   //    立即被调用（同一事件循环），此时闭包中的 gameState 还是旧值，
@@ -322,7 +336,7 @@ export function useNightEngine(gameState: NightLogicGameState) {
   const [currentPrompt, setCurrentPrompt] = useState<string | null>(null);
   const [currentNode, setCurrentNode] = useState<NightActionNode | null>(null);
 
-  // 监听事件总线的状态变更
+  // 监听事件总线的状态变更（仅挂载/卸载时注册和清理，不在普通重渲染时调用 reset）
   useEffect(() => {
     const syncState = () => {
       const newState = engine.state;

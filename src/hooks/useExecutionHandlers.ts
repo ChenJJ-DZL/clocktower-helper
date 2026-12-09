@@ -51,6 +51,7 @@ export interface ExecutionHandlersDeps {
   voteRecords: { voterId: number; isDemon: boolean }[];
   isVortoxWorld: boolean;
   todayExecutedId: number | null;
+  hasExecutedThisDay?: boolean;
   /**
    * 🧠 2026-10-22：补上 `triggeredAtNight` —— 「额外一夜一昼」的结算时机判据。
    *   没有它无法区分「触发当天」（应进额外一夜）与「额外那个白天」（应结算）。
@@ -99,6 +100,7 @@ export interface ExecutionHandlersDeps {
   setDeadThisNight: React.Dispatch<React.SetStateAction<number[]>>;
   setTodayDemonVoted: React.Dispatch<React.SetStateAction<boolean>>;
   setTodayExecutedId: React.Dispatch<React.SetStateAction<number | null>>;
+  setHasExecutedThisDay?: React.Dispatch<React.SetStateAction<boolean>>;
   setVotedThisRound: React.Dispatch<React.SetStateAction<number[]>>;
   setNominationRecords: React.Dispatch<
     React.SetStateAction<{ nominators: Set<number>; nominees: Set<number> }>
@@ -174,6 +176,7 @@ export interface ExecutionHandlersDeps {
     ) => "pending" | "resolved";
     startNight: (isFirstNight: boolean) => void;
   };
+  onEnterNextNight?: () => void;
 
   // Refs
   processingRef: React.MutableRefObject<boolean>;
@@ -201,6 +204,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     voteRecords,
     isVortoxWorld,
     todayExecutedId,
+    hasExecutedThisDay,
     mastermindFinalDay,
     evilTwinPair,
     twilightVoteTargets,
@@ -216,6 +220,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     setDeadThisNight,
     setTodayDemonVoted,
     setTodayExecutedId,
+    setHasExecutedThisDay,
     setVotedThisRound,
     setNominationRecords,
     setNominationMap,
@@ -246,6 +251,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     executePoisonActionFn,
     enqueueDeathTriggeredIfNeeded,
     nightLogic,
+    onEnterNextNight,
     processingRef,
     moonchildChainPendingRef,
     victoryRef,
@@ -296,9 +302,25 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         setCurrentModal,
       });
 
-      // If modular logic handled it or returned shouldWait, stop here
+      // If modular logic handled it or returned shouldWait, handle cleanly without swallowing Saint/Psychopath modals
       if (execResult && (execResult.handled || execResult.shouldWait)) {
-        return true;
+        if (execResult.gameOver) {
+          return true;
+        }
+        if (execResult.modal) {
+          return true;
+        }
+        const isInteractiveFallbackRole =
+          (t.role.id === "saint" && !options?.forceExecution) ||
+          (t.role.id === "psychopath" && !options?.skipLunaticRps);
+        if (!isInteractiveFallbackRole) {
+          if (t.role.id === "zombuul" && execResult.handled) {
+            setHasExecutedThisDay?.(true);
+            setNominationMap({});
+            return false;
+          }
+          return Boolean(execResult.shouldWait);
+        }
       }
 
       // --- Legacy/Standard Execution Logic ---
@@ -423,8 +445,23 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       setTodayExecutedId(id);
       dispatch({ type: "EXECUTE_PLAYER", targetId: id });
 
-      // 实际杀死玩家（关键修复：处决必须实际杀死玩家）
-      killPlayer(id, { source: "execution", recordNightDeath: false });
+      // 实际杀死玩家（处决必须实际杀死玩家；延迟胜负判定待入殓师变形等副作用完成后统一检查）
+      killPlayer(id, {
+        source: "execution",
+        recordNightDeath: false,
+        skipGameOverCheck: true,
+      });
+      if (
+        t.role.id !== "fool" ||
+        (t as any).foolUsed ||
+        (t as any).hasUsedFoolAbility ||
+        t.isPoisoned ||
+        t.isDrunk
+      ) {
+        seatsSnapshot = seatsSnapshot.map((s) =>
+          s.id === id ? { ...s, isDead: true, executedToday: true } : s
+        );
+      }
       addLog(`⚖️ ${id + 1}号玩家被处决死亡`);
 
       // Godfather: If outsider executed, trigger night ability
@@ -703,9 +740,10 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           const voterSeat = seats.find((s) => s.id === voterId);
           if (!voterSeat) continue;
           const isButler =
-            voterSeat.role?.id === "butler" ||
-            voterSeat.role?.id === "qutler" ||
-            (voterSeat as any).masterId !== undefined;
+            (voterSeat.role?.id === "butler" ||
+              voterSeat.role?.id === "qutler") &&
+            !voterSeat.isDead &&
+            !isActorDisabledByPoisonOrDrunk(voterSeat);
           // 🔧 防御：masterId 无效（null/undefined/等于自己）时不做管家拦截，
           // 避免初始化值为 null 时误报"主人未投票"（null !== undefined 的坑）
           const rawMaster = (voterSeat as any).masterId;
@@ -745,34 +783,6 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           return;
         }
 
-        // 军团规则：若场上有军团在场，且所有投票者均为邪恶玩家（无善良玩家投票），则本次提名的表决记为 0 票，处决无效
-        // （判据已抽为纯函数 `shouldZeroLegionVote`，可单测；见 src/utils/legionVoteRule.ts）
-        if (
-          shouldZeroLegionVote(seats as any, effectiveVoters, (s) =>
-            isPlayerEvil(s as any)
-          )
-        ) {
-          addLog(
-            "⚠️ 军团能力生效：本次提名的所有投票者均为邪恶阵营（无善良玩家投票），本次表决记为 0 票，处决无效！"
-          );
-          v = 0;
-        }
-
-        // 🔴 2026-10-13 移除一段**假规则**（原地修，非 workaround）
-        //    旧代码在这里写「乞丐选择某玩家 ⇒ 该玩家投票计 2 票（+1）」，**三重错误**：
-        //      ① 官方原文（parsed_roles.json「乞丐」）是：
-        //         「你只能使用投票标记才能投票。死亡的玩家可以将他的投票标记给你，
-        //           如果他这么做，你会得知他的阵营。你不会中毒和醉酒。」
-        //         —— **根本没有 +1 票这回事**，这是凭空发明的规则；
-        //      ② 乞丐是 **traveler**，而 `seats.find(s => s.role?.id === "beggar")`
-        //         永远为 undefined（旅行者不占 seats）⇒ 这段代码**永不执行**；
-        //      ③ 即使将来旅行者进了 seats，也会按**错的规则**结算。
-        //    ⇒ 删除；乞丐的真实缺口登记在 `traveler_wiring_contract.test.ts`
-        //      的 `REGISTERED_ONLY` 档，补实现时请按官方原文三条落地。
-        //
-        // ⭐ 官员 / 窃贼（同为 traveler）的正确写法见下方 `twilightVoteTargets`：
-        //    目标存在**独立 state**（不进 seats），所以真能读到。
-
         // 🗳️ 官员（Bureaucrat）：「明天白天，他的投票算作三票。」
         //    该玩家本次投票已计入 v（1 票）⇒ 再 +2 使其合计 3 票。
         const bureaucratTarget = twilightVoteTargets?.bureaucratTargetId;
@@ -794,15 +804,26 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           addLog(`🗳️ 窃贼效果生效：${thiefTarget + 1}号投票算作负数（−1 票）`);
         }
 
+        // 军团规则：若场上有军团在场，且所有投票者均为邪恶玩家（无善良玩家投票），则本次提名的表决记为 0 票，处决无效
+        // （判据已抽为纯函数 `shouldZeroLegionVote`，可单测；见 src/utils/legionVoteRule.ts）
+        if (
+          shouldZeroLegionVote(seats as any, effectiveVoters, (s) =>
+            isPlayerEvil(s as any)
+          )
+        ) {
+          addLog(
+            "⚠️ 军团能力生效：本次提名的所有投票者均为邪恶阵营（无善良玩家投票），本次表决记为 0 票，处决无效！"
+          );
+          v = 0;
+        }
+
         voters = effectiveVoters;
       }
 
       saveHistory();
 
-      // 🗣️ 到此为止本次投票**一定会计入结算**（票数校验/过滤/管家/军团规则都已过），
-      //    打上「已结算」闩锁：随后 setCurrentModal(null) 触发的弹窗关闭，
-      //    绝不能把提名者/被提名者的资格恢复（官方规则：每个黄昏各限 1 次）。
       markVoteSettled();
+      setCurrentModal(null);
 
       // 🥣 乞丐（traveler）：以自己名义投票 ⇒ 消耗 1 枚投票标记。
       //   官方：「你只能使用投票标记才能投票。」标记由死亡玩家交出（见 reducer
@@ -821,6 +842,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       //   「仅首次」「每白天一次」由 reducer 把关（OPEN_GUNSLINGER_WINDOW / FIRE_GUNSLINGER）。
       //   「刚投过票」= 本次投票结算的真实投票人（voters 已被上面重算为 effectiveVoters）。
       const hasGunslinger = travelers?.some((r) => r?.id === "gunslinger");
+      let openedFollowUpModal = false;
       if (hasGunslinger && voters && voters.length > 0) {
         dispatch({
           type: "OPEN_GUNSLINGER_WINDOW",
@@ -831,6 +853,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           type: "TRAVELER_GUNSLINGER_CHOICE",
           data: { eligibleVoterIds: voters, night: nightCount },
         });
+        openedFollowUpModal = true;
       }
 
       const voteRecord = voteRecords.find((r) => r.voterId === voterId);
@@ -896,7 +919,6 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       setVoteInputValue("");
       setShowVoteErrorToast(false);
       setNominationMap({});
-      setCurrentModal(null);
 
       // 检查维齐尔强制处决能力
       const activeVizier = seats.find(
@@ -906,7 +928,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           !isActorDisabledByPoisonOrDrunk(s)
       );
 
-      if (activeVizier && voters && voters.length > 0) {
+      if (!openedFollowUpModal && activeVizier && voters && voters.length > 0) {
         // 检查是否有善良玩家参与投票
         const hasGoodVoter = voters.some((voterId) => {
           const voterSeat = seats.find((s) => s.id === voterId);
@@ -927,7 +949,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
                     `维齐尔(${activeVizier.id + 1}号)使用能力强制处决${voterId + 1}号`
                   );
                   const modalShown = executePlayer(voterId);
-                  if (!modalShown) {
+                  if (!modalShown && !victoryRef.current) {
                     setCurrentModal({
                       type: "EXECUTION_RESULT",
                       data: { message: `${voterId + 1}号被维齐尔强制处决` },
@@ -1010,7 +1032,10 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     const aliveCount = aliveCoreSeats.length;
     // 正确规则：达到半数（≥50%）即可上处决台
     // 例如 6 人存活，Math.ceil(6/2) = 3，3 票即可
-    const threshold = Math.ceil(aliveCount / 2);
+    const threshold = voudonThreshold(
+      hasTravelerRole(travelers, "voudon"),
+      Math.ceil(aliveCount / 2)
+    );
 
     const max = cands[0].voteCount || 0;
 
@@ -1040,6 +1065,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       if (hasTeaLadyProtection(executed, seats)) {
         const msg = `由于茶艺师保护，${executed.id + 1}号免于处决`;
         addLog(msg);
+        setHasExecutedThisDay?.(true);
         setCurrentModal({ type: "EXECUTION_RESULT", data: { message: msg } });
         return;
       }
@@ -1061,6 +1087,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
               if (saved) {
                 const msg = `由于和平主义者能力，${executed.id + 1}号免于死亡`;
                 addLog(msg);
+                setHasExecutedThisDay?.(true);
                 setCurrentModal({
                   type: "EXECUTION_RESULT",
                   data: { message: msg },
@@ -1097,6 +1124,8 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     addLog,
     isActorDisabledByPoisonOrDrunk,
     todayExecutedId,
+    setHasExecutedThisDay,
+    travelers,
     victoryRef,
   ]);
 
@@ -1574,7 +1603,12 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         );
         return;
       }
-      startSubsequentNight();
+      if (victoryRef.current) return;
+      if (onEnterNextNight) {
+        onEnterNextNight();
+      } else {
+        startSubsequentNight();
+      }
       return;
     }
 
@@ -1588,7 +1622,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
      *   ① 原来这里 dispatch `CHECK_GAME_OVER` 并把 `isMastermindActive` 传 true，
      *      会落进 `checkGameEnd` 的「无人处决 ⇒ 邪恶获胜」分支（本来就是**判反**的）；
      *   ② `mastermindFinalDay` 从未被激活 ⇒ 这段代码根本不执行。
-     *   ⇒ 现在改为直接用唯一判据 `utils/mastermindRule::resolveMastermindExtraDay`。
+     *   ✅ 现在改为直接用唯一判据 `utils/mastermindRule::resolveMastermindExtraDay`。
      */
     if (mastermindFinalDay?.active) {
       /**
@@ -1606,7 +1640,18 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       const triggeredNight = mastermindFinalDay.triggeredAtNight ?? 0;
       if (nightCount <= triggeredNight) {
         addLog("🧠 主谋：恶魔死于处决 ⇒ 额外进行一个夜晚和一个白天");
-        startSubsequentNight();
+        setSeats((prev: Seat[]) =>
+          prev.map((s) =>
+            s.isCandidate || s.voteCount
+              ? { ...s, isCandidate: false, voteCount: undefined }
+              : s
+          )
+        );
+        if (onEnterNextNight) {
+          onEnterNextNight();
+        } else {
+          startSubsequentNight();
+        }
         return;
       }
       const executedSeat =
@@ -1625,8 +1670,19 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     const cands = seats
       .filter((s) => s.isCandidate)
       .sort((a, b) => (b.voteCount || 0) - (a.voteCount || 0));
+    setSeats((prev: Seat[]) =>
+      prev.map((s) =>
+        s.isCandidate || s.voteCount
+          ? { ...s, isCandidate: false, voteCount: undefined }
+          : s
+      )
+    );
     if (cands.length === 0) {
-      startSubsequentNight();
+      if (onEnterNextNight) {
+        onEnterNextNight();
+      } else {
+        startSubsequentNight();
+      }
       return;
     }
 
@@ -1634,7 +1690,10 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       (s) => !s.isDead && s.role && s.role.type !== "traveler"
     );
     const aliveCount = aliveCoreSeats.length;
-    const threshold = Math.max(1, Math.ceil(aliveCount / 2));
+    const threshold = voudonThreshold(
+      hasTravelerRole(travelers, "voudon"),
+      Math.max(1, Math.ceil(aliveCount / 2))
+    );
 
     const _max = cands[0].voteCount || 0;
     const qualifiedCands = cands.filter((c) => (c.voteCount || 0) >= threshold);
@@ -1642,7 +1701,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       qualifiedCands.length > 0 ? qualifiedCands[0].voteCount || 0 : 0;
     const tops = qualifiedCands.filter((c) => c.voteCount === maxVoteCount);
     if (tops.length !== 1) {
-      if (isVortoxWorld && todayExecutedId === null) {
+      if (isVortoxWorld && todayExecutedId === null && !hasExecutedThisDay) {
         dispatch({
           type: "CHECK_GAME_OVER",
           executedId: undefined,
@@ -1651,7 +1710,11 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         });
         return;
       }
-      startSubsequentNight();
+      if (onEnterNextNight) {
+        onEnterNextNight();
+      } else {
+        startSubsequentNight();
+      }
     } else {
       // 正常处决（恰一名候选人得票达标）：确认后直接进入下一夜。
       // 此前该分支为空，导致黄昏处决后游戏停留在 "dusk" 无法进入夜晚（死循环）。
@@ -1665,7 +1728,12 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         );
         return;
       }
-      startSubsequentNight();
+      if (victoryRef.current) return;
+      if (onEnterNextNight) {
+        onEnterNextNight();
+      } else {
+        startSubsequentNight();
+      }
     }
   }, [
     currentModal,
@@ -1673,11 +1741,17 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     seats,
     isVortoxWorld,
     todayExecutedId,
+    hasExecutedThisDay,
+    nightCount,
+    travelers,
     dispatch,
     mastermindFinalDay,
     setMastermindFinalDay,
     startSubsequentNight,
+    onEnterNextNight,
+    setSeats,
     winResult,
+    victoryRef,
     // 主谋额外一天结算用到（缺失只会触发 lint 警告，但补上更严谨）
     setWinResult,
     setWinReason,
@@ -1696,11 +1770,16 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         addLog(
           `${targetId + 1}号(精神病患者) 在石头剪刀布中落败${nominatorNote}，被处决`
         );
-        executePlayer(targetId, { skipLunaticRps: true });
-        setCurrentModal({
-          type: "EXECUTION_RESULT",
-          data: { message: `${targetId + 1}号被处决，石头剪刀布落败` },
-        });
+        const modalShown = executePlayer(targetId, { skipLunaticRps: true });
+        if (!modalShown && !victoryRef.current) {
+          setCurrentModal({
+            type: "EXECUTION_RESULT",
+            data: {
+              message: `${targetId + 1}号被处决，石头剪刀布落败`,
+              isInstantNight: true,
+            },
+          });
+        }
       } else {
         /**
          * 🔴 2026-10-22（文案对账批 2 查出）：官方【运作方式】原文
@@ -1716,17 +1795,20 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         addLog(
           `${targetId + 1}号(精神病患者) 在石头剪刀布中获胜或打平${nominatorNote}，他不会死亡，处决取消`
         );
-        setCurrentModal({
-          type: "EXECUTION_RESULT",
-          data: { message: `${targetId + 1}号存活，处决取消` },
-        });
+        setHasExecutedThisDay?.(true);
         setSeats((p: Seat[]) =>
           p.map((s) => ({ ...s, isCandidate: false, voteCount: undefined }))
         );
         setNominationRecords({ nominators: new Set(), nominees: new Set() });
         setNominationMap({});
+        setCurrentModal({
+          type: "EXECUTION_RESULT",
+          data: {
+            message: `${targetId + 1}号存活，处决取消`,
+            isInstantNight: true,
+          },
+        });
       }
-      setCurrentModal(null);
     },
     [
       currentModal,
@@ -1736,6 +1818,8 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       setCurrentModal,
       setNominationRecords,
       setNominationMap,
+      setHasExecutedThisDay,
+      victoryRef,
       killPlayer,
     ]
   );

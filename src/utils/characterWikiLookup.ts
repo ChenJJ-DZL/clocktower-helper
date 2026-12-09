@@ -1,6 +1,4 @@
 import type { Role } from "../../app/data";
-import rawCharacterList from "../../json/full/all_characters.json";
-import poppygandaExtras from "../data/poppyganda_official_extras.json";
 
 export interface CharacterWikiDetails {
   name: string;
@@ -46,42 +44,48 @@ const nameIndex = new Map<string, RawCharacter>();
 const englishIndex = new Map<string, RawCharacter>();
 const idIndex = new Map<string, RawCharacter>();
 
-const rawList = rawCharacterList as unknown as RawCharacter[];
+let wikiLoaded = false;
+let wikiLoadPromise: Promise<boolean> | null = null;
 
-for (const char of rawList) {
-  if (char.名称) {
-    nameIndex.set(char.名称.trim(), char);
-    nameIndex.set(char.名称.trim().replace(/[\s\-_]/g, ""), char);
-  }
-  if (char.英文名) {
-    const en = char.英文名.trim().toLowerCase();
-    englishIndex.set(en, char);
-    englishIndex.set(en.replace(/[\s\-_]/g, ""), char);
-  }
-  if (char.id) {
-    idIndex.set(char.id.trim(), char);
+function indexCharacters(list: RawCharacter[]) {
+  for (const char of list) {
+    if (char.名称) {
+      nameIndex.set(char.名称.trim(), char);
+      nameIndex.set(char.名称.trim().replace(/[\s\-_]/g, ""), char);
+    }
+    if (char.英文名) {
+      const en = char.英文名.trim().toLowerCase();
+      englishIndex.set(en, char);
+      englishIndex.set(en.replace(/[\s\-_]/g, ""), char);
+    }
+    if (char.id) {
+      idIndex.set(char.id.trim(), char);
+    }
   }
 }
 
-// 罂粟花开 6 角色（罂粟种植者 / 告密者 / 提线木偶 / 军团 / 赏金猎人 / 小精灵）从 src/data/poppyganda_official_extras.json 注入；
-// 因为 json/full/all_characters.json 不含这 6 角色，且 json/ 目录受 clinerules 保护。
-const poppygandaExtraList = Object.values(
-  poppygandaExtras as unknown as Record<string, RawCharacter>
-).filter((c) => c?.名称);
-
-for (const char of poppygandaExtraList) {
-  if (char.名称) {
-    nameIndex.set(char.名称.trim(), char);
-    nameIndex.set(char.名称.trim().replace(/[\s\-_]/g, ""), char);
+/**
+ * 懒加载全量百科 JSON，将其从首页首屏 bundle 拆分至按需异步 chunk。
+ */
+export async function ensureCharacterWikiLoaded(): Promise<boolean> {
+  if (wikiLoaded) return true;
+  if (!wikiLoadPromise) {
+    wikiLoadPromise = Promise.all([
+      import("../../json/full/all_characters.json"),
+      import("../data/poppyganda_official_extras.json"),
+    ])
+      .then(([rawMod, extrasMod]) => {
+        const rawList = ((rawMod as any).default ?? rawMod) as RawCharacter[];
+        const poppygandaExtras = ((extrasMod as any).default ??
+          extrasMod) as Record<string, RawCharacter>;
+        indexCharacters(rawList);
+        indexCharacters(Object.values(poppygandaExtras).filter((c) => c?.名称));
+        wikiLoaded = true;
+        return true;
+      })
+      .catch(() => false);
   }
-  if (char.英文名) {
-    const en = char.英文名.trim().toLowerCase();
-    englishIndex.set(en, char);
-    englishIndex.set(en.replace(/[\s\-_]/g, ""), char);
-  }
-  if (char.id) {
-    idIndex.set(char.id.trim(), char);
-  }
+  return wikiLoadPromise;
 }
 
 /**
@@ -131,6 +135,9 @@ export function getCharacterWikiDetails(
   roleOrName: Role | string | null | undefined
 ): CharacterWikiDetails | null {
   if (!roleOrName) return null;
+  if (!wikiLoaded) {
+    void ensureCharacterWikiLoaded();
+  }
 
   let raw: RawCharacter | undefined;
 

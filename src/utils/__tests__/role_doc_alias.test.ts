@@ -15,10 +15,17 @@
  * 判据（不是断言「查得到非空」，而是**断言查到的是官方那一条**）：
  *   英文名必须是 Pit-Hag / No Dashii，且【角色能力】/【运作方式】必须有内容。
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { roles as appRoles } from "../../../app/data";
-import { getCharacterWikiDetails } from "../characterWikiLookup";
-import { getRoleDocSummary } from "../roleDocLookup";
+import {
+  ensureCharacterWikiLoaded,
+  getCharacterWikiDetails,
+} from "../characterWikiLookup";
+import { ensureRoleDocsLoaded, getRoleDocSummary } from "../roleDocLookup";
+
+beforeAll(async () => {
+  await Promise.all([ensureRoleDocsLoaded(), ensureCharacterWikiLoaded()]);
+});
 
 /**
  * 🚧 已知「官方原文不在本仓」的自制 / 扩展角色（**不是缺陷，是数据边界**）。

@@ -71,27 +71,41 @@ function collectE2eFiles(root: string): string[] {
 }
 
 const TEST_START =
-  /^\s*test(?:\.(?:only|skip|fixme|fail|slow))?\(\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/;
+  /^\s*test(?:\.(only|skip|fixme|fail|slow))?\(\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/;
+const DESCRIBE_SKIP_START = /^\s*test\.describe\.(skip|fixme)\(/;
 
 /**
  * 把一份 spec 切成 test 块：从 `test("...")` 那一行开始累计花括号，
- * 回到 0 时结束（简单但对该仓库的写法足够稳：test 块内不会有失衡的裸花括号）。
+ * 回到 0 时结束（跳过 `test.describe.skip(...)` 与 `test.skip(...)`/`test.fixme(...)` 占位块）。
  */
 function parseSpecFile(file: string, source: string): ParsedFile {
   const lines = source.split(/\r?\n/);
   const blocks: ParsedFile["blocks"] = [];
-  let current: { title: string; lines: string[]; depth: number } | null = null;
+  let current: { title: string; lines: string[]; depth: number; skipped: boolean } | null = null;
+  let skippedDescribeDepth = 0;
 
   for (const line of lines) {
+    if (skippedDescribeDepth > 0) {
+      skippedDescribeDepth += countBraces(line);
+      if (skippedDescribeDepth <= 0) skippedDescribeDepth = 0;
+      continue;
+    }
     if (!current) {
+      if (DESCRIBE_SKIP_START.test(line)) {
+        const delta = countBraces(line);
+        if (delta > 0) skippedDescribeDepth = delta;
+        continue;
+      }
       const match = TEST_START.exec(line);
       if (!match) continue;
-      const title = (match[1] ?? match[2] ?? match[3] ?? "").trim();
-      current = { title, lines: [line], depth: 0 };
+      const modifier = match[1];
+      const title = (match[2] ?? match[3] ?? match[4] ?? "").trim();
+      const skipped = modifier === "skip" || modifier === "fixme";
+      current = { title, lines: [line], depth: 0, skipped };
       current.depth += countBraces(line);
       // 单行 test（`test("x", async () => { ... })` 完整写在一行）
       if (current.depth <= 0) {
-        blocks.push(finishBlock(current));
+        if (!current.skipped) blocks.push(finishBlock(current));
         current = null;
       }
       continue;
@@ -99,12 +113,12 @@ function parseSpecFile(file: string, source: string): ParsedFile {
     current.lines.push(line);
     current.depth += countBraces(line);
     if (current.depth <= 0) {
-      blocks.push(finishBlock(current));
+      if (!current.skipped) blocks.push(finishBlock(current));
       current = null;
     }
   }
-  // 文件末尾仍未闭合（语法异常）⇒ 也收进来，宁可多算不可漏
-  if (current) blocks.push(finishBlock(current));
+  // 文件末尾仍未闭合（语法异常）⇒ 非跳过块收进来，宁可多算不可漏
+  if (current && !current.skipped) blocks.push(finishBlock(current));
 
   return { file, blocks };
 

@@ -16,6 +16,7 @@ import {
   seatHasAcquiredAbility,
 } from "./grantedAbilityHelper";
 import type { GameStateSnapshot, NightActionNode } from "./nightStateMachine";
+import { computeIsPoisoned } from "./gameRules";
 import { EVIL_CONVERTED_NOTICE_ID } from "./nightStepIds";
 import { isRealMinion } from "./roleFlags";
 import { isSeatAlive } from "./seatAlive";
@@ -390,7 +391,7 @@ export function generateDynamicNightQueue(
             s.role?.id === "poppy_grower" &&
             !isSeatAlive(s) &&
             !s.isDrunk &&
-            !s.isPoisoned
+            !computeIsPoisoned(s, snapshot.seats as any[])
         ));
 
     // 🧚 小精灵能力继承：若为非首夜、原本仅首夜行动的角色（如图书管理员、厨师），
@@ -457,7 +458,7 @@ export function generateDynamicNightQueue(
         s.role?.id === "poppy_grower" &&
         !s.isDead &&
         !s.isDrunk &&
-        !s.isPoisoned
+        !computeIsPoisoned(s, snapshot.seats as any[])
     );
     // 🌾 农夫：官方「当你在**夜晚死亡时**，一名存活的善良玩家会变成农夫」
     //    → **条件触发**，不是每夜唤醒。nightOrder 条目描述亦为
@@ -469,12 +470,16 @@ export function generateDynamicNightQueue(
     //    注：roles/new_engine/farmer.ability.ts 的 preCheck 也会 abort，
     //    但那要等到"已进队列并执行"才生效，队列层不收进来才是根因修复。
     if (entry.roleId === "farmer") {
+      const snapNightCount = (snapshot as any).nightCount;
       const hasFarmerDiedAtNight = snapshot.seats.some(
         (s) =>
           (s.role?.id === "farmer" ||
             (s as any).charadeRole?.id === "farmer") &&
-          (Boolean((s as any).diedAtNight) ||
-            Boolean((snapshot as any).deadThisNight?.includes?.(s.id)))
+          (Boolean((snapshot as any).deadThisNight?.includes?.(s.id)) ||
+            (typeof (s as any).diedAtNight === "number" &&
+            typeof snapNightCount === "number"
+              ? (s as any).diedAtNight === snapNightCount
+              : Boolean((s as any).diedAtNight)))
       );
       if (!hasFarmerDiedAtNight) return false;
     }
@@ -656,10 +661,18 @@ export function generateDynamicNightQueue(
         const knownSeats = snapshot.seats.filter((s: any) =>
           (s.statusDetails ?? []).includes("赏金已知")
         );
-        // 兼容保留：若上层确实提供了 snapshot 级记录，两者取并集
-        const knownIds: number[] = (
-          (snapshot as any).bountyHunterKnownTargets ?? []
-        ).concat(knownSeats.map((s: any) => s.id));
+        // 按时间顺序保留 snapshot.bountyHunterKnownTargets，再补入尚未入表的座位级标记
+        const chronologicalTargets: number[] = Array.isArray(
+          (snapshot as any).bountyHunterKnownTargets
+        )
+          ? [...((snapshot as any).bountyHunterKnownTargets as number[])]
+          : [];
+        for (const ks of knownSeats) {
+          if (!chronologicalTargets.includes(ks.id)) {
+            chronologicalTargets.push(ks.id);
+          }
+        }
+        const knownIds = chronologicalTargets;
 
         if (knownIds.length === 0) {
           // 异常兜底：没有"已知"记录时不做拦截，交回执行期判定
@@ -792,7 +805,7 @@ export function generateDynamicNightQueue(
               s.role?.id === "poppy_grower" &&
               isSeatAlive(s) &&
               !s.isDrunk &&
-              !s.isPoisoned
+              !computeIsPoisoned(s, snapshot.seats as any[])
           );
         // 🌀 2026-09-12：疯子伪装成军团时这一步是「军团互认」而非「恶魔互认」——
         //    军团没有爪牙，它的信息形态是"军团玩家互相认亲"。
@@ -919,7 +932,7 @@ export function generateDynamicNightQueue(
             s.role?.id === "poppy_grower" &&
             isSeatAlive(s) &&
             !s.isDrunk &&
-            !s.isPoisoned
+            !computeIsPoisoned(s, snapshot.seats as any[])
         );
 
       const roleName =

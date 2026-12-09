@@ -25,6 +25,8 @@ const E2E_DIR = resolve(__dirname, "../../../e2e");
  *    1 × `full_sim/terminal_state` 被 `-g` 过滤未跑 X05 矩阵时不做分布汇总断言
  */
 const SKIP_BASELINE = 1;
+const DESCRIBE_SKIP_BASELINE = 2;
+const FAIL_BASELINE = 2;
 
 function collectSpecs(dir: string): string[] {
   const out: string[] = [];
@@ -40,27 +42,41 @@ function collectSpecs(dir: string): string[] {
 }
 
 describe("🛡️ E2E 条件 skip 棘轮（防假绿扩大）", () => {
-  it(`条件 skip 数量不得超出基线 ${SKIP_BASELINE}（新增必须显式抬升基线）`, () => {
+  it(`条件 skip / describe.skip / test.fail 不得超出基线`, () => {
     const specs = collectSpecs(E2E_DIR);
-    let total = 0;
+    let totalSkip = 0;
+    let totalDescribeSkip = 0;
+    let totalFail = 0;
     const hits: string[] = [];
     for (const p of specs) {
       const src = readFileSync(p, "utf-8")
         // 剥注释：注释里提到 test.skip 不算
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/^\s*\/\/.*$/gm, "");
-      const n = (src.match(/test\.(skip|fixme)\(/g) ?? []).length;
-      if (n > 0) {
-        hits.push(`${p.split("e2e")[1]} × ${n}`);
-        total += n;
+      const nSkip = (src.match(/test\.(skip|fixme)\(/g) ?? []).length;
+      const nDescSkip = (src.match(/test\.describe\.(skip|fixme)\(/g) ?? []).length;
+      const nFail = (src.match(/test\.fail\(/g) ?? []).length;
+      if (nSkip > 0 || nDescSkip > 0 || nFail > 0) {
+        hits.push(
+          `${p.split("e2e")[1]} × skip=${nSkip}, describe.skip=${nDescSkip}, fail=${nFail}`
+        );
+        totalSkip += nSkip;
+        totalDescribeSkip += nDescSkip;
+        totalFail += nFail;
       }
     }
     expect(
-      total,
-      `条件 skip 已超基线（${total} > ${SKIP_BASELINE}）。\n` +
-        `新增的 skip 都是假绿风险：要么让步骤可驱动，要么显式抬升 SKIP_BASELINE 并写明原因。\n` +
-        `分布：\n${hits.join("\n")}`
+      totalSkip,
+      `条件 skip 已超基线（${totalSkip} > ${SKIP_BASELINE}）：\n${hits.join("\n")}`
     ).toBeLessThanOrEqual(SKIP_BASELINE);
+    expect(
+      totalDescribeSkip,
+      `describe.skip 已超基线（${totalDescribeSkip} > ${DESCRIBE_SKIP_BASELINE}）：\n${hits.join("\n")}`
+    ).toBeLessThanOrEqual(DESCRIBE_SKIP_BASELINE);
+    expect(
+      totalFail,
+      `test.fail 已超基线（${totalFail} > ${FAIL_BASELINE}）：\n${hits.join("\n")}`
+    ).toBeLessThanOrEqual(FAIL_BASELINE);
   });
 
   it("基线不为零时必须保留分布记录（文件级）", () => {

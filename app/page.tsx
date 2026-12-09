@@ -14,6 +14,7 @@ import { gameActions, useGameContext } from "../src/contexts/GameContext";
 import { useGameController } from "../src/hooks/useGameController";
 import { useGameState } from "../src/hooks/useGameState";
 import type { GameRecord, NightHintState } from "../src/types/game";
+import { buildRestoreUpdatesFromSnapshot } from "../src/utils/persistence";
 import { type Role, roles, type Seat, scripts, typeColors } from "./data";
 
 // getSeatRoleId is now imported from useGameController
@@ -144,150 +145,12 @@ export default function Home() {
     number | null
   >(null);
 
-  // 从对局记录快照恢复游戏
+  // 从对局记录快照恢复游戏（与 useGameController 共用唯一恢复构建器）
   const handleContinueGame = useCallback(
     (record: GameRecord) => {
-      if (!record.snapshot) return;
-      const snap = record.snapshot;
-
-      // 查找剧本
-      const script = scripts.find((s) => s.name === record.scriptName);
-      if (script) {
-        dispatch(gameActions.updateState({ selectedScript: script }));
-      }
-      // 恢复游戏状态
-      // 🔧 修复刷新恢复白屏：快照恢复时必须清除加载屏标记，否则页面停留在"祈祷中..."
-      dispatch(
-        gameActions.updateState({
-          showIntroLoading: false,
-          gamePhase: snap.gamePhase || "setup",
-          nightCount: snap.nightCount ?? 1,
-          seats: snap.seats || [],
-          initialSeats: snap.initialSeats || [],
-          victorySnapshot: snap.victorySnapshot || [],
-          gameLogs: record.gameLogs || [],
-          winResult: snap.winResult || null,
-          winReason: snap.winReason || null,
-          deadThisNight: snap.deadThisNight || [],
-          executedPlayerId: snap.executedPlayerId ?? null,
-          wakeQueueIds: snap.wakeQueueIds || [],
-          currentWakeIndex: snap.currentWakeIndex ?? 0,
-          selectedActionTargets: snap.selectedActionTargets || [],
-          inspectionResult: snap.inspectionResult ?? null,
-          inspectionResultKey: snap.inspectionResultKey ?? 0,
-          currentHint: snap.currentHint || {
-            isPoisoned: false,
-            guide: "",
-            speak: "",
-          },
-          todayDemonVoted: snap.todayDemonVoted ?? false,
-          todayMinionNominated: snap.todayMinionNominated ?? false,
-          todayExecutedId: snap.todayExecutedId ?? null,
-          witchCursedId: snap.witchCursedId ?? null,
-          witchActive: snap.witchActive ?? false,
-          cerenovusTarget: snap.cerenovusTarget ?? null,
-          isVortoxWorld: snap.isVortoxWorld ?? false,
-          fangGuConverted: snap.fangGuConverted ?? false,
-          jugglerGuesses: snap.jugglerGuesses ?? null,
-          evilTwinPair: snap.evilTwinPair ?? null,
-          outsiderDiedToday: snap.outsiderDiedToday ?? false,
-          gossipStatementToday: snap.gossipStatementToday ?? "",
-          gossipTrueTonight: snap.gossipTrueTonight ?? false,
-          gossipSourceSeatId: snap.gossipSourceSeatId ?? null,
-          timer: snap.timer ?? 0,
-          startTime: snap.startTime ? new Date(snap.startTime) : null,
-          selectedRole: snap.selectedRole ?? null,
-          spyDisguiseMode: snap.spyDisguiseMode ?? "off",
-          spyDisguiseProbability: snap.spyDisguiseProbability ?? 0,
-          poppyGrowerDead: snap.poppyGrowerDead ?? false,
-          pukkaPoisonQueue: snap.pukkaPoisonQueue || [],
-          poChargeState: snap.poChargeState ?? null,
-          usedOnceAbilities: snap.usedOnceAbilities || {},
-          usedDailyAbilities: snap.usedDailyAbilities || {},
-          balloonistKnownTypes: snap.balloonistKnownTypes || {},
-          hasExecutedThisDay: snap.hasExecutedThisDay ?? false,
-          votedThisRound: snap.votedThisRound || [],
-          lastDuskExecution: snap.lastDuskExecution ?? null,
-          currentDuskExecution: snap.currentDuskExecution ?? null,
-          history: snap.history || [],
-          historyIndex: snap.historyIndex ?? -1,
-          mayorRedirectTarget: snap.mayorRedirectTarget ?? null,
-          damselGuessed: snap.damselGuessed ?? false,
-          damselGuessUsedBy: snap.damselGuessUsedBy || [],
-          klutzChoiceTarget: snap.klutzChoiceTarget ?? null,
-          shamanKeyword: snap.shamanKeyword ?? null,
-          shamanTriggered: snap.shamanTriggered ?? false,
-          shamanConvertTarget: snap.shamanConvertTarget ?? null,
-          autoRedHerringInfo: snap.autoRedHerringInfo ?? null,
-          dayAbilityLogs: snap.dayAbilityLogs || [],
-          nominationMap: snap.nominationMap || {},
-          nominationRecords: snap.nominationRecords || {
-            nominators: [],
-            nominees: [],
-          },
-          mastermindFinalDay: snap.mastermindFinalDay ?? null,
-          remainingDays: snap.remainingDays ?? null,
-          goonDrunkedThisNight: snap.goonDrunkedThisNight ?? false,
-          hadesiaChoices: snap.hadesiaChoices || {},
-          virginGuideInfo: snap.virginGuideInfo ?? null,
-          voteRecords: snap.voteRecords || [],
-          seatNotes: snap.seatNotes || {},
-          hadesiaChoiceEnabled: snap.hadesiaChoiceEnabled ?? false,
-          lastExecutedPlayerId: snap.lastExecutedPlayerId ?? null,
-          // 🔴 2026-10-16 修复（与 useGameController.handleContinueGame 同源缺陷）：
-          //   以下均为**独立 state**（不在 seats 里），此前恢复白名单漏掉它们
-          //   ⇒ 刷新/继续对局后：传奇角色与旅行者座位消失、旅行者阵营回到默认善良、
-          //     乞丐投票标记清零、暮色步骤与官员/窃贼加成目标蒸发。
-          // ⚠️ 注意本文件与 useGameController 各有一份恢复白名单（双写入点）——
-          //   改动这里时务必同步另一处，否则两条入口行为分叉。
-          activeFabled: (snap as any).activeFabled ?? [],
-          travelers:
-            Array.isArray((snap as any).travelers) &&
-            (snap as any).travelers.length === 4
-              ? (snap as any).travelers
-              : Array.from({ length: 4 }, () => null),
-          twilightStepIndex: (snap as any).twilightStepIndex ?? 0,
-          twilightVoteTargets: (snap as any).twilightVoteTargets ?? {
-            bureaucratTargetId: null,
-            thiefTargetId: null,
-          },
-          travelerHookChoices: (snap as any).travelerHookChoices ?? {
-            scapegoatSubstituteForId: null,
-            gunslingerEligibleVoterIds: [],
-            gunslingerTargetId: null,
-            gunslingerWindowNight: null,
-            gunslingerUsedNight: null,
-            judgeUsedThisGame: false,
-            butcherExtraExecutionDay: null,
-            boneCollectorUsed: false,
-            boneCollectorTargetId: null,
-            baristaTargetId: null,
-            baristaEffect: null,
-            harlotTargetId: null,
-            harlotAgreed: false,
-            harlotDoomed: false,
-            apprenticeGrantedRoleId: null,
-            matronSwaps: [],
-          },
-          fabledState: (snap as any).fabledState ?? {
-            fibbinUsed: false,
-            fibbinTargetId: null,
-            angelProtectedSeatId: null,
-            angelPunishedSeatId: null,
-            revolutionaryPair: null,
-            revolutionaryDisguiseUsed: false,
-            sentinelOutsiderDelta: 0,
-            spiritOfIvoryCapped: false,
-            ferrymanLastDayResolved: false,
-            toymakerAttackSkipped: false,
-          },
-          travelerAlignments: (snap as any).travelerAlignments ?? {},
-          beggarState: (snap as any).beggarState ?? {
-            tokens: 0,
-            donations: [],
-          },
-        })
-      );
+      const updates = buildRestoreUpdatesFromSnapshot(record, scripts);
+      if (!updates) return;
+      dispatch(gameActions.updateState(updates));
     },
     [dispatch]
   );

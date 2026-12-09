@@ -8,6 +8,8 @@ import { useGameState } from "../../hooks/useGameState";
 import { useHistoryController } from "../../hooks/useHistoryController";
 import {
   clearCurrentSnapshot,
+  createSnapshotFromState,
+  deleteGameRecord,
   generateId,
   loadGameRecords,
   saveGameRecord,
@@ -48,23 +50,11 @@ export function GlobalNavBar() {
     const now = new Date();
     const currentSeats = JSON.parse(JSON.stringify(seats));
     const safeSnapshot = {
+      ...createSnapshotFromState(state as any, { maxHistory: 5 }),
       id: `snap_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       timestamp: Date.now(),
-      phase: state.gamePhase,
-      nightCount: state.nightCount,
-      dayCount: 1,
       description: `返回主页前快照 - ${state.gamePhase}`,
       triggerAction: "home",
-      seats: currentSeats,
-      gameLogs: JSON.parse(JSON.stringify(gameLogs)),
-      winResult: null,
-      winReason: null,
-      todayExecutedId: state.todayExecutedId,
-      nominatedPlayers: [],
-      nominatorPlayers: [],
-      nominationRecords: { nominators: [], nominees: [] },
-      deadThisNight: [...(state.deadThisNight || [])],
-      hasUsedGhostVotePlayers: [],
     };
 
     const record = {
@@ -119,25 +109,13 @@ export function GlobalNavBar() {
     // 先保存当前 seats 的副本，用于快照
     const currentSeats = JSON.parse(JSON.stringify(seats));
 
-    // 手动构建可序列化的快照（避免 Set 等不可序列化类型）
+    // 使用统一快照构造器构建完整可序列化快照
     const safeSnapshot = {
+      ...createSnapshotFromState(state as any, { maxHistory: 5 }),
       id: `snap_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       timestamp: Date.now(),
-      phase: state.gamePhase,
-      nightCount: state.nightCount,
-      dayCount: 1,
       description: `重置前快照 - ${state.gamePhase}`,
       triggerAction: "reset",
-      seats: currentSeats,
-      gameLogs: JSON.parse(JSON.stringify(gameLogs)),
-      winResult: null,
-      winReason: null,
-      todayExecutedId: state.todayExecutedId,
-      nominatedPlayers: [],
-      nominatorPlayers: [],
-      nominationRecords: { nominators: [], nominees: [] },
-      deadThisNight: [...(state.deadThisNight || [])],
-      hasUsedGhostVotePlayers: [],
     };
 
     const record = {
@@ -249,7 +227,14 @@ export function GlobalNavBar() {
             onClose={() => setShowRecords(false)}
             gameRecords={gameRecords}
             isPortrait={false}
-            onContinue={handleContinueGame}
+            onContinue={(record) => {
+              handleContinueGame?.(record);
+              setShowRecords(false);
+            }}
+            onDeleteRecord={(recordId) => {
+              deleteGameRecord(recordId);
+              dispatch(gameActions.setGameRecords(loadGameRecords()));
+            }}
           />
         )}
       </>
@@ -307,7 +292,14 @@ export function GlobalNavBar() {
           onClose={() => setShowRecords(false)}
           gameRecords={currentScriptRecords}
           isPortrait={false}
-          onContinue={handleContinueGame}
+          onContinue={(record) => {
+            handleContinueGame?.(record);
+            setShowRecords(false);
+          }}
+          onDeleteRecord={(recordId) => {
+            deleteGameRecord(recordId);
+            dispatch(gameActions.setGameRecords(loadGameRecords()));
+          }}
         />
       )}
 

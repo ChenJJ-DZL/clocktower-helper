@@ -165,42 +165,29 @@ export function useGameFlow(): UseGameFlowResult {
   // 🔧 秒表式计时器（用户需求）：
   //   白天/黄昏/夜晚等游戏阶段切换时，自动清零并从 0 开始计时。
   //   仅非游戏阶段（setup/check/scriptSelection/gameOver/dawnReport 结算页）不自动运行。
+  const prevPhaseRef = useRef<GamePhase | null>(null);
   useEffect(() => {
     const phase = state.gamePhase;
+    const phaseChanged =
+      prevPhaseRef.current !== null && prevPhaseRef.current !== phase;
+    prevPhaseRef.current = phase;
     const isGameplayPhase =
       phase === "day" ||
       phase === "dusk" ||
       phase === "night" ||
       phase === "firstNight";
 
-    if (phase === "day") {
-      // 白天额外逻辑：重置处决标记
-      dispatch(gameActions.updateState({ hasExecutedThisDay: false }));
-      // 🔧 新白天同步重置今日被处决 ID，避免处决被永久拦截
-      dispatch(gameActions.updateState({ todayExecutedId: null }));
-      // 🔧 送葬者修复：同时重置 executedToday / executedRoleSnapshot
-      // （处决标记只在处决当天有效，跨天残留会导致送葬者读到旧信息）
-      // 官方规则：死亡玩家的幽灵票整局游戏仅可使用一次，使用后永久消耗，跨天绝不恢复
-      dispatch(
-        gameActions.setSeats(
-          state.seats.map((s) => ({
-            ...s,
-            executedToday: undefined,
-            executedRoleSnapshot: undefined,
-          }))
-        )
-      );
-    }
-
     if (isGameplayPhase) {
-      // 🔧 阶段切换：自动清零并从 0 开始计时
-      dispatch(gameActions.setTimer(0));
+      if (phaseChanged) {
+        // 仅在真实阶段切换时清零计时器，避免恢复快照时清零已保存状态
+        dispatch(gameActions.setTimer(0));
+      }
       setIsTimerRunning(true);
     } else {
       // 非游戏阶段：停止计时
       setIsTimerRunning(false);
     }
-  }, [dispatch, state.gamePhase, state.seats.map]);
+  }, [dispatch, state.gamePhase]);
 
   // 计时器逻辑
   useEffect(() => {
@@ -354,7 +341,14 @@ export function useGameFlow(): UseGameFlowResult {
     // 1. 若洗脑目标死亡，清除其身上疯狂标记
     // 2. 重置存活洗脑师白天技能使用标记（若目标死亡则直接置为 hasUsedDayAbility: true，避免再次提示）
     const updatedSeats = seats.map((s) => {
-      let seatModified = s;
+      let seatModified: Seat =
+        s.executedToday || s.executedRoleSnapshot
+          ? {
+              ...s,
+              executedToday: undefined,
+              executedRoleSnapshot: undefined,
+            }
+          : s;
       if (
         targetDied &&
         initialCerenovusTarget &&
@@ -589,6 +583,11 @@ export function useGameFlow(): UseGameFlowResult {
         selectedScript: null,
         nightCount: 1,
         executedPlayerId: null,
+        todayExecutedId: null,
+        hasExecutedThisDay: false,
+        hasCompletedFirstNight: false,
+        lastDuskExecution: null,
+        currentDuskExecution: null,
         wakeQueueIds: [],
         currentWakeIndex: 0,
         selectedActionTargets: [],
@@ -602,7 +601,30 @@ export function useGameFlow(): UseGameFlowResult {
         startTime: null,
         history: [],
         winReason: null,
-      })
+        evilTwinPair: null,
+        cerenovusTarget: null,
+        witchCursedId: null,
+        witchActive: false,
+        nominationRecords: { nominators: new Set(), nominees: new Set() },
+        nominationMap: {},
+        votedThisRound: [],
+        outsiderDiedToday: false,
+        poppyGrowerDead: false,
+        poppyGrowerRecognized: false,
+        fangGuConverted: false,
+        goonDrunkedThisNight: false,
+        poChargeState: {},
+        jugglerGuesses: {},
+        usedAbilities: {},
+        usedDailyAbilities: {},
+        gossipStatementToday: undefined,
+        gossipTrueTonight: false,
+        gossipSourceSeatId: undefined,
+        mastermindFinalDay: null,
+        activeFabled: [],
+        travelers: [null, null, null, null],
+        gameLogs: [],
+      } as any)
     );
 
     // 重置座位
@@ -795,7 +817,7 @@ export function useGameFlow(): UseGameFlowResult {
 
       // 4. 👵 祖母孙子开局绑定（官方规则：在为首个夜晚进行准备时，通过将“孙子”提示标记放置到任意一个善良角色的角色标记旁来选择一名“孙子”）
       const gmIndex = withRed.findIndex((s) => s.role?.id === "grandmother");
-      if (gmIndex !== -1 && !withRed[gmIndex].grandchildId) {
+      if (gmIndex !== -1 && withRed[gmIndex].grandchildId == null) {
         const goodCandidates = withRed.filter(
           (s) =>
             s.id !== gmIndex &&
@@ -1074,7 +1096,9 @@ export function useGameFlow(): UseGameFlowResult {
           cerenovusTarget: null,
           witchCursedId: null,
           witchActive: false,
-          evilTwinPair: null,
+          ...(seats.some((s) => (s as any).isGoodTwin === true)
+            ? {}
+            : { evilTwinPair: null }),
           jugglerGuesses: {},
           todayDemonVoted: false,
           todayMinionNominated: false,
@@ -1135,13 +1159,17 @@ export function useGameFlow(): UseGameFlowResult {
         return;
       }
 
+      let nextSeats = [...seats];
+      let nextSeatsChanged = false;
+      let nextEvilTwinPair: { evilId: number; goodId: number } | undefined;
+
       // 疯子伪装恶魔检查 - 若未设置，自动分配不在场的恶魔
-      const missingLunaticSeat = seats.find(
+      const missingLunaticSeat = nextSeats.find(
         (s) => s.role?.id === "lunatic" && !s.apparentDemonRole
       );
       if (missingLunaticSeat) {
         const seatedRoleIds = new Set(
-          seats.map((s) => s.role?.id).filter(Boolean)
+          nextSeats.map((s) => s.role?.id).filter(Boolean)
         );
         const scriptRoles = (selectedScript?.roleIds ?? [])
           .map((rid) => globalRoles.find((r) => r.id === rid))
@@ -1156,68 +1184,53 @@ export function useGameFlow(): UseGameFlowResult {
         if (pool.length > 0) {
           const fakeDemon = getRandom(pool);
           if (fakeDemon) {
-            missingLunaticSeat.apparentDemonRole = fakeDemon;
-            missingLunaticSeat.displayRole = fakeDemon;
-            dispatch(
-              gameActions.setSeats(
-                seats.map((s) =>
-                  s.id === missingLunaticSeat.id
-                    ? {
-                        ...s,
-                        apparentDemonRole: fakeDemon,
-                        displayRole: fakeDemon,
-                      }
-                    : s
-                )
-              )
+            nextSeats = nextSeats.map((s) =>
+              s.id === missingLunaticSeat.id
+                ? {
+                    ...s,
+                    apparentDemonRole: fakeDemon,
+                    displayRole: fakeDemon,
+                  }
+                : s
             );
+            nextSeatsChanged = true;
           }
         }
       }
 
-      // 🌀 A1：疯子首夜"假恶魔信息"（3 张伪装牌 + 假爪牙）—— 确定性生成一次后
-      //    持久化进座位（seat.lunaticFakeInfo），保证整局稳定：重新渲染、撤销/重做、
-      //    甚至跨夜重算，疯子看到的内容都不变。
-      //    官方：「疯子会在首个夜晚被唤醒来得知三个不在场的角色，以及与当前游戏
-      //    数量符合的爪牙，但是这些信息可能是错误的。」（parsed_roles.json）
-      //    这套假信息只喂给疯子（见 utils/nightInfoAdapter.ts 的 demon_info 分支），
-      //    真恶魔/真爪牙的互认信息一字不改。
-      const lunaticMissingFakeInfo = seats.filter(
+      const lunaticMissingFakeInfo = nextSeats.filter(
         (s) => s.role?.id === "lunatic" && !(s as any).lunaticFakeInfo
       );
       if (lunaticMissingFakeInfo.length > 0) {
-        dispatch(
-          gameActions.setSeats(
-            seats.map((s) => {
-              if (s.role?.id !== "lunatic" || (s as any).lunaticFakeInfo) {
-                return s;
-              }
-              return {
-                ...s,
-                lunaticFakeInfo: buildLunaticFakeInfo(
-                  seats as any,
-                  selectedScript?.roleIds ?? [],
-                  s.id,
-                  selectedScript?.id
-                ),
-              } as any;
-            })
-          )
-        );
+        nextSeats = nextSeats.map((s) => {
+          if (s.role?.id !== "lunatic" || (s as any).lunaticFakeInfo) {
+            return s;
+          }
+          return {
+            ...s,
+            lunaticFakeInfo: buildLunaticFakeInfo(
+              nextSeats as any,
+              selectedScript?.roleIds ?? [],
+              s.id,
+              selectedScript?.id
+            ),
+          } as any;
+        });
+        nextSeatsChanged = true;
       }
 
       // 红罗刹检查：有占卜师时必须设置红罗刹
-      const hasFortuneTeller = seats.some(
+      const hasFortuneTeller = nextSeats.some(
         (s) => s.role?.id === "fortune_teller"
       );
-      const hasRedHerring = seats.some(
+      const hasRedHerring = nextSeats.some(
         (s) => s.isRedHerring || s.isFortuneTellerRedHerring
       );
       if (hasFortuneTeller && !hasRedHerring) {
         console.warn(
           "[proceedToFirstNight] 有占卜师但未设置红罗刹，自动指派第一个非恶魔/爪牙玩家"
         );
-        const eligiblePlayers = seats.filter(
+        const eligiblePlayers = nextSeats.filter(
           (s) =>
             s.role &&
             s.role.type !== "demon" &&
@@ -1226,32 +1239,27 @@ export function useGameFlow(): UseGameFlowResult {
             (s as any).alignment !== "evil" &&
             !s.isDead
         );
-        // 🔧 修复：自动指派红罗刹（不再强制弹窗拦截，确保 startFirstNight 正常触发）
         if (eligiblePlayers.length > 0) {
           const target = eligiblePlayers[0];
-          dispatch(
-            gameActions.updateState({
-              seats: seats.map((s) =>
-                s.id === target.id
-                  ? {
-                      ...s,
-                      isRedHerring: true,
-                      isFortuneTellerRedHerring: true,
-                    }
-                  : s
-              ),
-            })
+          nextSeats = nextSeats.map((s) =>
+            s.id === target.id
+              ? {
+                  ...s,
+                  isRedHerring: true,
+                  isFortuneTellerRedHerring: true,
+                }
+              : s
           );
+          nextSeatsChanged = true;
         }
-        // 继续流程（不再 return 拦截）
       }
 
-      // 👥 镜像双子对立双子检查：有镜像双子但未设置对立双子，自动指派第一个存活善良玩家
-      const hasEvilTwin = seats.some((s) => s.role?.id === "evil_twin");
-      const hasGoodTwin = seats.some((s) => (s as any).isGoodTwin === true);
+      // 镜像双子：有镜像双子但未配对善良双子时自动分配第一个存活善良玩家
+      const hasEvilTwin = nextSeats.some((s) => s.role?.id === "evil_twin");
+      const hasGoodTwin = nextSeats.some((s) => (s as any).isGoodTwin === true);
       if (hasEvilTwin && !hasGoodTwin) {
-        const etSeat = seats.find((s) => s.role?.id === "evil_twin");
-        const eligibleGood = seats.filter(
+        const etSeat = nextSeats.find((s) => s.role?.id === "evil_twin");
+        const eligibleGood = nextSeats.filter(
           (s) =>
             s.role &&
             s.id !== etSeat?.id &&
@@ -1264,34 +1272,31 @@ export function useGameFlow(): UseGameFlowResult {
         );
         if (eligibleGood.length > 0 && etSeat) {
           const target = eligibleGood[0];
-          dispatch(
-            gameActions.updateState({
-              evilTwinPair: {
-                evilId: etSeat.id,
-                goodId: target.id,
-              },
-              seats: seats.map((s) =>
-                s.id === target.id
-                  ? {
-                      ...s,
-                      isGoodTwin: true,
-                      statusDetails: [
-                        ...(s.statusDetails || []),
-                        "对立双子",
-                      ],
-                    }
-                  : s
-              ),
-            })
+          nextEvilTwinPair = {
+            evilId: etSeat.id,
+            goodId: target.id,
+          };
+          nextSeats = nextSeats.map((s) =>
+            s.id === target.id
+              ? {
+                  ...s,
+                  isGoodTwin: true,
+                  statusDetails: [
+                    ...(s.statusDetails || []),
+                    "对立双子",
+                  ],
+                }
+              : s
           );
+          nextSeatsChanged = true;
         }
       }
 
-      // 👵 祖母孙子检查：有祖母但未设置孙子，自动指派第一个存活善良玩家
-      const hasGrandmother = seats.some((s) => s.role?.id === "grandmother");
-      const gmSeat = seats.find((s) => s.role?.id === "grandmother");
-      if (hasGrandmother && gmSeat && !gmSeat.grandchildId) {
-        const eligibleGood = seats.filter(
+      // 祖母孙子检查：有祖母但未设置孙子，自动指派第一个存活善良玩家
+      const hasGrandmother = nextSeats.some((s) => s.role?.id === "grandmother");
+      const gmSeat = nextSeats.find((s) => s.role?.id === "grandmother");
+      if (hasGrandmother && gmSeat && gmSeat.grandchildId == null) {
+        const eligibleGood = nextSeats.filter(
           (s) =>
             s.role &&
             s.id !== gmSeat.id &&
@@ -1304,27 +1309,33 @@ export function useGameFlow(): UseGameFlowResult {
         );
         if (eligibleGood.length > 0) {
           const target = eligibleGood[0];
-          dispatch(
-            gameActions.updateState({
-              seats: seats.map((s) => {
-                if (s.id === gmSeat.id) {
-                  return { ...s, grandchildId: target.id };
-                }
-                if (s.id === target.id) {
-                  return {
-                    ...s,
-                    isGrandchild: true,
-                    statusDetails: [
-                      ...(s.statusDetails || []),
-                      "祖母的孙子",
-                    ],
-                  };
-                }
-                return s;
-              }),
-            })
-          );
+          nextSeats = nextSeats.map((s) => {
+            if (s.id === gmSeat.id) {
+              return { ...s, grandchildId: target.id };
+            }
+            if (s.id === target.id) {
+              return {
+                ...s,
+                isGrandchild: true,
+                statusDetails: [
+                  ...(s.statusDetails || []),
+                  "祖母的孙子",
+                ],
+              };
+            }
+            return s;
+          });
+          nextSeatsChanged = true;
         }
+      }
+
+      if (nextSeatsChanged || nextEvilTwinPair) {
+        dispatch(
+          gameActions.updateState({
+            ...(nextSeatsChanged ? { seats: nextSeats } : {}),
+            ...(nextEvilTwinPair ? { evilTwinPair: nextEvilTwinPair } : {}),
+          })
+        );
       }
 
       // 🌆 暮色闸门：首夜同样先走暮色（官方 Dusk 在入夜之前）。

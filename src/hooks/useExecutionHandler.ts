@@ -87,16 +87,6 @@ export function useExecutionHandler() {
         };
       }
 
-      // 官方规则：处决结算优先级 - 先判断游戏结束再结算其他能力
-      // 第一步：先检查游戏是否已经因为本次处决结束
-      context.checkGameOver(updatedSeats, executedSeat.id);
-
-      // 如果游戏已经结束，不需要再执行任何其他处决逻辑
-      if (context.gamePhase === "gameOver") {
-        return null;
-      }
-
-      // 游戏未结束，才继续执行角色的处决逻辑
       // 构建处决上下文
       const execContext: ExecutionContext = {
         executedSeat: updatedSeats[executedSeatIndex],
@@ -131,6 +121,7 @@ export function useExecutionHandler() {
           context.setWinResult(result.gameOver.winResult);
           context.setWinReason(result.gameOver.winReason);
           context.setGamePhase("gameOver");
+          context.setCurrentModal?.({ type: "GAME_OVER", data: null });
         } else {
           // 只有在游戏仍未结束时才处理日志和弹窗
           // 记录日志

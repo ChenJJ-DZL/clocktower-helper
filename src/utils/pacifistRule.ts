@@ -29,6 +29,8 @@ export interface PacifistLikeSeat {
 }
 
 function effectiveRole(seat: PacifistLikeSeat) {
+  // 提线木偶真身为爪牙（邪恶），不得按其善良伪装救场
+  if (seat.role?.id === "marionette") return seat.role;
   return seat.charadeRole ?? seat.role ?? null;
 }
 

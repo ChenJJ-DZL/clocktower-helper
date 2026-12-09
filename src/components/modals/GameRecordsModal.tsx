@@ -9,6 +9,7 @@ interface GameRecordsModalProps {
   gameRecords: GameRecord[];
   isPortrait: boolean;
   onContinue?: (record: GameRecord) => void; // 继续未完成对局
+  onDeleteRecord?: (recordId: string) => void;
 }
 
 // 工具函数：格式化时间
@@ -26,29 +27,33 @@ export function GameRecordsModal({
   gameRecords,
   isPortrait,
   onContinue,
+  onDeleteRecord,
 }: GameRecordsModalProps) {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
 
   if (!isOpen) return null;
+
+  const visibleRecords = gameRecords.filter((r) => !deletedIds.has(r.id));
 
   const handleDelete = (recordId: string) => {
     deleteGameRecord(recordId);
     setDeleteConfirmId(null);
-    // 触发页面刷新（通过关闭弹窗再打开的方式让父组件重新加载）
-    // 简单做法：直接 reload 页面数据
-    window.location.reload();
+    setDeletedIds((prev) => new Set(prev).add(recordId));
+    onDeleteRecord?.(recordId);
   };
 
   const handleContinue = (record: GameRecord) => {
     if (onContinue) {
       onContinue(record);
+      onClose();
     }
   };
 
   return (
     <ModalWrapper title="📚 对局记录" onClose={onClose} className="max-w-6xl">
       <div className="space-y-4">
-        {gameRecords.length === 0 ? (
+        {visibleRecords.length === 0 ? (
           <div
             className={`text-center text-gray-500 ${isPortrait ? "py-10" : "py-20"}`}
           >
@@ -60,7 +65,7 @@ export function GameRecordsModal({
             </p>
           </div>
         ) : (
-          gameRecords.map((record) => {
+          visibleRecords.map((record) => {
             const startDate = new Date(record.startTime);
             const endDate = new Date(record.endTime);
             const startTimeStr = startDate.toLocaleString("zh-CN", {
