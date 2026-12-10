@@ -114,7 +114,7 @@ describe("内置其他 5 个剧本全量百科范例与 UI 同步测试", () => 
   });
 
   // =========================================================================
-  // 3. 《无上愉悦》(High Pleasure - 16 角色)
+  // 3. 《无上愉悦》(High Pleasure - 官方 11 角色 Teensyville)
   // =========================================================================
   describe("剧本 3：《无上愉悦》(High Pleasure)", () => {
     const script = scripts.find((s) => s.id === "high_pleasure");
@@ -122,27 +122,22 @@ describe("内置其他 5 个剧本全量百科范例与 UI 同步测试", () => 
     it("剧本配置与角色完整性", () => {
       expect(script).toBeDefined();
       expect(script?.name).toBe("无上愉悦");
-      expect(script?.roleIds).toHaveLength(16);
+      expect(script?.roleIds).toHaveLength(11);
     });
 
-    it("所有 16 个角色能力与管道注册齐全", () => {
+    it("所有 11 个角色能力与管道注册齐全", () => {
       const requiredRoles = [
-        "washerwoman",
+        "clockmaker",
         "investigator",
-        "chef",
-        "librarian",
         "empath",
-        "fortune_teller",
-        "monk",
-        "ravenkeeper",
-        "butler",
+        "chambermaid",
+        "artist",
+        "sage",
         "drunk",
-        "recluse",
-        "poisoner",
+        "klutz",
         "scarlet_woman",
         "baron",
         "imp",
-        "zombuul",
       ];
       requiredRoles.forEach((roleId) => {
         expect(getAbilityForRole(roleId)).toBeDefined();
@@ -154,7 +149,7 @@ describe("内置其他 5 个剧本全量百科范例与 UI 同步测试", () => 
         {
           id: 0,
           playerName: "P1",
-          role: { id: "washerwoman", name: "洗衣妇", type: "townsfolk" },
+          role: { id: "clockmaker", name: "钟表匠", type: "townsfolk" },
           isDead: false,
           isDrunk: false,
           isPoisoned: false,
@@ -163,7 +158,7 @@ describe("内置其他 5 个剧本全量百科范例与 UI 同步测试", () => 
         {
           id: 1,
           playerName: "P2",
-          role: { id: "poisoner", name: "投毒者", type: "minion" },
+          role: { id: "baron", name: "男爵", type: "minion" },
           isDead: false,
           isDrunk: false,
           isPoisoned: false,

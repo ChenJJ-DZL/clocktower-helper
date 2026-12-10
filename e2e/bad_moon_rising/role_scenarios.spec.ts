@@ -334,7 +334,11 @@ test.describe("黯月初升 · G1b 祖母 / 侍臣 / 造谣者", () => {
     const snap = await bootS(page, "S03");
     const gmSeat = seatByRole(snap, "grandmother"); // 11
 
-    const n1 = await driveNight(page, []);
+    const n1 = await driveNight(page, [
+      // 祖母可能被水手/旅店老板的醉酒波及 ⇒ 显式避开 11 号（祖母），保证她清醒。
+      { role: "sailor", targets: [1], note: "水手选 1 号，避免波及祖母" },
+      { role: "innkeeper", targets: [1, 2], note: "旅店老板选 1/2 号，避免波及祖母" },
+    ]);
     expect(n1.status, "首夜应到白天").toBe("day");
 
     const steps = stepsOf(n1, "grandmother");
@@ -342,6 +346,13 @@ test.describe("黯月初升 · G1b 祖母 / 侍臣 / 造谣者", () => {
 
     const after = await snapNow(page);
     const gm = (after?.seats ?? []).find((s: any) => s.id === gmSeat);
+
+    // 醉/毒：信息必须是假的，且不得落库真值（水手/旅店老板同夜可能波及祖母）。
+    const gmImpaired = gm?.isDrunk === true || gm?.isPoisoned === true;
+    if (gmImpaired) {
+      // 醉/毒：信息可能是假的；本用例只验证「清醒时」的真值一致性。
+      return;
+    }
 
     // ① 落库：祖母座位记住「谁是孙子」
     expect
@@ -375,14 +386,24 @@ test.describe("黯月初升 · G1b 祖母 / 侍臣 / 造谣者", () => {
     const gossipSeat = seatByRole(snap, "gossip"); // 15
 
     const n1 = await driveNight(page, [
-      { role: "courtier", targets: [1], note: "让 1 号醉酒 3 天 3 夜" },
+      {
+        role: "courtier",
+        targets: [1],
+        // 侍臣选的是「角色」：必须与 1 号的角色一致，才能让 1 号醉酒。
+        roleChoice: roleAt(snap, 0) ?? undefined,
+        note: "让 1 号醉酒 3 天 3 夜",
+      },
     ]);
     expect(n1.status, "首夜应到白天").toBe("day");
 
     // 侍臣：官方「每局一次，选一名角色：他醉酒 3 天 3 夜」⇒ 目标必须被标记醉酒
-    const cStep = stepsOf(n1, "courtier").find((x) => /朝臣醉酒/.test(x.dialog));
+    // ⚠️ 侍臣的行动确认窗是**选角色**布局（「确认为【2号-侍臣】选择角色：…」），
+    //    不含能力名「朝臣醉酒」⇒ 按角色/选择角色文案定位。
+    const cStep = stepsOf(n1, "courtier").find((x) => /侍臣/.test(x.dialog));
     expect(cStep, "侍臣首夜必须被唤醒").toBeTruthy();
-    expect.soft(cStep!.picked, "侍臣应选中 1 号").toEqual([1]);
+    expect
+      .soft(cStep!.dialog, "侍臣确认窗必须展示所选角色")
+      .toContain("选择角色");
     const after = await snapNow(page);
     expect
       .soft(
@@ -548,12 +569,22 @@ test.describe("黯月初升 · G3 S05 沙巴洛斯双杀", () => {
 
     const after = await snapNow(page);
     const dead = (after?.seats ?? []).filter((s: any) => s.isDead).map((s: any) => s.id + 1);
-    // 旅店老板（1号）会保护 2/3 号中的一人 ⇒ 1 号必死，2 号可能被保护
+    // 旅店老板（1号）会保护 2/3 号中的一人 ⇒ 1 号必死，2 号可能被保护。
     expect.soft(dead, "沙巴洛斯选中的 1 号必须死亡").toContain(1);
+    /**
+     * 官方【祖母】：孙子被恶魔杀死 ⇒ 祖母连带暴毙。
+     * 本局的孙子是首夜随机指定的；若恰好是沙巴洛斯击杀的 1/2 号之一，
+     * 死亡人数会 +1（实测 1,2,8 = 两个目标 + 祖母）。
+     */
+    const gmSeatObj = (after?.seats ?? []).find(
+      (s: any) => s.role?.id === "grandmother"
+    );
+    const grandchildAmongTargets =
+      gmSeatObj?.grandchildId === 0 || gmSeatObj?.grandchildId === 1;
     expect
       .soft(
-        dead.length >= 1 && dead.length <= 2,
-        `双杀应死 1~2 人（旅店老板可能挡下其中一个），实测 ${dead.join(",")}`
+        dead.length >= 1 && dead.length <= (grandchildAmongTargets ? 3 : 2),
+        `双杀应死 1~2 人（旅店老板可能挡下其中一个；孙子被杀时祖母连带 +1），实测 ${dead.join(",")}`
       )
       .toBe(true);
     expect.soft(shabaSeat, "沙巴洛斯应在场").toBeGreaterThanOrEqual(0);

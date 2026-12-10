@@ -102,6 +102,7 @@ export async function ensureCharacterWikiLoaded(): Promise<boolean> {
 const WIKI_ALIASES: Record<string, string> = {
   坑道巫婆: "麻脸巫婆",
   "诺-达": "诺-达鲺",
+  奥乔: "奥赫",
   /** 性别变体（同一规则的男女两版，百科只有一版） */
   "教授（女）": "教授",
   "僧侣（女）": "僧侣",

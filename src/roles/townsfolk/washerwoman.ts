@@ -1,4 +1,13 @@
 import type { RoleDefinition } from "../../types/roleDefinition";
+import { isDialogInfoCorrupted } from "../../utils/nightDialogCorruption";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
+import {
+  generateFakeInfo,
+  generateRealInfo,
+} from "../new_engine/washerwoman.ability";
 
 /**
  * 洗衣妇 (Washerwoman)
@@ -20,16 +29,11 @@ export const washerwoman: RoleDefinition = {
       count: { min: 0, max: 0 },
     },
     dialog: (playerSeatId, _isFirstNight, context) => {
-      const { seats, roles = [], isActorDisabledByPoisonOrDrunk } = context;
-      // 🎲 确定性随机：本 dialog 产出的是**说书人念的提示文案**，
-      //    而"哪两名玩家"这一事实还会在真正结算/魔典标记时再算一次。
-      //    用 context.rng（由 nightInfoGenerator 按 roleId+seatId+nightCount 播种）
-      //    保证两处得到同一份信息；未注入时回退 Math.random 保持兼容。
-      const rng: () => number = context.rng ?? Math.random;
-
+      const { seats, nightCount } = context;
       const targetSeat = seats.find((s) => s.id === playerSeatId);
       const effectiveRole =
-        targetSeat?.role?.id === "drunk"
+        targetSeat?.role?.id === "drunk" ||
+        targetSeat?.role?.id === "marionette"
           ? targetSeat.charadeRole
           : targetSeat?.role;
 
@@ -41,88 +45,18 @@ export const washerwoman: RoleDefinition = {
         };
       }
 
-      const isDisabled =
-        targetSeat &&
-        typeof isActorDisabledByPoisonOrDrunk === "function" &&
-        isActorDisabledByPoisonOrDrunk(targetSeat);
-
+      const isDisabled = isDialogInfoCorrupted(seats, playerSeatId, context);
       const seatNo = playerSeatId + 1;
-
-      if (isDisabled) {
-        // 中毒/醉酒：随机选两个其他有角色的座位，角色从剧本镇民中选取（保证两名玩家均不是该角色）
-        const otherSeats = seats.filter((s) => s.id !== playerSeatId && s.role);
-        const shuffled = [...otherSeats].sort(() => rng() - 0.5);
-        const seat1 = shuffled[0];
-        const seat2 = shuffled[1] || shuffled[0];
-        const seat1No = seat1 ? seat1.id + 1 : "?";
-        const seat2No = seat2 ? seat2.id + 1 : "?";
-
-        const scriptTownsfolk = roles.filter(
-          (r) =>
-            r.type === "townsfolk" &&
-            r.id !== seat1?.role?.id &&
-            r.id !== seat2?.role?.id
-        );
-        const fallbackTownsfolk = roles.filter((r) => r.type === "townsfolk");
-        const fakeRole =
-          scriptTownsfolk.length > 0
-            ? scriptTownsfolk[Math.floor(rng() * scriptTownsfolk.length)]
-            : fallbackTownsfolk.length > 0
-              ? fallbackTownsfolk[0]
-              : null;
-        const fakeRoleName = fakeRole?.name || "僧侣";
-
-        return {
-          wake: `唤醒${seatNo}号【洗衣妇】，告诉他${seat1No}号和${seat2No}号其中一位是【${fakeRoleName}】。`,
-          instruction: "受干扰状态，信息可能不准确",
-          close: "",
-        };
-      }
-
-      // 正常情况：从场上镇民中选一位，再配另一位不同的玩家
-      const townsfolkSeats = seats.filter(
-        (s) => s.id !== playerSeatId && s.role?.type === "townsfolk"
+      const rng = createDeterministicRandom(
+        nightInfoSeed("washerwoman", playerSeatId, nightCount ?? 1)
       );
-
-      if (townsfolkSeats.length === 0) {
-        const otherSeats = seats.filter((s) => s.id !== playerSeatId && s.role);
-        const shuffled = [...otherSeats].sort(() => rng() - 0.5);
-        const seat1 = shuffled[0];
-        const seat2 = shuffled[1] || shuffled[0];
-        const seat1No = seat1 ? seat1.id + 1 : "?";
-        const seat2No = seat2 ? seat2.id + 1 : "?";
-
-        return {
-          wake: `唤醒${seatNo}号【洗衣妇】，告诉他${seat1No}号和${seat2No}号其中一位是【未知镇民】。`,
-          instruction: "（场上无镇民时的兜底处理）",
-          close: "",
-        };
-      }
-
-      const targetTownsfolk =
-        townsfolkSeats[Math.floor(rng() * townsfolkSeats.length)];
-
-      const otherSeats = seats.filter(
-        (s) => s.id !== playerSeatId && s.id !== targetTownsfolk.id && s.role
-      );
-
-      const targetOther =
-        otherSeats.length > 0
-          ? otherSeats[Math.floor(rng() * otherSeats.length)]
-          : targetTownsfolk;
-
-      const shuffledTargets =
-        rng() < 0.5
-          ? [targetOther, targetTownsfolk]
-          : [targetTownsfolk, targetOther];
-
-      const seat1No = shuffledTargets[0].id + 1;
-      const seat2No = shuffledTargets[1].id + 1;
-      const roleName = targetTownsfolk.role?.name || "未知镇民";
+      const info = isDisabled
+        ? generateFakeInfo(seats as never, playerSeatId, undefined, rng)
+        : generateRealInfo(seats as never, playerSeatId, rng);
 
       return {
-        wake: `唤醒${seatNo}号【洗衣妇】，告诉他${seat1No}号和${seat2No}号其中一位是【${roleName}】。`,
-        instruction: "",
+        wake: `唤醒${seatNo}号【洗衣妇】，告诉他${info.seat1 + 1}号和${info.seat2 + 1}号其中一位是【${info.roleName}】。`,
+        instruction: isDisabled ? "受干扰状态，信息可能不准确" : "",
         close: "",
       };
     },

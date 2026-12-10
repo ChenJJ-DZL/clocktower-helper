@@ -1,4 +1,13 @@
 import type { RoleDefinition } from "../../types/roleDefinition";
+import { isDialogInfoCorrupted } from "../../utils/nightDialogCorruption";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
+import {
+  generateFakeInfo,
+  generateRealInfo,
+} from "../new_engine/knight.ability";
 
 /**
  * 骑士 (Knight) - 扩展镇民（隐藏占位）
@@ -80,12 +89,29 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:403-0!canonical and tim
     order: 0,
     // 说书人展示型信息（指向标记「得知」的玩家），无目标选择 → target 保持 {0,0}
     target: { count: { min: 0, max: 0 } },
-    dialog: (playerSeatId: number) => ({
-      // 此前为空壳（队列已唤醒但 guide 为空）——判据 = 本文件【运作方式】官方原文：
-      // 「在首个夜晚，唤醒骑士，并指向标记有"得知"的两名玩家。让骑士重新入睡。」
-      wake: `唤醒${playerSeatId + 1}号【骑士】，向他展示两名非恶魔玩家，随后让他入睡。`,
-      instruction: "向他展示的两名玩家角色都不是恶魔。",
-      close: "",
-    }),
+    dialog: (playerSeatId: number, _isFirstNight?: boolean, context?: any) => {
+      if (!context?.seats) {
+        return {
+          wake: `唤醒${playerSeatId + 1}号【骑士】，向他展示两名非恶魔玩家，随后让他入睡。`,
+          instruction: "向他展示的两名玩家角色都不是恶魔。",
+          close: "",
+        };
+      }
+      const { seats, nightCount } = context;
+      const isDisabled = isDialogInfoCorrupted(seats, playerSeatId, context);
+      const rng = createDeterministicRandom(
+        nightInfoSeed("knight", playerSeatId, nightCount ?? 1)
+      );
+      const info = isDisabled
+        ? generateFakeInfo(seats as never, playerSeatId, rng)
+        : generateRealInfo(seats as never, playerSeatId, rng);
+      return {
+        wake: `唤醒${playerSeatId + 1}号【骑士】，向他展示${info.seat1 + 1}号和${info.seat2 + 1}号（两名非恶魔玩家），随后让他入睡。`,
+        instruction: isDisabled
+          ? "受干扰状态，展示玩家中可能包含恶魔"
+          : "向他展示的两名玩家角色都不是恶魔。",
+        close: "",
+      };
+    },
   },
 };

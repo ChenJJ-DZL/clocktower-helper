@@ -510,24 +510,19 @@ export const scripts: Script[] = [
     minPlayers: 5,
     maxPlayers: 8,
     description:
-      "无上愉悦是汀西维尔模式的小型剧本，专为5-8人的小规模游戏设计。这个剧本的规则简单，角色能力直观，没有过于复杂的机制和误导性信息，非常适合新手玩家入门。善良阵营能够获得较为明确的信息，而邪恶阵营的能力也相对直接，游戏节奏快，通常在2-3小时内就能完成。非常适合朋友聚会、新人入门或者想要轻松体验游戏乐趣的场景。",
+      "无上愉悦是汀西维尔模式的小型剧本，专为5-8人的小规模游戏设计。2026-12-10 W0-4 起收敛为官方《No Greater Joy》11 角色 Teensyville 精简短局：钟表匠、调查员、共情者、侍女、艺术家、贤者、酒鬼、呆瓜、红唇女郎、男爵、小恶魔。角色能力直观，没有过于复杂的机制和误导性信息，非常适合新手玩家入门。",
     roleIds: [
-      "washerwoman",
+      "clockmaker",
       "investigator",
-      "chef",
-      "librarian",
       "empath",
-      "fortune_teller",
-      "monk",
-      "ravenkeeper",
-      "butler",
+      "chambermaid",
+      "artist",
+      "sage",
       "drunk",
-      "recluse",
-      "poisoner",
+      "klutz",
       "scarlet_woman",
       "baron",
       "imp",
-      "zombuul",
     ],
   },
   {
@@ -1232,8 +1227,7 @@ export const roles: Role[] = [
   {
     id: "acrobat",
     name: "杂技演员",
-    type: "townsfolk",
-
+    type: "outsider",
     ability: "【实验性角色】详见官方《黯月初升》扩展说明。",
     fullDescription: "",
     script: "黯月初升",
@@ -1718,7 +1712,7 @@ export const roles: Role[] = [
   },
   {
     id: "no_dashii",
-    name: "诺-达",
+    name: "诺-达鲺",
     type: "demon",
     ability: "每晚选择一名玩家：他死亡。与你邻近的两名镇民中毒。",
     fullDescription:
@@ -1937,32 +1931,10 @@ export const roles: Role[] = [
     script: "夜半狂欢",
   },
   // ========== 传奇角色 (Legendary) ==========
-  // ⚠️ 2026-10-12 数据修正（缺口补齐计划 G3）：
-  //   官方口径（officialRoleDocs.json：「哨兵」「圣洁之魂」角色类型均为
-  //   **传奇角色**，并列于官方传奇角色列表 [自定义游戏] 段）——
-  //   原 type: "traveler" 与官方冲突。同时这两个 id 在 FABLED_ROLES
-  //   有正牌定义（不占座位、作为全局规则生效），此处置 hidden 防止
-  //   它们作为座位角色候选进入自定义剧本（validateComposition 对
-  //   fabled 无桶位，选了也无意义）。双宿主一致性由
-  //   fabled_traveler_data.test.ts 契约锁定。
-  {
-    id: "sentinel",
-    name: "哨兵",
-    type: "fabled",
-    ability: "在初始设置时，可能会额外增加或减少一个外来者。",
-    fullDescription: "在初始设置时，可能会额外增加或减少一个外来者。",
-    script: "夜半狂欢",
-    hidden: true,
-  },
-  {
-    id: "spirit_of_ivory",
-    name: "圣洁之魂",
-    type: "fabled",
-    ability: "游戏过程中邪恶玩家的总数最多比初始设置多一名。",
-    fullDescription: "游戏过程中邪恶玩家的总数最多比初始设置多一名。",
-    script: "夜半狂欢",
-    hidden: true,
-  },
+  // ⚠️ 2026-12-10 W0-1：删除 `sentinel` / `spirit_of_ivory` 的 hidden 双宿主字面量。
+  //   唯一正牌定义在下方 `FABLED_ROLES`（type: "fabled"、不占座位），
+  //   此处重复声明会让 `roles` 出现同 id 两条记录。契约由
+  //   fabled_traveler_data.test.ts 锁定为「每项严格出现 1 次、hidden === false」。
   {
     id: "legion",
     name: "军团",
@@ -2056,6 +2028,91 @@ export const roles: Role[] = [
     docRef: "blood_clocktower_所有恶魔.json#利兹",
   },
 ];
+
+// ======================================================================
+//  2026-12-10 W0-5：P3 官方实验角色正式接入前台花名册
+//  （此前只在 abilityRegistry / nightOrder 中存在，app/data 无定义）
+// ======================================================================
+roles.push(
+  {
+    id: "ojo",
+    name: "奥乔",
+    type: "demon",
+    ability:
+      "每个夜晚*，你要选择一个角色：该角色的玩家死亡。如果该角色不在场，由说书人选择谁死亡。",
+    fullDescription:
+      "奥乔按角色名狙杀，而不是按玩家选择；目标角色不在场时由说书人指定替代死亡者。",
+    script: "实验性角色",
+    otherNightOrder: 54,
+  },
+  {
+    id: "lil_monsta",
+    name: "小怪宝",
+    type: "demon",
+    ability:
+      "每个夜晚，除小怪宝外的所有邪恶玩家共同选择谁获得小怪宝标记。每个夜晚*，一名玩家死亡。如果持有者被处决，邪恶获胜。[+1爪牙]",
+    fullDescription:
+      "小怪宝由爪牙共同照看；持有者代表恶魔行动。持有者被处决时邪恶立即获胜。",
+    script: "实验性角色",
+    setupMeta: { modifiesBag: true },
+  },
+  {
+    id: "goblin",
+    name: "哥布林",
+    type: "minion",
+    ability:
+      "如果你在被提名后公开声明自己是哥布林，且在那个白天被处决，你的阵营获胜。",
+    fullDescription:
+      "哥布林必须在被提名后、投票开始前公开宣称；未宣称即被处决则游戏照常继续。",
+    script: "实验性角色",
+  },
+  {
+    id: "night_watchman",
+    name: "守夜人",
+    type: "townsfolk",
+    ability: "每局游戏限一次，在夜晚，你可以选择一名玩家：他会得知你是守夜人。",
+    fullDescription:
+      "守夜人每局只能使用一次；被选择的玩家会被唤醒并得知守夜人的座位。",
+    script: "实验性角色",
+    firstNightOrder: 73,
+    otherNightOrder: 106,
+  },
+  {
+    id: "general",
+    name: "将军",
+    type: "townsfolk",
+    ability: "每个夜晚，你会得知当前哪一方阵营占优。",
+    fullDescription:
+      "将军获得的是局势信息（善良占优 / 邪恶占优 / 势均力敌），不是具体玩家。",
+    script: "实验性角色",
+    firstNightOrder: 80,
+    otherNightOrder: 110,
+  },
+  {
+    id: "cult_leader",
+    name: "异教领袖",
+    type: "townsfolk",
+    ability:
+      "每个夜晚，你会转变为与你邻近的一名存活玩家的阵营。每个白天，你可以提议所有玩家加入你的教派；如果所有善良玩家同意，你的阵营获胜。",
+    fullDescription:
+      "异教领袖会随邻座阵营改变；白天全善良同意入教时按其当前阵营判胜。",
+    script: "实验性角色",
+    firstNightOrder: 74,
+    otherNightOrder: 107,
+  },
+  {
+    id: "yaggababble",
+    name: "牙噶巴卜",
+    type: "demon",
+    ability:
+      "每个夜晚*，你要选择一个短语。每当你公开说出该短语，当晚会有等同短语字数的玩家死亡。",
+    fullDescription:
+      "牙噶巴卜在首夜获得秘密短语；白天公开说出后，当晚按字数杀死等量玩家。未说出则无人因该能力死亡。",
+    script: "实验性角色",
+    firstNightOrder: 46,
+    otherNightOrder: 59,
+  }
+);
 
 // ======================================================================
 //  隐藏占位：实验性外来者角色（默认不在前台展示/分配）
@@ -2317,8 +2374,7 @@ export const FABLED_ROLES: Role[] = [
     name: "摆渡人",
     type: "fabled",
     ability: "在游戏的最后一天，所有已死亡玩家会重新获得投票标记。",
-    fullDescription:
-      "摆渡人让死者在最后一天重新发声，避免终局只剩活人决策。",
+    fullDescription: "摆渡人让死者在最后一天重新发声，避免终局只剩活人决策。",
     ruleNotes:
       "仅游戏最后一天生效；死亡玩家重获投票标记（2026-10-16 已接线：FabledPanel → FERRYMAN_LAST_DAY，真实重置死者幽灵票）。",
     hidden: false,
@@ -2327,9 +2383,9 @@ export const FABLED_ROLES: Role[] = [
     id: "toymaker",
     name: "玩具匠",
     type: "fabled",
-    ability: "恶魔可以在夜晚选择放弃攻击（每局游戏至少一次）。邪恶玩家照常获取初始信息。",
-    fullDescription:
-      "玩具匠给恶魔一个「手下留情」的选项，让对局节奏更可控。",
+    ability:
+      "恶魔可以在夜晚选择放弃攻击（每局游戏至少一次）。邪恶玩家照常获取初始信息。",
+    fullDescription: "玩具匠给恶魔一个「手下留情」的选项，让对局节奏更可控。",
     ruleNotes:
       "恶魔放弃攻击（每局至少一次）；邪恶玩家照常获取初始信息（2026-10-16 补登记：能力文件早已存在，结算入口见 FabledPanel）。",
     hidden: false,
@@ -2340,8 +2396,7 @@ export const FABLED_ROLES: Role[] = [
     type: "fabled",
     ability:
       "每局游戏限一次，恶魔可以秘密选择一名对立阵营的玩家，所有玩家要表决：这两名玩家中谁的阵营获胜。（平局邪恶阵营获胜）",
-    fullDescription:
-      "小提琴手把终局交给一次公开表决，平局时邪恶阵营获胜。",
+    fullDescription: "小提琴手把终局交给一次公开表决，平局时邪恶阵营获胜。",
     ruleNotes:
       "每局限一次；表决由说书人主持，平局邪恶胜（2026-10-16 新增：PASSIVE 声明 + FabledPanel 入口）。",
     hidden: false,
@@ -2352,8 +2407,7 @@ export const FABLED_ROLES: Role[] = [
     type: "fabled",
     ability:
       "每个白天，三名玩家可以一起拜访你。当晚*，他们会得知他们之中有几个是邪恶的，但其中一人的信息是错的。",
-    fullDescription:
-      "公爵夫人为三人小组提供一次「有瑕疵」的邪恶统计信息。",
+    fullDescription: "公爵夫人为三人小组提供一次「有瑕疵」的邪恶统计信息。",
     ruleNotes:
       "三名玩家一起拜访；当晚他们得知组内邪恶数，但其中一人信息错误（2026-10-16 新增：PASSIVE 声明 + FabledPanel 入口）。",
     hidden: false,
@@ -2380,7 +2434,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "bureaucrat",
     name: "官员",
     type: "traveler",
-    ability: "每个夜晚，你要选择除你以外的一名玩家：明天白天，他的投票算作三票。",
+    ability:
+      "每个夜晚，你要选择除你以外的一名玩家：明天白天，他的投票算作三票。",
     fullDescription: "官员可以给一名玩家的选择提供更多的票数。",
     script: "暗流涌动",
     docRef: "json/wiki_crawl/parsed_roles.json#官员",
@@ -2389,7 +2444,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "beggar",
     name: "乞丐",
     type: "traveler",
-    ability: "你只能使用投票标记才能投票。\n\n死亡的玩家可以将他的投票标记给你，如果他这么做，你会得知他的阵营。\n\n你不会中毒和醉酒。",
+    ability:
+      "你只能使用投票标记才能投票。\n\n死亡的玩家可以将他的投票标记给你，如果他这么做，你会得知他的阵营。\n\n你不会中毒和醉酒。",
     fullDescription: "乞丐不能投票，除非有人给乞丐投票标记。",
     script: "暗流涌动",
     docRef: "json/wiki_crawl/parsed_roles.json#乞丐",
@@ -2398,7 +2454,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "gunslinger",
     name: "枪手",
     type: "traveler",
-    ability: "每个白天，当首次投票被统计后，你可以选择一名刚投过票的玩家：他死亡。",
+    ability:
+      "每个白天，当首次投票被统计后，你可以选择一名刚投过票的玩家：他死亡。",
     fullDescription: "枪手会杀死投票的玩家。",
     script: "暗流涌动",
     docRef: "json/wiki_crawl/parsed_roles.json#枪手",
@@ -2407,7 +2464,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "thief",
     name: "窃贼",
     type: "traveler",
-    ability: "每个夜晚，你要选择除你以外的一名玩家：明天白天他的投票会被算作负数。",
+    ability:
+      "每个夜晚，你要选择除你以外的一名玩家：明天白天他的投票会被算作负数。",
     fullDescription: "窃贼会从一名玩家那儿偷取投票权，使得他的投票以负数计算。",
     script: "暗流涌动",
     docRef: "json/wiki_crawl/parsed_roles.json#窃贼",
@@ -2442,7 +2500,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "bone_collector",
     name: "集骨者",
     type: "traveler",
-    ability: "每局游戏限一次，在夜晚时*，你可以选择一名死亡的玩家：他重新获得能力直到下个黄昏。",
+    ability:
+      "每局游戏限一次，在夜晚时*，你可以选择一名死亡的玩家：他重新获得能力直到下个黄昏。",
     fullDescription: "集骨者会给已死亡的玩家提供重新获得自身能力的机会。",
     script: "梦殒春宵",
     docRef: "json/wiki_crawl/parsed_roles.json#集骨者",
@@ -2451,8 +2510,10 @@ export const TRAVELER_ROLES: Role[] = [
     id: "harlot",
     name: "流莺",
     type: "traveler",
-    ability: "每个夜晚*，你要选择一名存活的玩家：如果他同意，你会得知他的角色，但是你们两个可能同时死亡。",
-    fullDescription: "流莺会得知愿意揭露其角色的玩家角色，但他们都要为此冒巨大风险。",
+    ability:
+      "每个夜晚*，你要选择一名存活的玩家：如果他同意，你会得知他的角色，但是你们两个可能同时死亡。",
+    fullDescription:
+      "流莺会得知愿意揭露其角色的玩家角色，但他们都要为此冒巨大风险。",
     script: "梦殒春宵",
     docRef: "json/wiki_crawl/parsed_roles.json#流莺",
   },
@@ -2460,7 +2521,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "barista",
     name: "咖啡师",
     type: "traveler",
-    ability: "每个夜晚，直至下个黄昏，由说书人二选一：1）一名玩家解除并免受醉酒和中毒影响，且会得知正确信息；2）一名玩家的能力可以生效两次。该玩家会得知是哪个效果。",
+    ability:
+      "每个夜晚，直至下个黄昏，由说书人二选一：1）一名玩家解除并免受醉酒和中毒影响，且会得知正确信息；2）一名玩家的能力可以生效两次。该玩家会得知是哪个效果。",
     fullDescription: "咖啡师要么使得玩家变得清醒且健康，要么允许他们行动两次。",
     script: "梦殒春宵",
     docRef: "json/wiki_crawl/parsed_roles.json#咖啡师",
@@ -2478,7 +2540,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "apprentice",
     name: "学徒",
     type: "traveler",
-    ability: "在你的首个夜晚，如果你是善良的，你会获得一个镇民角色的能力；如果你是邪恶的，你会获得一个爪牙角色的能力。",
+    ability:
+      "在你的首个夜晚，如果你是善良的，你会获得一个镇民角色的能力；如果你是邪恶的，你会获得一个爪牙角色的能力。",
     fullDescription: "学徒拥有一个镇民或者是爪牙的能力。",
     script: "黯月初升",
     docRef: "json/wiki_crawl/parsed_roles.json#学徒",
@@ -2487,7 +2550,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "matron",
     name: "女舍监",
     type: "traveler",
-    ability: "每个白天，你可以选择至多三对玩家交换座位。\n\n玩家不能离开座位私聊。",
+    ability:
+      "每个白天，你可以选择至多三对玩家交换座位。\n\n玩家不能离开座位私聊。",
     fullDescription: "女舍监能够选择让玩家应该坐在哪个座位。",
     script: "黯月初升",
     docRef: "json/wiki_crawl/parsed_roles.json#女舍监",
@@ -2496,8 +2560,10 @@ export const TRAVELER_ROLES: Role[] = [
     id: "voudon",
     name: "巫毒师",
     type: "traveler",
-    ability: "只有你和死亡的玩家可以投票，且投票不需要使用投票标记。忽略票数需要过半的要求。",
-    fullDescription: "巫毒师能让已死亡的玩家像活着一样进行投票，但让存活的玩家不能投票。",
+    ability:
+      "只有你和死亡的玩家可以投票，且投票不需要使用投票标记。忽略票数需要过半的要求。",
+    fullDescription:
+      "巫毒师能让已死亡的玩家像活着一样进行投票，但让存活的玩家不能投票。",
     script: "黯月初升",
     docRef: "json/wiki_crawl/parsed_roles.json#巫毒师",
   },
@@ -2505,7 +2571,8 @@ export const TRAVELER_ROLES: Role[] = [
     id: "judge",
     name: "法官",
     type: "traveler",
-    ability: "每局游戏限一次，如果其他玩家发起了提名，你可以选择让本次提名直接执行处决或让投票无效。",
+    ability:
+      "每局游戏限一次，如果其他玩家发起了提名，你可以选择让本次提名直接执行处决或让投票无效。",
     fullDescription: "法官能够决定一次处决投票是否成功，无论谁投了多少票。",
     script: "黯月初升",
     docRef: "json/wiki_crawl/parsed_roles.json#法官",
@@ -2514,10 +2581,42 @@ export const TRAVELER_ROLES: Role[] = [
     id: "bishop",
     name: "主教",
     type: "traveler",
-    ability: "只有说书人可以发起提名。每个白天说书人至少要提名一名你对立阵营的玩家。",
-    fullDescription: "主教使得所有玩家无法进行提名。取而代之的是由说书人来进行所有的提名。",
+    ability:
+      "只有说书人可以发起提名。每个白天说书人至少要提名一名你对立阵营的玩家。",
+    fullDescription:
+      "主教使得所有玩家无法进行提名。取而代之的是由说书人来进行所有的提名。",
     script: "黯月初升",
     docRef: "json/wiki_crawl/parsed_roles.json#主教",
+  },
+  // ── 2026-12-10 W0-5：官方实验旅行者 3 个（不属 TB/BMR/SNV 三基础剧本）──
+  {
+    id: "gangster",
+    name: "黑帮",
+    type: "traveler",
+    ability:
+      "每个白天限一次，你可以杀死与你邻近的两名存活玩家中的一名，但需要另一边那个存活玩家同意。",
+    fullDescription:
+      "黑帮宣布使用能力并征求两名邻近存活玩家的意见；无论结果如何，当日不可再次使用。死亡邻近玩家跳过，分别取顺时针/逆时针最近存活玩家。",
+    script: "实验性角色",
+  },
+  {
+    id: "cacklejack",
+    name: "笑匠",
+    type: "traveler",
+    ability: "每个白天，你要选择一名玩家：一名其他玩家会在当晚改变角色。",
+    fullDescription:
+      "笑匠选中的玩家获得“不是我”标记，当晚不会被换角；除首夜外，每个夜晚说书人选择另一名玩家替换为任意角色。",
+    script: "实验性角色",
+  },
+  {
+    id: "gnome",
+    name: "侏儒",
+    type: "traveler",
+    ability:
+      "当你加入游戏时，所有玩家会得知一名与你阵营相同的玩家。每当他被提名时，你可以杀死提名者。",
+    fullDescription:
+      "侏儒加入时指定一名同阵营同伴并公开；同伴每次被玩家提名时，侏儒可声明杀死提名者，提名与投票流程照常继续。流放旅行者不触发。",
+    script: "实验性角色",
   },
 ];
 

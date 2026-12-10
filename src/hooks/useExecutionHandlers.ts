@@ -1496,7 +1496,8 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     const wakeIds: number[] = appendExecutedDeathTriggeredToQueue(
       seats as any[],
       todayExecutedId,
-      baseWakeIds
+      baseWakeIds,
+      nightCount
     );
 
     // 🛡️ 自愈机制：确保夜晚唤醒队列中的死亡触发角色具备 hasAbilityEvenDead 标记，

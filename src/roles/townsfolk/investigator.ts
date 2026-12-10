@@ -1,4 +1,13 @@
 import type { RoleDefinition } from "../../types/roleDefinition";
+import { isDialogInfoCorrupted } from "../../utils/nightDialogCorruption";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
+import {
+  generateFakeInfo,
+  generateRealInfo,
+} from "../new_engine/investigator.ability";
 
 /**
  * 调查员 (Investigator)
@@ -31,61 +40,17 @@ export const investigator: RoleDefinition = {
       count: { min: 0, max: 0 },
     },
     dialog: (playerSeatId, _isFirstNight, context) => {
-      const { seats, isActorDisabledByPoisonOrDrunk = () => false } = context;
-      // 🎲 确定性随机：本 dialog 产出的是**说书人念的提示文案**，
-      //    而"哪两名玩家"这一事实还会在真正结算/魔典标记时再算一次。
-      //    用 context.rng（由 nightInfoGenerator 按 roleId+seatId+nightCount 播种）
-      //    保证两处得到同一份信息；未注入时回退 Math.random 保持兼容。
-      const rng: () => number = context.rng ?? Math.random;
-      const selfSeat = seats.find((s) => s.id === playerSeatId);
-      const isDisabled =
-        selfSeat &&
-        typeof isActorDisabledByPoisonOrDrunk === "function" &&
-        isActorDisabledByPoisonOrDrunk(selfSeat);
-
+      const { seats, nightCount } = context;
+      const isDisabled = isDialogInfoCorrupted(seats, playerSeatId, context);
       const seatNo = playerSeatId + 1;
+      const rng = createDeterministicRandom(
+        nightInfoSeed("investigator", playerSeatId, nightCount ?? 1)
+      );
+      const info = isDisabled
+        ? generateFakeInfo(seats as never, playerSeatId, undefined, rng)
+        : generateRealInfo(seats as never, playerSeatId, rng);
 
-      if (isDisabled) {
-        // 中毒/醉酒：随机选两个其他座位，爪牙角色保证两名玩家均不是该角色
-        const otherSeats = seats.filter((s) => s.id !== playerSeatId && s.role);
-        const shuffled = [...otherSeats].sort(() => rng() - 0.5);
-        const seat1 = shuffled[0];
-        const seat2 = shuffled[1] || shuffled[0];
-        const seat1No = seat1 ? seat1.id + 1 : "?";
-        const seat2No = seat2 ? seat2.id + 1 : "?";
-        const minions = seats.filter(
-          (s) =>
-            s.role?.type === "minion" &&
-            s.role.id !== seat1?.role?.id &&
-            s.role.id !== seat2?.role?.id
-        );
-        const fakeRole =
-          minions.length > 0
-            ? minions[Math.floor(rng() * minions.length)].role
-            : null;
-        const fakeRoleName =
-          fakeRole?.name ||
-          (seat1?.role?.id === "poisoner" || seat2?.role?.id === "poisoner"
-            ? "间谍"
-            : "投毒者");
-        return {
-          wake: `唤醒${seatNo}号【调查员】，告诉他${seat1No}号和${seat2No}号其中一位是【${fakeRoleName}】。`,
-          instruction: "受干扰状态，信息可能不准确",
-          close: "",
-        };
-      }
-
-      // 排除自己
-      const otherSeats = seats.filter((s) => s.id !== playerSeatId && s.role);
-
-      // 找可被当作爪牙的玩家：真正的爪牙
-      const minionCandidates = otherSeats.filter((s) => {
-        if (!s.role) return false;
-        return s.role.type === "minion";
-      });
-
-      // 无爪牙候选 → 数字0
-      if (minionCandidates.length === 0) {
+      if (info.seat1 < 0 || !info.roleName) {
         return {
           wake: `唤醒${seatNo}号【调查员】，告诉他场上没有爪牙在场（数字0）。`,
           instruction: "（数字0）",
@@ -93,33 +58,9 @@ export const investigator: RoleDefinition = {
         };
       }
 
-      // 随机选一名真·爪牙（或可当作爪牙的玩家）
-      const targetMinion =
-        minionCandidates[Math.floor(rng() * minionCandidates.length)];
-
-      // 随机选一名干扰项（不能与目标相同，不能是自己）
-      const decoyPool = otherSeats.filter((s) => s.id !== targetMinion.id);
-      const decoyPlayer =
-        decoyPool.length > 0
-          ? decoyPool[Math.floor(rng() * decoyPool.length)]
-          : targetMinion; // 兜底
-
-      // 获取爪牙的角色名称（使用 effectiveRole 以防酒鬼）
-      const targetRoleName =
-        targetMinion.effectiveRole?.name ?? targetMinion.role?.name ?? "爪牙";
-
-      // 随机打乱展示顺序
-      const shuffled =
-        rng() < 0.5
-          ? [targetMinion, decoyPlayer]
-          : [decoyPlayer, targetMinion];
-
-      const seat1No = shuffled[0].id + 1;
-      const seat2No = shuffled[1].id + 1;
-
       return {
-        wake: `唤醒${seatNo}号【调查员】，告诉他${seat1No}号和${seat2No}号其中一位是【${targetRoleName}】。`,
-        instruction: "",
+        wake: `唤醒${seatNo}号【调查员】，告诉他${info.seat1 + 1}号和${info.seat2 + 1}号其中一位是【${info.roleName}】。`,
+        instruction: isDisabled ? "受干扰状态，信息可能不准确" : "",
         close: "",
       };
     },

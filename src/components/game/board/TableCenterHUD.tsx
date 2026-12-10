@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import type { GamePhase, Role } from "../../../../app/data";
 import { FABLED_ROLES, TRAVELER_ROLES } from "../../../../app/data";
 import { gameActions, useGameContext } from "../../../contexts/GameContext";
+import { inferWinnerFromReason } from "../../../utils/winReasonInference";
 import {
   canEditFabled,
   FABLED_MAX,
@@ -52,7 +53,7 @@ export function TableCenterHUD({
   formatTimer,
   isTimerRunning,
   winResult,
-  winReason: _winReason,
+  winReason,
   onTimerStart,
   onTimerPause,
   onTimerReset,
@@ -80,8 +81,13 @@ export function TableCenterHUD({
   const seats = state.seats ?? [];
   const exileProposedToday = state.exileProposedToday ?? null;
   const fabledEditable = canEditFabled(gamePhase);
+  const effectiveWinResult =
+    winResult ??
+    (gamePhase === "gameOver"
+      ? inferWinnerFromReason(winReason)
+      : null);
   // 游戏中行为总闸：终局后一切流放/配置操作禁用
-  const gameEnded = !!winResult;
+  const gameEnded = !!effectiveWinResult;
   // 流放允许窗口：落座确认后（!fabledEditable）且未终局
   const exileAllowed = !fabledEditable && !gameEnded;
   // 全体玩家（含旅行者）——流放门槛口径（2026-10-12 交互审查修正）
@@ -204,8 +210,8 @@ export function TableCenterHUD({
       case "dawnReport":
         return "天亮结算";
       case "gameOver":
-        if (winResult?.toLowerCase() === "good") return "善良阵营胜利";
-        if (winResult?.toLowerCase() === "evil") return "邪恶阵营胜利";
+        if (effectiveWinResult?.toLowerCase() === "good") return "善良阵营胜利";
+        if (effectiveWinResult?.toLowerCase() === "evil") return "邪恶阵营胜利";
         return "游戏结束";
       case "scriptSelection":
         return "选择剧本";
@@ -230,10 +236,10 @@ export function TableCenterHUD({
       case "dawnReport":
         return "text-yellow-400";
       case "gameOver":
-        if (winResult?.toLowerCase() === "good") {
+        if (effectiveWinResult?.toLowerCase() === "good") {
           return "text-amber-300 drop-shadow-[0_0_15px_rgba(251,191,36,0.8)]";
         }
-        if (winResult?.toLowerCase() === "evil") {
+        if (effectiveWinResult?.toLowerCase() === "evil") {
           return "text-rose-300 drop-shadow-[0_0_15px_rgba(244,63,94,0.8)]";
         }
         return "text-red-400 drop-shadow-[0_0_12px_rgba(239,68,68,0.5)]";

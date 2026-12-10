@@ -121,6 +121,7 @@ export const MIGRATED_ROLES: string[] = [
   "marionette",
   "evil_twin",
   "mezepheles",
+  "shaman",
   "harpy",
   "organ_grinder",
   "summoner",

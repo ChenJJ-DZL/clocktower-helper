@@ -1,4 +1,12 @@
-import type { RoleDefinition } from "../../types/roleDefinition";
+import type {
+  NightActionContext,
+  RoleDefinition,
+} from "../../types/roleDefinition";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
+import { pickKeyword } from "../new_engine/shaman.ability";
 
 /**
  * 灵言师
@@ -87,16 +95,20 @@ Transclusion expansion time report (%,ms,calls,template)
 Saved in parser cache with key gstone_wiki:pcache:idhash:67-0!canonical and timestamp 20260119164858 and revision id 3769. Serialized with JSON.`,
 
   night: {
-    order: (isFirstNight) => (isFirstNight ? 13 : 0),
+    order: (isFirstNight) => (isFirstNight ? 43 : 0),
 
     target: {
       count: {
-        min: 1,
-        max: 1,
+        min: 0,
+        max: 0,
       },
     },
 
-    dialog: (playerSeatId: number, isFirstNight: boolean) => {
+    dialog: (
+      playerSeatId: number,
+      isFirstNight: boolean,
+      context?: NightActionContext
+    ) => {
       if (!isFirstNight) {
         return {
           wake: "",
@@ -104,9 +116,13 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:67-0!canonical and time
           close: "",
         };
       }
+      const rng = createDeterministicRandom(
+        nightInfoSeed("shaman", playerSeatId, context?.nightCount ?? 1)
+      );
+      const keyword = pickKeyword(rng);
       return {
-        wake: `唤醒${playerSeatId + 1}号玩家（灵言师）。`,
-        instruction: "请执行行动",
+        wake: `唤醒${playerSeatId + 1}号【灵言师】，展示秘密关键词：【${keyword}】（首个说出该关键词的善良玩家会在当晚转变为邪恶阵营）。`,
+        instruction: `向灵言师展示秘密关键词【${keyword}】，并记录以备白天核验。`,
         close: "",
       };
     },

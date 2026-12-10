@@ -7,8 +7,8 @@
  * 每夜选择目标+角色，进行角色变换。
  */
 import { roles } from "../../../app/data";
-import { applyRoleKeepingAlignment } from "../../utils/roleChangeAlignment";
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
+import { applyRoleKeepingAlignment } from "../../utils/roleChangeAlignment";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
@@ -18,7 +18,8 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat || seat.isDead)
+    return { ...ctx, aborted: true, abortReason: "已死亡" };
   return ctx;
 };
 
@@ -51,7 +52,8 @@ const calculate = async (
       (s: any) => s.role?.id === newRoleId || (s as any).roleId === newRoleId
     );
 
-  const canTransform = targetId !== null && newRoleId !== null && !isAlreadyInPlay;
+  const canTransform =
+    targetId !== null && newRoleId !== null && !isAlreadyInPlay;
 
   return {
     ...ctx,
@@ -159,7 +161,14 @@ const postProcess = async (
     console.log("[PitHag] 无操作");
     return ctx;
   }
-  const log = `[PitHag] ${r.targetId + 1}号 → ${r.newRoleId ?? "未指定角色"}`;
+  const newRoleName =
+    roles.find((x) => x.id === r.newRoleId)?.name ??
+    r.newRoleId ??
+    "未指定角色";
+  const log = `[PitHag] ${r.targetId + 1}号 → ${newRoleName}`;
+  const playerLog = r.transformed
+    ? `${r.targetId + 1}号玩家已变为【${newRoleName}】${r.isDemonCreated ? "（创造恶魔，今晚死亡由说书人决定）" : ""}`
+    : `${r.targetId + 1}号未发生变化（角色【${newRoleName}】已在场或无效）`;
   console.log(log);
   return {
     ...ctx,
@@ -167,6 +176,13 @@ const postProcess = async (
       ...ctx.meta,
       prompt: `唤醒${ctx.actionNode.seatId + 1}号【麻脸巫婆】，选择一名玩家和一个角色进行变换。`,
       abilityLog: log,
+      displayInfo: {
+        type: "pit_hag_transform",
+        targetId: r.targetId,
+        newRoleId: r.newRoleId,
+        transformed: r.transformed,
+        log: playerLog,
+      },
     },
   };
 };

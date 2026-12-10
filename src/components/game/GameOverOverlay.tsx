@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useGameActions } from "../../contexts/GameActionsContext";
 import { useGameState } from "../../hooks/useGameState";
+import { inferWinnerFromReason } from "../../utils/winReasonInference";
 import { ModalWrapper } from "../modals/ModalWrapper";
 
 export function GameOverOverlay() {
@@ -9,6 +10,11 @@ export function GameOverOverlay() {
 
   const { gamePhase, winResult, winReason, selectedScript, currentModal } =
     gameState;
+  const effectiveWinResult =
+    winResult ??
+    (gamePhase === "gameOver"
+      ? inferWinnerFromReason(winReason)
+      : null);
 
   const [exporting, setExporting] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -51,7 +57,7 @@ export function GameOverOverlay() {
         await exportReviewAsImage({
           targetElement: el,
           scriptName: selectedScript?.name || "对局复盘",
-          winResult: winResult,
+          winResult: effectiveWinResult,
           scale: window.devicePixelRatio > 1 ? 2 : 1,
         });
       }
@@ -68,8 +74,8 @@ export function GameOverOverlay() {
 
   if (!isVisible) return null;
 
-  const isGood = winResult?.toLowerCase() === "good";
-  const isEvil = winResult?.toLowerCase() === "evil";
+  const isGood = effectiveWinResult?.toLowerCase() === "good";
+  const isEvil = effectiveWinResult?.toLowerCase() === "evil";
 
   const winTitle = isGood
     ? "🏆 游戏结束 · 善良阵营获胜！"

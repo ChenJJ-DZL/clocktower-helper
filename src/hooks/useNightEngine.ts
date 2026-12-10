@@ -409,10 +409,23 @@ export function useNightEngine(gameState: NightLogicGameState) {
       const latest = gameStateRef.current;
       const snap = createSnapshotFromGameState(latest);
       const targetPhase = isFirst ? "firstNight" : "night";
-      engine.updateSnapshot(
-        convertToNightStateMachineSnapshot(snap, targetPhase)
-      );
       const nightCount = isFirst ? 1 : latest.nightCount + 1;
+      /**
+       * 🔴 生成队列前必须同时修正两个字段：
+       *   ① `nightCount`：调用方是在旧夜数上调用 startNight 的（夜数 +1 在队列生成
+       *      之后才 dispatch）⇒ 队列生成器读到的 `snapshot.nightCount` 会少 1。
+       *      死亡触发角色门控用 `diedAtNight === snapshot.nightCount` 判断
+       *      「是否**本夜**死亡」⇒ 少 1 会把上一夜死亡的农夫/守鸦人等
+       *      误判成本夜死亡，导致他们每个夜晚都被重新唤醒
+       *      （实测无名之墓 90005：死亡农夫连续 5 夜执行「农夫继承」）。
+       *   ② `deadThisNight`：同理，它表示「本夜死亡」，入夜时必须归零，
+       *      否则上一夜死亡名单会让死亡触发门控恒为真。
+       */
+      engine.updateSnapshot({
+        ...convertToNightStateMachineSnapshot(snap, targetPhase),
+        nightCount,
+        deadThisNight: [],
+      });
       engine.startNight(nightCount);
     },
     [engine]
@@ -424,10 +437,13 @@ export function useNightEngine(gameState: NightLogicGameState) {
       const latest = gameStateRef.current;
       const snap = createSnapshotFromGameState(latest);
       const targetPhase = isFirst ? "firstNight" : "night";
-      engine.updateSnapshot(
-        convertToNightStateMachineSnapshot(snap, targetPhase)
-      );
       const nightCount = isFirst ? 1 : latest.nightCount + 1;
+      // 与 startNight 同因：队列生成前同步新夜数并清空上一夜的 deadThisNight。
+      engine.updateSnapshot({
+        ...convertToNightStateMachineSnapshot(snap, targetPhase),
+        nightCount,
+        deadThisNight: [],
+      });
       engine.startNight(nightCount);
     },
     [engine]

@@ -52,6 +52,9 @@ export const saint: RoleDefinition = {
       // 满足相克规则，善良阵营胜利
       return {
         handled: true,
+        // 官方：圣徒**死于处决**才触发；判胜与死亡必须同帧落库，
+        // 否则 UI 已 gameOver 但圣徒座位仍显示存活（2026-12-10 E2E 实测）。
+        seatUpdates: [{ id: executedSeat.id, isDead: true }],
         gameOver: {
           winResult: "good",
           winReason: "照看小怪宝的圣徒作为最后一名恶魔被处决",
@@ -69,6 +72,7 @@ export const saint: RoleDefinition = {
     if (forceExecution) {
       return {
         handled: true,
+        seatUpdates: [{ id: executedSeat.id, isDead: true }],
         gameOver: {
           winResult: "evil",
           winReason: "圣徒被处决",

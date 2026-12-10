@@ -190,7 +190,10 @@ test.describe("凶宅魅影 · G1 S18 首夜", () => {
     expect.soft(philSeat, "哲学家应在场").toBeGreaterThanOrEqual(0);
 
     // ── 侍臣：官方「每局一次，选一名角色：他醉酒 3 天 3 夜」──
-    const cStep = stepsOf(n1, "courtier").find((x) => /朝臣醉酒|醉酒/.test(x.dialog));
+    // 确认窗文案是「选择角色：【…】吗？」，结果窗才带「朝臣醉酒」；两态都算已唤醒。
+    const cStep = stepsOf(n1, "courtier").find((x) =>
+      /朝臣醉酒|醉酒|选择角色/.test(x.dialog)
+    );
     expect.soft(cStep, "侍臣首夜应被唤醒").toBeTruthy();
     expect.soft(courtierSeat, "侍臣应在场").toBeGreaterThanOrEqual(0);
   });
@@ -270,7 +273,9 @@ test.describe("凶宅魅影 · G2 S19 唱诗男孩与国王", () => {
     });
     expect.soft(dusk.executed, "圣徒应被处决结算").toBe(true);
 
-    const live = await waitLive(page, (l) => l?.gameOverUi === true);
+    // ⚠️ 终局按钮先于 winResult 的 React commit 出现：必须等到胜方文本，
+    //    否则会在同一 tick 读到「游戏结束 / winner=null」的瞬时态。
+    const live = await waitLive(page, (l) => l?.winner === "evil");
     expect.soft(live?.gameOverUi, "官方：圣徒死于处决 ⇒ 其阵营落败 ⇒ 应终局").toBe(true);
     expect.soft(live?.winner, "胜者应为邪恶").toBe("evil");
 
@@ -395,10 +400,12 @@ test.describe("凶宅魅影 · G4 第 2 夜信息复算", () => {
     expect.soft(n2.status, "第 2 夜应到白天").toBe("day");
     const after = await snapNow(page);
 
-    // 城镇公告员：今天无人提名 ⇒ 「无爪牙提名」
+    // 城镇公告员：今天无人提名 ⇒ 「没有爪牙发起过提名」
     const tc = resultSteps(n2, "town_crier", /提名/).pop();
     expect(tc, "城镇公告员第 2 夜必须被唤醒").toBeTruthy();
-    expect.soft(tc!.dialog, "今天无人提名 ⇒ 必须答「无爪牙提名」").toContain("无爪牙提名");
+    expect
+      .soft(tc!.dialog, "今天无人提名 ⇒ 必须答「没有爪牙发起过提名」")
+      .toContain("没有爪牙");
     expect.soft(tcSeat, "城镇公告员应在场").toBeGreaterThanOrEqual(0);
 
     // 数学家：结果必须能解析出非负整数

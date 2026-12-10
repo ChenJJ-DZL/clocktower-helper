@@ -1,4 +1,10 @@
 import type { RoleDefinition } from "../../types/roleDefinition";
+import { isDialogInfoCorrupted } from "../../utils/nightDialogCorruption";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
+import { resolveStewardTargetId } from "../new_engine/steward.ability";
 
 /**
  * 事务官 (Steward) - 扩展镇民（隐藏占位）
@@ -66,11 +72,34 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:410-0!canonical and tim
     order: 0,
     // 说书人展示型信息，无目标选择 → target 保持 {0,0}
     target: { count: { min: 0, max: 0 } },
-    dialog: (playerSeatId: number) => ({
-      // 判据 = 本文件【运作方式】官方原文：展示标记「得知」的那名善良玩家。
-      wake: `唤醒${playerSeatId + 1}号【事务官】，向他展示一名善良玩家，随后让他入睡。`,
-      instruction: "向他展示的这名玩家是善良阵营。",
-      close: "",
-    }),
+    dialog: (playerSeatId: number, _isFirstNight?: boolean, context?: any) => {
+      if (!context?.seats) {
+        return {
+          wake: `唤醒${playerSeatId + 1}号【事务官】，向他展示一名善良玩家，随后让他入睡。`,
+          instruction: "向他展示的这名玩家是善良阵营。",
+          close: "",
+        };
+      }
+      const { seats, nightCount } = context;
+      const isDisabled = isDialogInfoCorrupted(seats, playerSeatId, context);
+      const rng = createDeterministicRandom(
+        nightInfoSeed("steward", playerSeatId, nightCount ?? 1)
+      );
+      const targetId = resolveStewardTargetId(
+        seats,
+        playerSeatId,
+        !isDisabled,
+        rng
+      );
+      const targetLabel =
+        targetId !== null ? `${targetId + 1}号玩家` : "一名玩家";
+      return {
+        wake: `唤醒${playerSeatId + 1}号【事务官】，指向并向他展示${targetLabel}（善良玩家），随后让他入睡。`,
+        instruction: isDisabled
+          ? `受干扰状态，向他展示${targetLabel}`
+          : `向他展示的${targetLabel}是善良阵营。`,
+        close: "",
+      };
+    },
   },
 };

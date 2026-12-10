@@ -682,7 +682,11 @@ function checkGameEndCore(
         );
       }
       // 无神论者在场且未处决说书人，零恶魔属于常态，游戏继续
-      return { isGameOver: false, winner: null, reason: "无神论者在场，零恶魔正常进行" };
+      return {
+        isGameOver: false,
+        winner: null,
+        reason: "无神论者在场，零恶魔正常进行",
+      };
     }
 
     if (hasLegionInPlay) {
@@ -810,8 +814,11 @@ function checkGameEndCore(
           }
         );
       }
-      if (executedSeat.role?.id === "goblin") {
-        return makeWinResult("GOBLIN_EXECUTED", "地精被处决", {
+      if (
+        executedSeat.role?.id === "goblin" &&
+        (executedSeat as any).goblinClaimedToday === true
+      ) {
+        return makeWinResult("GOBLIN_EXECUTED", "哥布林已公开宣称且被处决", {
           executedSeatId: executedSeat.id,
           executedRoleId: executedSeat.role?.id ?? null,
         });

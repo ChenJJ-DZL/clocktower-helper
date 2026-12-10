@@ -1,8 +1,8 @@
 import { roles } from "../../../app/data";
 import { useGameActions } from "../../contexts/GameActionsContext";
+import { showAlert } from "../../utils/nativeDialogShim";
 import { formatSeatLabel } from "../../utils/seatLabel";
 import { ModalWrapper } from "./ModalWrapper";
-import { showAlert } from "../../utils/nativeDialogShim";
 
 export function DayAbilityModal({ modal }: { modal: any }) {
   const props = useGameActions();
@@ -249,6 +249,11 @@ export function DayAbilityModal({ modal }: { modal: any }) {
           });
         }
       }
+      props.setSeats((prev: any[]) =>
+        prev.map((s: any) =>
+          s.id === seat.id ? { ...s, hasUsedDayAbility: true } : s
+        )
+      );
       props.markAbilityUsed("engineer", seat.id);
       closeModal();
       return;
@@ -503,7 +508,9 @@ export function DayAbilityModal({ modal }: { modal: any }) {
               该技能已迁移至专属判定页：请从右侧控制台「⚡️ 可用主动技能」中点击
               「疯狂仲裁」。判定页提供两个按钮：
               <br />
-              <span className="text-emerald-300 font-bold">「否，无事发生」</span>
+              <span className="text-emerald-300 font-bold">
+                「否，无事发生」
+              </span>
               （绿色，白天继续）与
               <span className="text-rose-300 font-bold">「是，执行处决」</span>
               （红色，立即处决并跳过黄昏入夜）。

@@ -7,7 +7,7 @@ import {
 } from "../helpers/scriptFlow";
 
 /**
- * L4（E2E）· **逐角色真实点击流** —— 孤儿角色 58 个（全标准对齐批次 2026-10-08）
+ * L4（E2E）· **逐角色真实点击流** —— 孤儿角色 65 个（全标准对齐批次 2026-10-08 + W0-5 新角）
  * ==================================================================
  * 孤儿角色不在任何内置剧本 ⇒ 必须走「🛠️ 自建剧本」构建器：
  *   首页「自建剧本」→ 构建器内逐个点选角色卡 → 「保存并立即开局」→
@@ -21,7 +21,7 @@ import {
  *
  * ── 🔴 king 跳过（铁律）─────────────────────────────────────────
  *   king 不得进剧本 roleIds（唱诗男孩 [+国王] 设置期注入，官方语义）。
- *   自建剧本 UI 若放 king 也违反该机制语义 ⇒ 本文件跳过 king（59-1=58）。
+ *   自建剧本 UI 若放 king 也违反该机制语义 ⇒ 本文件跳过 king（66-1=65）。
  *
  * ── 配比（STANDARD_COMPOSITIONS 只看数量）───────────────────────
  *   7 人 = 5T/0O/1M/1D ｜ 8 人 = 5T/1O/1M/1D
@@ -32,8 +32,9 @@ import {
  */
 
 const TYPE: Record<string, string> = {
-  // townsfolk（26 - king = 25）
+  // townsfolk（29 - king = 28；含 W0-5 守夜人/将军/异教领袖）
   astrologer: "townsfolk", saint_townsfolk: "townsfolk", bard: "townsfolk",
+  night_watchman: "townsfolk", general: "townsfolk", cult_leader: "townsfolk",
   miner: "townsfolk", professor_female: "townsfolk", monk_female: "townsfolk",
   missionary: "townsfolk", alchemist: "townsfolk", magician: "townsfolk",
   half_ogre: "townsfolk", banshee: "townsfolk", villager: "townsfolk",
@@ -46,13 +47,14 @@ const TYPE: Record<string, string> = {
   qutler: "outsider", acrobat: "outsider", damsel: "outsider", golem: "outsider",
   puzzlemaster: "outsider", zealot: "outsider", hatter: "outsider",
   ogre: "outsider", heretic: "outsider", hermit: "outsider",
-  // minion（13）
-  widow: "minion", organ_grinder: "minion", boffin: "minion",
+  // minion（14；含 W0-5 哥布林）
+  widow: "minion", organ_grinder: "minion", boffin: "minion", goblin: "minion",
   fearmonger: "minion", wizard: "minion", xaan: "minion", wraith: "minion",
   vizier: "minion", boomdandy: "minion", summoner: "minion", harpy: "minion",
   psychopath: "minion", shaman: "minion",
-  // demon（10）
+  // demon（13；含 W0-5 奥乔/小怪宝/牙噶巴卜）
   leech: "demon", hadesia: "demon", riot: "demon", lord_of_typhon: "demon",
+  ojo: "demon", lil_monsta: "demon", yaggababble: "demon",
   kazali: "demon", lloam: "demon", saint_demon: "demon", titus: "demon",
   leviathan: "demon", liz: "demon",
   // 填充角色（⓪ 反向对照需要）
@@ -82,6 +84,16 @@ function compFor(roleId: string): { count: number; comp: string[] } {
   }
   if (MINION.includes(roleId)) {
     return { count: 7, comp: [...FILL_T.slice(0, 5), roleId, FILL_D] };
+  }
+  /**
+   * 小怪宝自带 [+1 爪牙] setup：7 人局配比应为 4T/0O/2M/1D。
+   * 若仍按默认 5T/1M/1D 组阵，`仍然分发` 会触发（爪牙卡不够）。
+   */
+  if (roleId === "lil_monsta") {
+    return {
+      count: 7,
+      comp: [...FILL_T.slice(0, 4), FILL_M, "widow", roleId],
+    };
   }
   return { count: 7, comp: [...FILL_T.slice(0, 5), FILL_M, roleId] };
 }
@@ -140,6 +152,16 @@ async function enterViaBuilder(page: Page, comp: string[]) {
   await expect(page.getByText("自建剧本（自定义角色库）").first()).toBeVisible({
     timeout: 15_000,
   });
+  /**
+   * 2026-12-10 C-4：实验性扩展角色默认折叠。
+   * 孤儿点击流本身就是来点这批角色的 ⇒ 必须显式勾选开关，
+   * 否则 ogre / night_watchman / ojo 等会直接「找不到角色卡」。
+   */
+  const experimentalToggle = page.getByLabel("显示实验性扩展角色").first();
+  if (await experimentalToggle.isVisible().catch(() => false)) {
+    const checked = await experimentalToggle.isChecked().catch(() => false);
+    if (!checked) await experimentalToggle.check();
+  }
   for (const rid of comp) {
     const name = NAME[rid];
     expect(name, `❌ NAME 表缺 ${rid} 的中文名`).toBeTruthy();
@@ -247,17 +269,19 @@ const NAME: Record<string, string> = {
   princess: "公主", priestess: "女祭司", knight: "骑士", steward: "事务官",
   conjurer: "戏法师", pilgrim: "修行者", noble: "贵族", amnesiac: "失忆者",
   engineer: "工程师", fisherman: "渔夫", ranger: "巡山人", atheist: "无神论者",
-  cannibal: "食人族",
+  cannibal: "食人族", night_watchman: "守夜人", general: "将军",
+  cult_leader: "异教领袖",
   qutler: "Q宝", acrobat: "杂技演员", damsel: "落难少女", golem: "魔像",
   puzzlemaster: "解谜大师", zealot: "狂热者", hatter: "帽匠", ogre: "食人魔",
   heretic: "异端分子", hermit: "隐士",
   widow: "寡妇", organ_grinder: "街头风琴手", boffin: "科学怪人",
   fearmonger: "恐惧之灵", wizard: "巫师", xaan: "限", wraith: "亡魂",
   vizier: "维齐尔", boomdandy: "炸弹人", summoner: "召唤师", harpy: "鹰身女妖",
-  psychopath: "精神病患者", shaman: "灵言师",
+  psychopath: "精神病患者", shaman: "灵言师", goblin: "哥布林",
   leech: "痢蛭", hadesia: "哈迪寂亚", riot: "暴乱", lord_of_typhon: "堤丰之首",
   kazali: "卡扎力", lloam: "罗姆", saint_demon: "圣徒", titus: "提图斯",
-  leviathan: "利维坦", liz: "利兹",
+  leviathan: "利维坦", liz: "利兹", ojo: "奥乔", lil_monsta: "小怪宝",
+  yaggababble: "牙噶巴卜",
   // 填充角色
   clockmaker: "钟表匠", dreamer: "造梦师", oracle: "神谕者",
   artist: "艺术家", sage: "贤者", juggler: "杂耍艺人",
@@ -265,15 +289,15 @@ const NAME: Record<string, string> = {
 };
 
 // ══════════════════════════════════════════════════════════════════════
-test.describe("L4 · 孤儿角色逐角色真实点击流（58 个，自建剧本）", () => {
-  test("⓪ 自证：真值表覆盖 58 孤儿（59 - king 铁律）+ 8 填充，阵营划分无遗漏", () => {
+test.describe("L4 · 孤儿角色逐角色真实点击流（65 个，自建剧本）", () => {
+  test("⓪ 自证：真值表覆盖 65 孤儿（66 - king 铁律）+ 8 填充，阵营划分无遗漏", () => {
     const FILL_ALL = [...FILL_T, FILL_M, FILL_D];
     const orphanIds = ROSTER.filter((r) => !FILL_ALL.includes(r));
-    expect(orphanIds.length).toBe(58);
+    expect(orphanIds.length).toBe(65);
     expect(orphanIds).not.toContain("king");
     expect(
       orphanIds.filter((r) => TYPE[r] === "townsfolk").length
-    ).toBe(25); // townsfolk 26 - king
+    ).toBe(28); // townsfolk 29 - king
     // 反向对照：默认填充角色必须真的存在且阵营正确（否则 compFor 会静默造错阵容）
     for (const t of FILL_T) {
       expect(TYPE[t]).toBe("townsfolk");

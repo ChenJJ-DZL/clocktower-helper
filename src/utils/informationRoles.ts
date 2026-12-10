@@ -43,9 +43,11 @@ export const INFORMATION_ROLE_IDS = new Set<string>([
   // 非镇民的信息类
   "snake_charmer",
   "spy",
-  "philosopher",
   "drunk",
   "pixie",
+  "pilgrim",
+  "priestess",
+  "steward",
 ]);
 
 /** 该角色是否为「信息类」能力（涡流只会干扰这一类） */

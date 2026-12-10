@@ -2,19 +2,25 @@
  * 修补匠（Tinker）新引擎技能实现
  */
 
+import {
+  isDrunkOrPoisoned,
+  isProtectedByTeaLady,
+} from "../../utils/bmrMechanics";
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
-import { isProtectedByTeaLady } from "../../utils/bmrMechanics";
-import { isDrunkOrPoisoned } from "../../utils/bmrMechanics";
-
 // 前置校验：修补匠是被动能力，主要由说书人手动触发
 const preCheckPassive = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const { snapshot, actionNode } = context;
+  const seat = snapshot.seats.find((s: any) => s.id === actionNode.seatId);
+  if (!seat || (seat.isDead && !(seat as any).hasAbilityEvenDead)) {
+    return { ...context, aborted: true, abortReason: "修补匠已死亡" };
+  }
   // 修补匠的能力是被动的，主要由说书人在需要时手动触发
   return { ...context, meta: { ...context.meta, isPassive: true } };
 };
@@ -30,7 +36,9 @@ const calculateResult = async (
 
   // 检查是否受到茶艺师或旅店老板保护
   const isProtected =
-    (tinkerSeat?.statusEffects ?? []).some((e: any) => e.type === "protected") ||
+    (tinkerSeat?.statusEffects ?? []).some(
+      (e: any) => e.type === "protected"
+    ) ||
     (tinkerSeat as any)?.isProtected === true ||
     isProtectedByTeaLady(actionNode.seatId, snapshot.seats);
 
@@ -65,13 +73,18 @@ const stateUpdate = async (
    */
   {
     const _seats = (context.snapshot.seats ?? []) as any[];
-    const _actor = _seats.find((s: any) => s.id === ((context.meta.abilityResult as any)?.tinkerSeatId));
+    const _actor = _seats.find(
+      (s: any) => s.id === (context.meta.abilityResult as any)?.tinkerSeatId
+    );
     if (isDrunkOrPoisoned(_actor, _seats)) {
       return {
         ...context,
         meta: {
           ...context.meta,
-          abilityResult: { ...(context.meta.abilityResult as any), suppressedByImpairment: true },
+          abilityResult: {
+            ...(context.meta.abilityResult as any),
+            suppressedByImpairment: true,
+          },
         },
       };
     }
@@ -111,7 +124,7 @@ const stateUpdate = async (
 export const tinkerAbility = createRoleAbility({
   roleId: "tinker",
   abilityId: "tinker_passive_ability",
-  abilityName: "猝死",
+  abilityName: "说书人裁定：修补匠猝死",
   triggerTiming: [AbilityTriggerTiming.PASSIVE],
   firstNightPriority: null,
   otherNightPriority: 74,

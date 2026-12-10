@@ -11,20 +11,20 @@
  * 判据（I0–I14）全部来自 `helpers/fullSim.ts`，本文件只做「编排 + 落盘 + 断言」。
  */
 import { expect, type Page } from "@playwright/test";
+import { verifyTerminalOutcome } from "../../src/utils/terminalRules";
 import {
   advanceNightRandom,
   checkInvariants,
   driveDuskRandom,
   makeSimContext,
+  type NightStepRecord,
   readLiveEndState,
+  readWinReasonFromOverlay,
+  type SimContext,
   verifyDuskSemantics,
   verifyNightSemantics,
-  type NightStepRecord,
-  type SimContext,
 } from "./fullSim";
 import { enterFirstNight, readSnapshot } from "./scriptFlow";
-import { readWinReasonFromOverlay } from "./fullSim";
-import { verifyTerminalOutcome } from "../../src/utils/terminalRules";
 
 export interface FullSimOptions {
   /** 剧本中文名（与 `app/data.ts` 的 `name` 一致） */
@@ -83,8 +83,18 @@ export interface FullSimSummary {
     cycle: number;
     queue: Array<{ seatId: number; label: string }>;
     steps: NightStepRecord[];
-    wakeStart?: { ids: number[]; idx: number; night: number; phase: string } | null;
-    wakeEnd?: { ids: number[]; idx: number; night: number; phase: string } | null;
+    wakeStart?: {
+      ids: number[];
+      idx: number;
+      night: number;
+      phase: string;
+    } | null;
+    wakeEnd?: {
+      ids: number[];
+      idx: number;
+      night: number;
+      phase: string;
+    } | null;
   }>;
   duskExecs: Array<{ cycle: number; exec: unknown }>;
   jsErrors: string[];
@@ -200,14 +210,21 @@ export async function runFullGameSim(
       nightRun.wakeStart?.ids ?? null,
       cycles + 1
     );
-    ctx.violations.push(...sem.map((v) => ({ ...v, step: `${ctx.step}(semantic)` })));
+    ctx.violations.push(
+      ...sem.map((v) => ({ ...v, step: `${ctx.step}(semantic)` }))
+    );
     trail.push(`${ctx.step}:${nightResult}`);
     await checkInvariants(page, ctx);
     if (nightResult === "timeout") {
+      const stuck = await page.evaluate(
+        () => (window as any).__ctStuck ?? null
+      );
       ctx.violations.push({
         invariant: "I6-progress",
         step: ctx.step,
-        detail: "夜间驱动超时（弹窗卡死/无推进出口）",
+        detail: `夜间驱动超时（弹窗卡死/无推进出口）：${
+          stuck ? JSON.stringify(stuck).slice(0, 900) : "无现场数据"
+        }`,
       });
       break;
     }
@@ -232,10 +249,15 @@ export async function runFullGameSim(
     await checkInvariants(page, ctx, { checkHud: true });
 
     if (duskResult === "timeout") {
+      const stuck = await page.evaluate(
+        () => (window as any).__ctStuck ?? null
+      );
       ctx.violations.push({
         invariant: "I6-progress",
         step: ctx.step,
-        detail: "白天驱动超时（门禁/提名/投票/入夜卡死）",
+        detail: `白天驱动超时（门禁/提名/投票/入夜卡死）：${
+          stuck ? JSON.stringify(stuck).slice(0, 900) : "无现场数据"
+        }`,
       });
       break;
     }
@@ -299,11 +321,18 @@ export async function runFullGameSim(
     // ⭐ I7-rules：用独立判据（utils/terminalRules）反算「官方四条」，与 UI 胜方比对。
     //   ⚠️ 旧实现只校验「有胜字」，判反了照样绿。
     const check = verifyTerminalOutcome({
-      seats: finalSeats.map((x: { id: number; roleId: string | null; roleType: string | null; isDead: boolean }) => ({
-        id: x.id,
-        isDead: x.isDead,
-        role: { id: x.roleId, type: x.roleType },
-      })),
+      seats: finalSeats.map(
+        (x: {
+          id: number;
+          roleId: string | null;
+          roleType: string | null;
+          isDead: boolean;
+        }) => ({
+          id: x.id,
+          isDead: x.isDead,
+          role: { id: x.roleId, type: x.roleType },
+        })
+      ),
       winner: (live.winner as "good" | "evil" | null) ?? null,
       winReason: live.winnerReason ?? null,
     });
@@ -391,7 +420,10 @@ export async function runFullGameSim(
   fs.writeFileSync(reportPath, JSON.stringify(summary, null, 2), "utf-8");
 
   // 追加到共享的汇总文件，供「9 剧本覆盖矩阵」一次性读取
-  const allPath = path.resolve(__dirname, "../../temp/full_sim_all_scripts.jsonl");
+  const allPath = path.resolve(
+    __dirname,
+    "../../temp/full_sim_all_scripts.jsonl"
+  );
   fs.appendFileSync(
     allPath,
     JSON.stringify({
@@ -426,19 +458,26 @@ export async function runFullGameSim(
   ).toHaveLength(0);
 
   // 整局至少推进 1 个昼夜（防空转假绿）
-  expect(cycles, `${script} 整局必须至少完成 1 个昼夜循环`).toBeGreaterThanOrEqual(1);
+  expect(
+    cycles,
+    `${script} 整局必须至少完成 1 个昼夜循环`
+  ).toBeGreaterThanOrEqual(1);
 
   return summary;
 }
 
 /** 9 个官方剧本 + 罂粟花开（与 `app/data.ts` 的 `name` 一致） */
-export const ALL_SCRIPTS: Array<{ name: string; players: number; seed: number }> = [
+export const ALL_SCRIPTS: Array<{
+  name: string;
+  players: number;
+  seed: number;
+}> = [
   { name: "暗流涌动", players: 11, seed: 90001 },
   { name: "黯月初升", players: 11, seed: 90002 },
   { name: "梦殒春宵", players: 11, seed: 90003 },
   { name: "窃窃私语", players: 11, seed: 90004 },
   { name: "无名之墓", players: 11, seed: 90005 },
-  { name: "无上愉悦", players: 11, seed: 90006 },
+  { name: "无上愉悦", players: 8, seed: 90006 },
   { name: "凶宅魅影", players: 11, seed: 90007 },
   { name: "游园惊梦", players: 11, seed: 90008 },
   { name: "罂粟花开", players: 11, seed: 90009 },

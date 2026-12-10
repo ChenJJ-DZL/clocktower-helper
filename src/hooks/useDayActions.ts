@@ -21,12 +21,12 @@ import {
   checkNominationPair,
   revokeNominationOnVoteCancelled,
 } from "../utils/nominationEligibility";
-import { isSeatDead } from "../utils/seatAlive";
 import {
   isSeatDemon,
   isSeatMinion,
   isSeatTraveler,
 } from "../utils/seatAlignment";
+import { isSeatDead } from "../utils/seatAlive";
 import { hasTravelerRole } from "../utils/travelerHooks";
 
 /**
@@ -296,7 +296,10 @@ export function useDayActions(deps: DayActionsDeps) {
                 : s
             )
           );
-          if (sourceId === id || (nominatorSeat && isSeatDemon(nominatorSeat))) {
+          if (
+            sourceId === id ||
+            (nominatorSeat && isSeatDemon(nominatorSeat))
+          ) {
             return false;
           }
         }
@@ -1187,7 +1190,11 @@ export function useDayActions(deps: DayActionsDeps) {
       ) {
         if (
           sourceSeat.hasUsedDayAbility ||
-          (effectiveRole.id === "slayer" && sourceSeat.hasUsedSlayerAbility)
+          (effectiveRole.id === "slayer" && sourceSeat.hasUsedSlayerAbility) ||
+          (effectiveRole.id === "engineer" &&
+            (sourceSeat.statusDetails || []).includes(
+              "engineer 一次性能力已用"
+            ))
         ) {
           handleViewDayAbilityResult(sourceSeatId);
           return;

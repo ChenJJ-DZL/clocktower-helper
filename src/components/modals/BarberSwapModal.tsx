@@ -7,17 +7,35 @@ export function BarberSwapModal() {
   if (props.currentModal?.type !== "BARBER_SWAP") return null;
   const modalData = props.currentModal.data;
 
+  /**
+   * 🔴 关闭弹窗时若仍在夜晚，必须推进夜序。
+   *
+   * 理发师「死亡」的 ON_DEATH 唤醒节点会让 `useNightActionHandler` 直接打开
+   * 本弹窗（而不是普通行动确认）。旧实现只 `setCurrentModal(null)`，夜序
+   * 却停在理发师这一步 ⇒ 下一轮渲染又打开同一个弹窗 ⇒ 夜驱空转到 timeout
+   * （实测凶宅魅影 90007：连续 300 步都停在「理发师：交换两名玩家角色」）。
+   *
+   * ⚠️ 只在 night / firstNight 推进：黄昏处决触发的理发师交换发生在入夜**前**，
+   *    那里由 `startSubsequentNight` 自己接管，重复推进会造成跳步。
+   */
+  const closeAndAdvance = () => {
+    props.setCurrentModal(null);
+    if (["night", "firstNight"].includes(props.gamePhase)) {
+      props.continueToNextAction();
+    }
+  };
+
   return (
     <ModalWrapper
       title="💈 理发师：交换两名玩家角色"
-      onClose={() => props.setCurrentModal(null)}
+      onClose={closeAndAdvance}
       size="fullscreen90"
       className="w-[90vw] h-[90vh]"
       footer={
         <div className="flex gap-4 justify-center w-full">
           <button
             className="flex-1 max-w-xs py-3 sm:py-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-base sm:text-lg transition shadow-md"
-            onClick={() => props.setCurrentModal(null)}
+            onClick={closeAndAdvance}
           >
             取消
           </button>
@@ -70,7 +88,7 @@ export function BarberSwapModal() {
                   });
                 }
               }
-              props.setCurrentModal(null);
+              closeAndAdvance();
             }}
           >
             确认交换

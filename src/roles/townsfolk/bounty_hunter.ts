@@ -1,8 +1,16 @@
 // by 拜甘教成员-大长老
 import type { Seat } from "../../../app/data";
 import type { RoleDefinition } from "../../types/roleDefinition";
-import { isSeatEvil } from "../../utils/seatAlignment";
 import { applyBountyHunterEvilConversion } from "../../utils/bountyHunterSetup";
+import { isSeatEvil } from "../../utils/seatAlignment";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
+import {
+  pickEvilBountyTargetId,
+  pickFakeBountyTargetId,
+} from "../new_engine/bounty_hunter.ability";
 
 /**
  * 赏金猎人 (Bounty Hunter)
@@ -25,33 +33,32 @@ export const bounty_hunter: RoleDefinition = {
     target: { count: { min: 0, max: 0 } },
     dialog: (playerSeatId, _isFirstNight, context) => {
       const seatNo = playerSeatId + 1;
-      const { seats, isActorDisabledByPoisonOrDrunk } = context;
+      const { seats, isActorDisabledByPoisonOrDrunk, nightCount } = context;
       const selfSeat = seats.find((s) => s.id === playerSeatId);
+      const hasFibbin =
+        (selfSeat as any)?.statusEffects?.some?.(
+          (e: any) => e?.type === "fibbin_misinfo"
+        ) === true;
       const isCorrupted =
-        selfSeat && isActorDisabledByPoisonOrDrunk
+        hasFibbin ||
+        (selfSeat && isActorDisabledByPoisonOrDrunk
           ? isActorDisabledByPoisonOrDrunk(selfSeat)
-          : false;
+          : false);
+
+      const rng = createDeterministicRandom(
+        nightInfoSeed("bounty_hunter", playerSeatId, nightCount ?? 1)
+      );
 
       // 邪恶玩家列表（统一走 utils/seatAlignment）
       const evilSeats = seats.filter(
         (s) => s.id !== playerSeatId && !s.isDead && isSeatEvil(s)
       );
-      const goodSeats = seats.filter(
-        (s) => s.id !== playerSeatId && !s.isDead && !isSeatEvil(s)
-      );
 
-      // 🎯 优先级规则：只要有其他邪恶玩家在场，优先推荐非恶魔玩家（爪牙、转邪恶镇民）
-      const nonDemonEvils = evilSeats.filter((s) => s.role?.type !== "demon");
-      const priorityEvils =
-        nonDemonEvils.length > 0 ? nonDemonEvils : evilSeats;
-
-      const targetPool =
-        isCorrupted && goodSeats.length > 0
-          ? goodSeats
-          : priorityEvils.length > 0
-            ? priorityEvils
-            : seats.filter((s) => s.id !== playerSeatId);
-      const target = targetPool[0];
+      const pickedId = isCorrupted
+        ? pickFakeBountyTargetId(seats, playerSeatId, evilSeats, rng)
+        : pickEvilBountyTargetId(evilSeats, rng);
+      const target =
+        pickedId !== null ? seats.find((s) => s.id === pickedId) : undefined;
       const targetNo = target ? target.id + 1 : "?";
       const targetRole = target?.role?.name || "未知角色";
 

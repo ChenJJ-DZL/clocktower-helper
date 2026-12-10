@@ -47,6 +47,29 @@ const COMP: Record<number, { t: number; o: number; m: number; d: number }> = {
 };
 const SIZES = [15, 14, 13, 12, 11, 10, 9];
 
+/**
+ * 2026-12-10 W0-4：汀西维尔（Teensyville）剧本的官方配比表（5–8 人）。
+ * 《无上愉悦》收敛为官方 11 角色后，池内只有 6 镇民 / 2 外来者 / 2 爪牙 / 1 恶魔，
+ * 无法按 9–15 人的常规配比发牌；必须单独使用 5–8 人表。
+ * 数值与 `src/utils/setupComposition.ts::STANDARD_COMPOSITIONS` 的 5–8 段一致。
+ */
+const TEENSY_COMP: Record<number, { t: number; o: number; m: number; d: number }> = {
+  5: { t: 3, o: 0, m: 1, d: 1 },
+  6: { t: 3, o: 1, m: 1, d: 1 },
+  7: { t: 5, o: 0, m: 1, d: 1 },
+  8: { t: 5, o: 1, m: 1, d: 1 },
+};
+const TEENSY_SIZES = [8, 7, 6, 5];
+/** 使用 Teensyville 配比的剧本（当前仅官方 11 角《无上愉悦》） */
+const TEENSY_SCRIPTS = new Set<string>(["high_pleasure"]);
+
+function compFor(scriptId: string | null | undefined) {
+  return scriptId && TEENSY_SCRIPTS.has(scriptId) ? TEENSY_COMP : COMP;
+}
+function sizesFor(scriptId: string | null | undefined) {
+  return scriptId && TEENSY_SCRIPTS.has(scriptId) ? TEENSY_SIZES : SIZES;
+}
+
 type Role = { id: string; name: string; type: string };
 type Game = { players: number; counts: Record<string, number>; seats: Role[] };
 
@@ -101,6 +124,13 @@ function buildScript(script: any, defs: Map<string, any>) {
   };
 
   const games: Game[] = [];
+  const comp = compFor(script.id);
+  const sizes = sizesFor(script.id);
+  /**
+   * 汀西维尔剧本：首局取最大合法人数（8），后续局按**升序**取
+   * 「能装下剩余角色的最小合法人数」⇒ 11 角色正好 8 + 6 两局覆盖，
+   * 不会因为 8 人仍然合法而重复开 8 人局。
+   */
   let guard = 0;
   while (guard++ < 20) {
     if (dealable.every((r) => used.has(r.id))) break;
@@ -114,8 +144,11 @@ function buildScript(script: any, defs: Map<string, any>) {
 
     // 首局取「池子允许的最大人数」（判据密度最高），其余取能装下剩余角色的最小合法人数
     let n = 9;
-    for (const cand of SIZES) {
-      const c = COMP[cand];
+    const order =
+      TEENSY_SCRIPTS.has(script.id) && games.length > 0 ? [...sizes].reverse() : sizes;
+    for (const cand of order) {
+      const c = comp[cand];
+      if (!c) continue;
       if (c.t > T.length || c.o > O.length || c.m > M.length || c.d > D.length) continue;
       const enough =
         c.t >= Math.min(need.townsfolk, T.length) &&
@@ -128,14 +161,14 @@ function buildScript(script: any, defs: Map<string, any>) {
       }
     }
     if (games.length === 0) {
-      const legal = SIZES.filter((c) => {
-        const k = COMP[c];
+      const legal = sizes.filter((c) => {
+        const k = comp[c];
         return k.t <= T.length && k.o <= O.length && k.m <= M.length && k.d <= D.length;
       });
       n = Math.max(...legal);
     }
 
-    let { t: needT, o: needO, m: needM, d: needD } = COMP[n];
+    let { t: needT, o: needO, m: needM, d: needD } = comp[n];
     /**
      * 军团（Legion）是唯一「多数玩家为军团」的特殊配比：
      *   善良席位 = 基础配比的爪牙数 + 恶魔数（15 人 = 3+1 = 4），
@@ -149,8 +182,8 @@ function buildScript(script: any, defs: Map<string, any>) {
 
     const willLegion = (demons.length ? demons[0] : D[0]).id === "legion";
     if (willLegion) {
-      const good = COMP[n].m + COMP[n].d;
-      const lo = Math.min(COMP[n].o > 0 ? 1 : 0, O.length, Math.max(0, good - 1));
+      const good = comp[n].m + comp[n].d;
+      const lo = Math.min(comp[n].o > 0 ? 1 : 0, O.length, Math.max(0, good - 1));
       const lt = Math.max(1, good - lo);
       const legionCount = n - lt - lo;
       const legionRole = (demons.length ? demons[0] : D[0]);
@@ -240,7 +273,7 @@ function validate(plan: any[]): { bad: string[]; warn: string[] } {
     for (const [i, g] of s.games.entries()) {
       const tag = `${s.script} G${i + 1}`;
       if (g.seats.length !== g.players) bad.push(`${tag}: 座位 ${g.seats.length} ≠ 人数 ${g.players}`);
-      const base = COMP[g.players];
+      const base = compFor(s.scriptId)[g.players];
       if (!base) {
         bad.push(`${tag}: 非法人数 ${g.players}`);
         continue;

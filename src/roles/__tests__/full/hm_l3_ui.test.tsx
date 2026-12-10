@@ -2,8 +2,8 @@
 /**
  * L3 · 组件渲染层
  * ==================================================================
- * 剧本：**凶宅魅影（haunted_manor，21 角色）** + **无上愉悦（high_pleasure，16 角色）**
- * 覆盖：两剧本并集 **37 个唯一角色**（实测两剧本零重叠）
+ * 剧本：**凶宅魅影（haunted_manor，21 角色）** + **无上愉悦（high_pleasure，官方 11 角色）**
+ * 覆盖：两剧本并集 **30 个唯一角色**（重叠 clockmaker/artist，同属两剧本）
  * 日期：2026-09-21 ｜ 验收标准：`outputs/角色全层测试规范.md` §3 / §9
  *
  * ── 本层逐条回答规范 §3 的四个问题 ─────────────────────────────
@@ -29,22 +29,26 @@
  *   `generateDynamicNightQueue` + `getRoleDefinition`），不是照抄声明。
  *   复现：`NODE_OPTIONS="" npx tsx temp/probe_l3.ts`
  */
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { roles, scripts } from "../../../../app/data";
-import { getRoleDefinition } from "../../../roles";
-import { NightActionConfirmModal } from "../../../components/modals/NightActionConfirmModal";
-import { InfoResultModal } from "../../../components/modals/InfoResultModal";
-import { IdentityShowcaseModal } from "../../../components/modals/IdentityShowcaseModal";
 import { GameConsole } from "../../../components/game/console/GameConsole";
-import { getCharadeDisplayRole, isCharadeMasked } from "../../../utils/charadeDisplay";
+import { IdentityShowcaseModal } from "../../../components/modals/IdentityShowcaseModal";
+import { InfoResultModal } from "../../../components/modals/InfoResultModal";
+import { NightActionConfirmModal } from "../../../components/modals/NightActionConfirmModal";
+import { getRoleDefinition } from "../../../roles";
+import {
+  getCharadeDisplayRole,
+  isCharadeMasked,
+} from "../../../utils/charadeDisplay";
 import { calculateNightInfoViaNewEngine } from "../../../utils/nightInfoAdapter";
 import {
   getAbilityForRole,
   initializeAbilityRegistry,
 } from "../../new_engine/abilityRegistry";
-import { queueFor, seat as hseat } from "../_tbHarness";
+import { seat as hseat, queueFor } from "../_tbHarness";
 
 const r = (id: string) => roles.find((x) => x.id === id)!;
 const HM = scripts.find((s) => s.id === "haunted_manor")!;
@@ -53,14 +57,37 @@ const HP = scripts.find((s) => s.id === "high_pleasure")!;
 /** 两剧本并集（`app/data.ts` 的 roleIds 顺序：镇民 → 外来者 → 爪牙 → 恶魔） */
 const ROSTER = [
   // ── 凶宅魅影 21 ──
-  "balloonist", "mathematician", "clockmaker", "seamstress", "juggler",
-  "philosopher", "artist", "town_crier", "courtier", "choir_boy",
-  "mutant", "barber", "fool", "saint", "witch", "godfather", "assassin",
-  "devils_advocate", "no_dashii", "fang_gu", "pukka",
-  // ── 无上愉悦 16 ──
-  "washerwoman", "investigator", "chef", "librarian", "empath",
-  "fortune_teller", "monk", "ravenkeeper", "butler", "drunk", "recluse",
-  "poisoner", "scarlet_woman", "baron", "imp", "zombuul",
+  "balloonist",
+  "mathematician",
+  "clockmaker",
+  "seamstress",
+  "juggler",
+  "philosopher",
+  "artist",
+  "town_crier",
+  "courtier",
+  "choir_boy",
+  "mutant",
+  "barber",
+  "fool",
+  "saint",
+  "witch",
+  "godfather",
+  "assassin",
+  "devils_advocate",
+  "no_dashii",
+  "fang_gu",
+  "pukka",
+  // ── 无上愉悦 11（2026-12-10 W0-4 官方 Teensyville；clockmaker/artist 与 HM 重叠）──
+  "chambermaid",
+  "investigator",
+  "empath",
+  "sage",
+  "drunk",
+  "klutz",
+  "scarlet_woman",
+  "baron",
+  "imp",
 ] as const;
 
 /**
@@ -94,35 +121,40 @@ interface Row {
 const SPEC: Record<string, Row> = {
   // ══════════════════ 凶宅魅影 ══════════════════
   balloonist: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "plain", queued: true, tl: [0, 0] },
       2: { guide: "plain", queued: true, tl: [0, 0] },
     },
   },
   mathematician: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "std", queued: true, tl: [0, 0] },
       2: { guide: "std", queued: true, tl: [0, 0] },
     },
   },
   clockmaker: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "plain", queued: true, tl: [0, 0] },
       2: { guide: "silent", queued: false, tl: [0, 0] },
     },
   },
   seamstress: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "plain", queued: true, tl: [2, 2] },
       2: { guide: "plain", queued: true, tl: [2, 2] },
     },
   },
   juggler: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       // 首个白天能力：首夜无步骤；次夜有引导语但**不入队**（adapter 不做排程校验）
       1: { guide: "silent", queued: false, tl: [0, 0] },
@@ -130,28 +162,32 @@ const SPEC: Record<string, Row> = {
     },
   },
   philosopher: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "plain", queued: true, tl: [1, 1] },
       2: { guide: "plain", queued: true, tl: [1, 1] },
     },
   },
   artist: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       1: { guide: "passive", queued: false, tl: [0, 0] },
       2: { guide: "passive", queued: false, tl: [0, 0] },
     },
   },
   town_crier: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       1: { guide: "silent", queued: false, tl: [0, 0] },
       2: { guide: "std", queued: true, tl: [0, 0] },
     },
   },
   courtier: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "plain", queued: true, tl: [0, 1] },
       2: { guide: "plain", queued: true, tl: [0, 1] },
@@ -165,14 +201,16 @@ const SPEC: Record<string, Row> = {
     //   原先申报 `otherNightPriority: 84` ⇒ 每夜入队 ⇒ 引导语带「唤醒N号」前缀；
     //   归零后（官方 `rolesData.otherNightOrder = 0`）该节点不再有唤醒步骤，
     //   引导语变为「N号【唱诗男孩】为被动技能，无需唤醒。」
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       1: { guide: "passive", queued: false, tl: [0, 0] },
       2: { guide: "passive", queued: false, tl: [0, 0] },
     },
   },
   mutant: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       1: { guide: "passive", queued: false, tl: [0, 0] },
       2: { guide: "passive", queued: false, tl: [0, 0] },
@@ -182,21 +220,24 @@ const SPEC: Record<string, Row> = {
     // ⚠️ 2026-09-21 修 P1-7：理发师是**死亡触发**（官方「如果你死亡…交换角色」），
     //   原真值表把「存活时也入队」记成了期望（queued: true）——那是缺陷行为。
     //   改为 ON_DEATH 后受 `deathTriggered` 门控，**存活时不再入队**。
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       1: { guide: "std", queued: false, tl: [0, 0] },
       2: { guide: "std", queued: false, tl: [0, 0] },
     },
   },
   fool: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       1: { guide: "passive", queued: false, tl: [0, 0] },
       2: { guide: "passive", queued: false, tl: [0, 0] },
     },
   },
   saint: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       // ✅ 2026-11-01：saint 已迁入新引擎（PASSIVE，roleId 修正为 "saint"），
       //   adapter 仍不唤醒（guide=silent / queued=false），但 targetLimit 从能力声明
@@ -206,21 +247,24 @@ const SPEC: Record<string, Row> = {
     },
   },
   witch: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "plain", queued: true, seed: "minion_info", tl: [1, 1] },
       2: { guide: "plain", queued: true, tl: [1, 1] },
     },
   },
   godfather: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "std", queued: true, seed: "minion_info", tl: [0, 0] },
       2: { guide: "std", queued: true, tl: [0, 0] },
     },
   },
   assassin: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       // 首夜不行动（preCheckNotFirstNight），只被排入爪牙互认
       // ✅ 2026-09-22 按官方修正：`tl` 由 [1,1] → [0,1]
@@ -231,28 +275,32 @@ const SPEC: Record<string, Row> = {
     },
   },
   devils_advocate: {
-    script: "hm", main: 1,
+    script: "hm",
+    main: 1,
     n: {
       1: { guide: "plain", queued: true, seed: "minion_info", tl: [1, 1] },
       2: { guide: "plain", queued: true, tl: [1, 1] },
     },
   },
   no_dashii: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       1: { guide: "seed", queued: false, seed: "demon_info", tl: [0, 0] },
       2: { guide: "desc", queued: true, tl: [1, 1] },
     },
   },
   fang_gu: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       1: { guide: "seed", queued: false, seed: "demon_info", tl: [0, 0] },
       2: { guide: "desc", queued: true, tl: [1, 1] },
     },
   },
   pukka: {
-    script: "hm", main: 2,
+    script: "hm",
+    main: 2,
     n: {
       /**
        * ✅ 2026-10-24（普卡首夜不下毒修复）：
@@ -266,118 +314,80 @@ const SPEC: Record<string, Row> = {
     },
   },
 
-  // ══════════════════ 无上愉悦 ══════════════════
-  washerwoman: {
-    script: "hp", main: 1,
-    n: {
-      1: { guide: "std", queued: true, tl: [0, 0] },
-      2: { guide: "std", queued: false, tl: [0, 0] },
-    },
-  },
+  // ══════════════════ 无上愉悦（官方 11 角 Teensyville）══════════════════
+  // clockmaker / artist 与凶宅魅影重叠，SPEC 已在上面登记（script: "hm"）。
   investigator: {
-    script: "hp", main: 1,
-    n: {
-      1: { guide: "std", queued: true, tl: [0, 0] },
-      2: { guide: "std", queued: false, tl: [0, 0] },
-    },
-  },
-  chef: {
-    script: "hp", main: 1,
-    n: {
-      1: { guide: "std", queued: true, tl: [0, 0] },
-      2: { guide: "std", queued: false, tl: [0, 0] },
-    },
-  },
-  librarian: {
-    script: "hp", main: 1,
+    script: "hp",
+    main: 1,
     n: {
       1: { guide: "std", queued: true, tl: [0, 0] },
       2: { guide: "std", queued: false, tl: [0, 0] },
     },
   },
   empath: {
-    script: "hp", main: 1,
+    script: "hp",
+    main: 1,
     n: {
       1: { guide: "std", queued: true, tl: [0, 0] },
       2: { guide: "std", queued: true, tl: [0, 0] },
     },
   },
-  fortune_teller: {
-    script: "hp", main: 1,
+  chambermaid: {
+    script: "hp",
+    main: 1,
     n: {
       1: { guide: "std", queued: true, tl: [2, 2] },
       2: { guide: "std", queued: true, tl: [2, 2] },
     },
   },
-  monk: {
-    script: "hp", main: 2,
+  sage: {
+    script: "hp",
+    main: 2,
     n: {
-      // otherNightOnly：首夜有引导语但不入队
-      1: { guide: "std", queued: false, tl: [1, 1] },
-      2: { guide: "std", queued: true, tl: [1, 1] },
-    },
-  },
-  ravenkeeper: {
-    script: "hp", main: 2,
-    n: {
-      1: { guide: "silent", queued: false, tl: [0, 0] },
-      2: { guide: "desc", queued: false, tl: [1, 1] },
-    },
-  },
-  butler: {
-    script: "hp", main: 1,
-    n: {
-      1: { guide: "std", queued: true, tl: [1, 1] },
-      2: { guide: "std", queued: true, tl: [1, 1] },
+      // ON_DEATH：未死亡时不入队，但 adapter 仍会产出「唤醒…告知两名玩家」引导语
+      1: { guide: "std", queued: false, tl: [0, 0] },
+      2: { guide: "std", queued: false, tl: [0, 0] },
     },
   },
   drunk: {
-    script: "hp", main: 2,
+    script: "hp",
+    main: 2,
     n: {
       1: { guide: "passive", queued: false, tl: [0, 0] },
       2: { guide: "passive", queued: false, tl: [0, 0] },
     },
   },
-  recluse: {
-    script: "hp", main: 1,
+  klutz: {
+    script: "hp",
+    main: 2,
     n: {
-      1: { guide: "silent", queued: false, tl: [0, 0] },
-      2: { guide: "silent", queued: false, tl: [0, 0] },
-    },
-  },
-  poisoner: {
-    script: "hp", main: 1,
-    n: {
-      1: { guide: "std", queued: true, seed: "minion_info", tl: [1, 1] },
-      2: { guide: "std", queued: true, tl: [1, 1] },
+      // PASSIVE：死亡后由控制器打开 KLUTZ_CHOICE 弹窗，不进夜间队列
+      1: { guide: "passive", queued: false, tl: [0, 0] },
+      2: { guide: "passive", queued: false, tl: [0, 0] },
     },
   },
   scarlet_woman: {
-    script: "hp", main: 2,
+    script: "hp",
+    main: 2,
     n: {
       1: { guide: "passive", queued: false, seed: "minion_info", tl: [0, 0] },
       2: { guide: "passive", queued: false, tl: [0, 0] },
     },
   },
   baron: {
-    script: "hp", main: 2,
+    script: "hp",
+    main: 2,
     n: {
       1: { guide: "passive", queued: false, seed: "minion_info", tl: [0, 0] },
       2: { guide: "passive", queued: false, tl: [0, 0] },
     },
   },
   imp: {
-    script: "hp", main: 2,
+    script: "hp",
+    main: 2,
     n: {
       1: { guide: "seed", queued: false, seed: "demon_info", tl: [0, 0] },
       2: { guide: "std", queued: true, tl: [0, 1] },
-    },
-  },
-  zombuul: {
-    script: "hp", main: 2,
-    n: {
-      1: { guide: "seed", queued: false, seed: "demon_info", tl: [0, 0] },
-      2: { guide: "desc", queued: true, tl: [0, 1] },
     },
   },
 };
@@ -388,12 +398,14 @@ const SPEC: Record<string, Row> = {
  * 修好后请把对应 `Cell.guide` 改成 `std`/`plain` 并删掉本表条目。
  */
 const GUIDE_DEVIATION: Record<string, string> = {
-  "no_dashii/2": "引导语「⚔️ 选择一名玩家：他死亡…」缺「唤醒1号【诺-达鲺】」前缀",
+  "no_dashii/2":
+    "引导语「⚔️ 选择一名玩家：他死亡…」缺「唤醒1号【诺-达鲺】」前缀",
   "fang_gu/2": "引导语「⚔️ 选择一名玩家…」缺「唤醒1号【方古】」前缀",
   "pukka/2": "引导语「☠️ 每个夜晚，你要选择一名玩家…」缺唤醒前缀",
   // ✅ 2026-10-24：普卡首夜即行动（官方「不同于其他恶魔，普卡在首个夜晚就会行动」），
   //   首夜引导语与第 2 夜同一条能力文案，同样缺「唤醒N号」前缀。
-  "pukka/1": "引导语「☠️ 每个夜晚，你要选择一名玩家…」缺唤醒前缀（首夜普卡即行动）",
+  "pukka/1":
+    "引导语「☠️ 每个夜晚，你要选择一名玩家…」缺唤醒前缀（首夜普卡即行动）",
   zombuul: "引导语「⚰️ 每个夜晚*…」缺唤醒前缀",
   "ravenkeeper/2": "引导语「守鸦人，请睁眼。请选择一名玩家查看角色」缺唤醒前缀",
 };
@@ -416,8 +428,14 @@ const INTERNAL_TOKENS = [
  * ⚠️ **冻结偏差 2**：夜间节点的目标数与能力声明（`targetConfig`）不一致。
  * 全部为实测值，理由写在每条的注释里。**修好后请把条目删掉**，让断言回归 `targetConfig`。
  */
-const TL_DEVIATION: Record<string, {
- min: number; max: number; why: string }> = {
+const TL_DEVIATION: Record<
+  string,
+  {
+    min: number;
+    max: number;
+    why: string;
+  }
+> = {
   imp: {
     min: 0,
     max: 1,
@@ -428,19 +446,23 @@ const TL_DEVIATION: Record<string, {
   //   ⇒ 夜间目标数**下限必须是 0** ⇒ legacy `src/roles/minion/assassin.ts`
   //   的 `night.target.count {1,1}` 已改为 `{0,1}`，与新引擎 `targetConfig` 一致。
   balloonist: {
-    min: 0, max: 0,
+    min: 0,
+    max: 0,
     why: "节点 0~0（说书人展示），targetConfig 却是 0~1（用 targetConfig 承载「展示哪一名」）⇒ P2",
   },
   philosopher: {
-    min: 1, max: 1,
+    min: 1,
+    max: 1,
     why: "节点 1~1（夜间选一个角色以获得其能力），targetConfig 却是 0~0 ⇒ P2",
   },
   godfather: {
-    min: 0, max: 0,
+    min: 0,
+    max: 0,
     why: "被动（外来者死亡时才击杀），节点 0~0；targetConfig 1~1 描述的是「死亡结算时选谁」⇒ 两个阶段课税面不同",
   },
   choir_boy: {
-    min: 0, max: 0,
+    min: 0,
+    max: 0,
     why: "条件触发（恶魔杀死国王），节点 0~0；targetConfig 0~1 供说书人指定恶魔座位 ⇒ 语义不同",
   },
 };
@@ -508,19 +530,22 @@ function engineInfo(roleId: string, night: number, seats?: any[]) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-//  §A · 37 角色：引导语形态 + 队列 + 弹窗渲染 + 目标约束
+//  §A · 30 角色（HM 21 + 官方 HP 11 − 2 重叠）：引导语形态 + 队列 + 弹窗渲染 + 目标约束
 // ══════════════════════════════════════════════════════════════════════════
 describe("L3 · 凶宅魅影 + 无上愉悦 · §A 角色夜间引导语与弹窗渲染", () => {
-  it("0) 清单自洽：37 个唯一角色、与两剧本 roleIds 并集一致、两剧本零重叠", () => {
-    expect(ROSTER.length, "应为 37 个唯一角色").toBe(37);
-    expect(new Set(ROSTER).size, "ROSTER 有重复").toBe(37);
+  it("0) 清单自洽：30 个唯一角色、与两剧本 roleIds 并集一致、重叠仅 clockmaker/artist", () => {
+    expect(ROSTER.length, "应为 30 个唯一角色").toBe(30);
+    expect(new Set(ROSTER).size, "ROSTER 有重复").toBe(30);
     expect([...ROSTER].sort()).toEqual(
       [...new Set([...(HM.roleIds ?? []), ...(HP.roleIds ?? [])])].sort()
     );
     const hmSet = new Set(HM.roleIds ?? []);
     const hpSet = new Set(HP.roleIds ?? []);
     const both = ROSTER.filter((id) => hmSet.has(id) && hpSet.has(id));
-    expect(both, `两剧本不应有重叠角色（实际 ${JSON.stringify(both)}）`).toEqual([]);
+    expect(
+      both.sort(),
+      `两剧本重叠角色应仅 clockmaker/artist（实际 ${JSON.stringify(both)}）`
+    ).toEqual(["artist", "clockmaker"]);
     // 剧本归属：SPEC.script 必须与 app/data 一致
     for (const id of ROSTER) {
       const want = SPEC[id].script;
@@ -544,7 +569,9 @@ describe("L3 · 凶宅魅影 + 无上愉悦 · §A 角色夜间引导语与弹�
         const guide = String(info?.guide ?? "");
         const queue = queueFor(seats, 0, night);
         const devKey = `${roleId}/${night}`;
-        const dev = GUIDE_DEVIATION[devKey] ?? (night === 2 ? GUIDE_DEVIATION[roleId] : undefined);
+        const dev =
+          GUIDE_DEVIATION[devKey] ??
+          (night === 2 ? GUIDE_DEVIATION[roleId] : undefined);
 
         // ①-1 形态
         if (cell.guide === "silent") {
@@ -562,7 +589,9 @@ describe("L3 · 凶宅魅影 + 无上愉悦 · §A 角色夜间引导语与弹�
               guide,
               `❌ ${roleId} 第${night}夜为被动角色，引导语应告知「被动技能，无需唤醒」`
             ).toContain("被动技能，无需唤醒");
-            expect(guide, `❌ ${roleId} 被动引导语应含角色中文名`).toContain(name());
+            expect(guide, `❌ ${roleId} 被动引导语应含角色中文名`).toContain(
+              name()
+            );
           } else if (cell.guide === "plain") {
             expect(
               /唤醒\s*1\s*号玩家/.test(guide),
@@ -628,7 +657,8 @@ describe("L3 · 凶宅魅影 + 无上愉悦 · §A 角色夜间引导语与弹�
 
     it("② 确认页 + 结果页真实渲染，且不泄漏内部状态字段", () => {
       const seats = buildSeats(roleId);
-      const night = row().n[row().main].guide === "silent" ? row().main : row().main;
+      const night =
+        row().n[row().main].guide === "silent" ? row().main : row().main;
       const info = engineInfo(roleId, night, seats);
       const guide = String(info?.guide ?? "");
       const roleName = `1号-${name()}`;
@@ -654,7 +684,9 @@ describe("L3 · 凶宅魅影 + 无上愉悦 · §A 角色夜间引导语与弹�
         />
       );
       const t1 = bodyText();
-      expect(t1.length, `❌ ${roleId} 确认页渲染为空（白屏）`).toBeGreaterThan(0);
+      expect(t1.length, `❌ ${roleId} 确认页渲染为空（白屏）`).toBeGreaterThan(
+        0
+      );
       expect(t1, `❌ ${roleId} 确认页应含角色名`).toContain(name());
       expect(t1, `❌ ${roleId} 确认页应含行动者座位号「1号」`).toContain("1号");
 
@@ -669,7 +701,9 @@ describe("L3 · 凶宅魅影 + 无上愉悦 · §A 角色夜间引导语与弹�
         />
       );
       const t2 = bodyText();
-      expect(t2.length, `❌ ${roleId} 结果页渲染为空（白屏）`).toBeGreaterThan(0);
+      expect(t2.length, `❌ ${roleId} 结果页渲染为空（白屏）`).toBeGreaterThan(
+        0
+      );
       expect(t2, `❌ ${roleId} 结果页应含角色名`).toContain(name());
 
       // ③ 不泄漏内部状态字段（两个页面都要查）
@@ -700,12 +734,13 @@ describe("L3 · 凶宅魅影 + 无上愉悦 · §A 角色夜间引导语与弹�
           info?.targetLimit,
           `❌ ${roleId} 本应无 targetLimit，实际 ${JSON.stringify(info?.targetLimit)}`
         ).toBeUndefined();
-        expect(
-          tc,
-          `❌ ${roleId} 无夜间步骤却声明了目标数`
-        ).toBeTruthy();
-        expect(tc.min, `❌ ${roleId} 无夜间步骤，targetConfig.min 应为 0`).toBe(0);
-        expect(tc.max, `❌ ${roleId} 无夜间步骤，targetConfig.max 应为 0`).toBe(0);
+        expect(tc, `❌ ${roleId} 无夜间步骤却声明了目标数`).toBeTruthy();
+        expect(tc.min, `❌ ${roleId} 无夜间步骤，targetConfig.min 应为 0`).toBe(
+          0
+        );
+        expect(tc.max, `❌ ${roleId} 无夜间步骤，targetConfig.max 应为 0`).toBe(
+          0
+        );
         return;
       }
 
@@ -718,14 +753,23 @@ describe("L3 · 凶宅魅影 + 无上愉悦 · §A 角色夜间引导语与弹�
         dev
           ? `ℹ️ ${roleId} 夜间目标数偏离声明（已冻结偏差 ${JSON.stringify(dev)}）`
           : `❌ ${roleId} 夜间目标约束 ${actual.min}~${actual.max} 与能力声明 ${tc?.min}~${tc?.max} 不一致`
-      ).toEqual(dev ? { min: dev.min, max: dev.max } : { min: tc?.min ?? 0, max: tc?.max ?? 0 });
+      ).toEqual(
+        dev
+          ? { min: dev.min, max: dev.max }
+          : { min: tc?.min ?? 0, max: tc?.max ?? 0 }
+      );
       // 结构性自洽
-      expect(actual.max, `❌ ${roleId} 目标上限小于下限`).toBeGreaterThanOrEqual(actual.min);
-      expect(actual.max, `❌ ${roleId} 目标上限异常（>5）`).toBeLessThanOrEqual(5);
       expect(
-        cell.tl,
-        `❌ ${roleId} 真值表登记的目标数与实测不符`
-      ).toEqual([actual.min, actual.max]);
+        actual.max,
+        `❌ ${roleId} 目标上限小于下限`
+      ).toBeGreaterThanOrEqual(actual.min);
+      expect(actual.max, `❌ ${roleId} 目标上限异常（>5）`).toBeLessThanOrEqual(
+        5
+      );
+      expect(cell.tl, `❌ ${roleId} 真值表登记的目标数与实测不符`).toEqual([
+        actual.min,
+        actual.max,
+      ]);
     });
   });
 });
@@ -746,12 +790,16 @@ describe("L3 · §B 敏感信息不得泄漏（不得从 seats 反推）", () =>
     };
 
     const shown: any = getCharadeDisplayRole(drunkSeat);
-    expect(shown?.id, "❌ 酒鬼展示口径被缓存字段 displayRole 抢走了").toBe("empath");
+    expect(shown?.id, "❌ 酒鬼展示口径被缓存字段 displayRole 抢走了").toBe(
+      "empath"
+    );
     expect(shown?.name, "❌ 酒鬼应展示为伪装身份").toBe(r("empath").name);
     expect(shown?.id, "❌ 展示口径泄漏了真实身份「酒鬼」").not.toBe("drunk");
     expect(isCharadeMasked(drunkSeat), "❌ 伪装遮罩未生效").toBe(true);
     // 无 charadeRole 时应兜底展示 role（不得崩）
-    expect(getCharadeDisplayRole({ role: r("recluse") } as any)?.id).toBe("recluse");
+    expect(getCharadeDisplayRole({ role: r("recluse") } as any)?.id).toBe(
+      "recluse"
+    );
   });
 
   it("⑤ 身份告知牌翻开酒鬼座位：不得出现「酒鬼」三个字（玩家会看到）", () => {
@@ -768,15 +816,17 @@ describe("L3 · §B 敏感信息不得泄漏（不得从 seats 反推）", () =>
       />
     );
     // 默认处于防窥遮罩 ⇒ 先「翻开身份」
-    const revealBtn = Array.from(document.querySelectorAll("button")).find((b) =>
-      (b.textContent ?? "").includes("翻开")
+    const revealBtn = Array.from(document.querySelectorAll("button")).find(
+      (b) => (b.textContent ?? "").includes("翻开")
     );
     expect(revealBtn, "❌ 找不到「翻开身份」按钮").toBeTruthy();
     fireEvent.click(revealBtn as HTMLElement);
 
     const t = bodyText();
     expect(t.length, "❌ 身份告知牌渲染为空").toBeGreaterThan(0);
-    expect(t, "❌ 翻开后应显示酒鬼的伪装身份「共情者」").toContain(r("empath").name);
+    expect(t, "❌ 翻开后应显示酒鬼的伪装身份「共情者」").toContain(
+      r("empath").name
+    );
     expect(
       t.includes("酒鬼"),
       `❌ 告知牌泄漏了酒鬼的真实身份（玩家可见）：${t.slice(0, 120)}`
@@ -786,22 +836,37 @@ describe("L3 · §B 敏感信息不得泄漏（不得从 seats 反推）", () =>
   it("⑥ 爪牙互认（minion_info）/ 恶魔互认（demon_info）只排给对应的邪恶座位", () => {
     // ⚠️ adapter 本身「给定座位就生成信息」**不做排程校验**；真正的门槛在动态夜序生成器。
     const goodQueue = queueFor(buildSeats("empath"), 0, 1); // 0 号是镇民
-    expect(goodQueue, "❌ 镇民座位被排进了爪牙互认步骤 minion_info").not.toContain("minion_info");
-    expect(goodQueue, "❌ 镇民座位被排进了恶魔互认步骤 demon_info").not.toContain("demon_info");
+    expect(
+      goodQueue,
+      "❌ 镇民座位被排进了爪牙互认步骤 minion_info"
+    ).not.toContain("minion_info");
+    expect(
+      goodQueue,
+      "❌ 镇民座位被排进了恶魔互认步骤 demon_info"
+    ).not.toContain("demon_info");
 
     // 对照 1：真爪牙（投毒者）首夜必须入 minion_info，且不得拿到 demon_info
     const minionQueue = queueFor(buildSeats("poisoner"), 0, 1);
-    expect(minionQueue, "❌ 投毒者未被排入爪牙互认步骤").toContain("minion_info");
-    expect(minionQueue, "❌ 爪牙被误排入恶魔互认步骤").not.toContain("demon_info");
+    expect(minionQueue, "❌ 投毒者未被排入爪牙互认步骤").toContain(
+      "minion_info"
+    );
+    expect(minionQueue, "❌ 爪牙被误排入恶魔互认步骤").not.toContain(
+      "demon_info"
+    );
 
     // 对照 2：真恶魔（小恶魔）必须入 demon_info，且不得拿到 minion_info
     const demonQueue = queueFor(buildSeats("imp"), 0, 1);
     expect(demonQueue, "❌ 小恶魔未被排入恶魔互认步骤").toContain("demon_info");
-    expect(demonQueue, "❌ 恶魔被误排入爪牙互认步骤").not.toContain("minion_info");
+    expect(demonQueue, "❌ 恶魔被误排入爪牙互认步骤").not.toContain(
+      "minion_info"
+    );
 
     // 对照 3：恶魔互认的**正文**不得出现在镇民座位的引导语里（否则等于把爪牙名单给了好人）
     const goodGuide = String(engineInfo("empath", 1)?.guide ?? "");
-    expect(goodGuide, `❌ 镇民引导语泄漏了恶魔互认内容：${goodGuide.slice(0, 80)}`).not.toContain("爪牙是");
+    expect(
+      goodGuide,
+      `❌ 镇民引导语泄漏了恶魔互认内容：${goodGuide.slice(0, 80)}`
+    ).not.toContain("爪牙是");
     const demonGuide = String(engineInfo("imp", 1)?.guide ?? "");
     expect(demonGuide, "❌ 恶魔互认引导语应含「爪牙是」").toContain("爪牙是");
   });
@@ -855,7 +920,7 @@ describe("L3 · §C 日间主动技能按钮", () => {
     });
   });
 
-  it("⑧ 穷尽性：37 角色中**只有** artist / juggler / mutant 有日间按钮（哲学家 2026-09-22 已按官方迁到夜间）", () => {
+  it("⑧ 穷尽性：30 角色中**只有** artist / juggler / mutant 有日间按钮（哲学家 2026-09-22 已按官方迁到夜间）", () => {
     const WITH_DAY = new Set(["artist", "juggler", "mutant"]);
     const seen: Array<[string, number]> = [];
     for (const id of ROSTER) {
@@ -871,8 +936,11 @@ describe("L3 · §C 日间主动技能按钮", () => {
       unexpected,
       `❌ 出现了未预期的日间按钮角色：${JSON.stringify(unexpected)}`
     ).toEqual([]);
-    expect(missing, `❌ 应出现日间按钮却缺失：${JSON.stringify(missing)}`).toEqual([]);
-    expect(seen.length, "❌ 穷尽性检查未覆盖 37 个角色").toBe(37);
+    expect(
+      missing,
+      `❌ 应出现日间按钮却缺失：${JSON.stringify(missing)}`
+    ).toEqual([]);
+    expect(seen.length, "❌ 穷尽性检查未覆盖 30 个角色").toBe(30);
     // 每个非日间角色的按钮数必须恰好为 0（防「多一个按钮」型回归）
     const badCount = seen.filter(([id, n]) => n !== (WITH_DAY.has(id) ? 1 : 0));
     expect(badCount, `❌ 按钮数异常：${JSON.stringify(badCount)}`).toEqual([]);
@@ -885,6 +953,8 @@ describe("L3 · §C 日间主动技能按钮", () => {
       labels.length,
       `❌ 纯夜间角色布局不应出现日间主动技能按钮（实际：${JSON.stringify(labels)}）`
     ).toBe(0);
-    expect(bodyText(), "❌ 无日间技能时不应渲染面板标题").not.toContain("可用主动技能");
+    expect(bodyText(), "❌ 无日间技能时不应渲染面板标题").not.toContain(
+      "可用主动技能"
+    );
   });
 });

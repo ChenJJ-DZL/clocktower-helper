@@ -3,47 +3,52 @@ import type { ReminderToken } from "@/app/data";
 import type { GameRecord } from "@/src/types/game";
 import { roles } from "../../../app/data";
 import { isPlayerEvil } from "../../../app/gameLogic";
-import { useGameActions } from "../../contexts/GameActionsContext";
-import { gameActions, useGameContext } from "../../contexts/GameContext";
-import { useGameState } from "../../hooks/useGameState";
-import { useHistoryController } from "../../hooks/useHistoryController";
 import {
   buildDawnAnnouncement,
   collectRevivedThisNight,
 } from "../../../src/utils/dawnAnnouncement";
+import { useGameActions } from "../../contexts/GameActionsContext";
+import { gameActions, useGameContext } from "../../contexts/GameContext";
+import { useGameState } from "../../hooks/useGameState";
+import { useHistoryController } from "../../hooks/useHistoryController";
+import { resolveDamselGuess } from "../../utils/damselRule";
+import { showAlert } from "../../utils/nativeDialogShim";
+import { markVoteSettled } from "../../utils/nominationEligibility";
+import {
+  createSnapshotFromState,
+  deleteGameRecord,
+  loadGameRecords,
+} from "../../utils/persistence";
+import { listAliveTravelerSlots } from "../../utils/travelerHooks";
 import { ArtistResultModal } from "../modals/ArtistResultModal";
 import { AttackBlockedModal } from "../modals/AttackBlockedModal";
 import { BarberSwapModal } from "../modals/BarberSwapModal";
+import { CerenovusMadnessModal } from "../modals/CerenovusMadnessModal";
+import { ConfirmChoiceModal } from "../modals/ConfirmChoiceModal";
 import { CourtierSelectRoleModal } from "../modals/CourtierSelectRoleModal";
 import { DamselGuessModal } from "../modals/DamselGuessModal";
 import { DayAbilityModal } from "../modals/DayAbilityModal";
 import { DayActionModal } from "../modals/DayActionModal";
 import { DreamerResultModal } from "../modals/DreamerResultModal";
 import { DrunkCharadeSelectModal } from "../modals/DrunkCharadeSelectModal";
+import { EvilTwinExecutionConfirmModal } from "../modals/EvilTwinExecutionConfirmModal";
 import { ExecutionResultModal } from "../modals/ExecutionResultModal";
-import {
-  createSnapshotFromState,
-  deleteGameRecord,
-  loadGameRecords,
-} from "../../utils/persistence";
 import { GameRecordsModal } from "../modals/GameRecordsModal";
 import { GenericAlertModal } from "../modals/GenericAlertModal";
 import { GenericConfirmModal } from "../modals/GenericConfirmModal";
-import { ConfirmChoiceModal } from "../modals/ConfirmChoiceModal";
+import { HadesiaKillConfirmModal } from "../modals/HadesiaKillConfirmModal";
 import { IdentityShowcaseModal } from "../modals/IdentityShowcaseModal";
-import { CerenovusMadnessModal } from "../modals/CerenovusMadnessModal";
 import { InfoResultModal } from "../modals/InfoResultModal";
-import { StorytellerCorrectionModal } from "../modals/StorytellerCorrectionModal";
 import { JugglerJudgeModal } from "../modals/JugglerJudgeModal";
+import { KazaliSetupModal } from "../modals/KazaliSetupModal";
 import { KillConfirmModal } from "../modals/KillConfirmModal";
 import { KlutzChoiceModal } from "../modals/KlutzChoiceModal";
 import { LunaticRpsModal } from "../modals/LunaticRpsModal";
 import { MadnessCheckModal } from "../modals/MadnessCheckModal";
-import { MutantMadnessModal } from "../modals/MutantMadnessModal";
 import { MayorThreeAliveModal } from "../modals/MayorThreeAliveModal";
 import { ModalWrapper } from "../modals/ModalWrapper";
 import { MoonchildKillModal } from "../modals/MoonchildKillModal";
-import { HadesiaKillConfirmModal } from "../modals/HadesiaKillConfirmModal";
+import { MutantMadnessModal } from "../modals/MutantMadnessModal";
 import { NightActionConfirmModal } from "../modals/NightActionConfirmModal";
 import { NightDeathReportModal } from "../modals/NightDeathReportModal";
 import { NightOrderPreviewModal } from "../modals/NightOrderPreviewModal";
@@ -59,13 +64,13 @@ import { ReviewModal } from "../modals/ReviewModal";
 import { RoleCodexModal } from "../modals/RoleCodexModal";
 import { RoleSelectModal } from "../modals/RoleSelectModal";
 import { SaintExecutionConfirmModal } from "../modals/SaintExecutionConfirmModal";
-import { EvilTwinExecutionConfirmModal } from "../modals/EvilTwinExecutionConfirmModal";
 import { SavantResultModal } from "../modals/SavantResultModal";
 import { ShamanConvertModal } from "../modals/ShamanConvertModal";
 import { ShootResultModal } from "../modals/ShootResultModal";
 import { SlayerSelectTargetModal } from "../modals/SlayerSelectTargetModal";
 import { SpyDisguiseModal } from "../modals/SpyDisguiseModal";
 import { SpyGrimoireModal } from "../modals/SpyGrimoireModal";
+import { StorytellerCorrectionModal } from "../modals/StorytellerCorrectionModal";
 import { StorytellerDeathModal } from "../modals/StorytellerDeathModal";
 import { StorytellerSelectModal } from "../modals/StorytellerSelectModal";
 import { SweetheartDrunkModal } from "../modals/SweetheartDrunkModal";
@@ -73,11 +78,7 @@ import { VirginGuideModal } from "../modals/VirginGuideModal";
 import { VirginTriggerModal } from "../modals/VirginTriggerModal";
 import { VizierExecutionModal } from "../modals/VizierExecutionModal";
 import { VoteInputModalContent } from "../modals/VoteInputModal";
-import { listAliveTravelerSlots } from "../../utils/travelerHooks";
-import { resolveDamselGuess } from "../../utils/damselRule";
-import { markVoteSettled } from "../../utils/nominationEligibility";
 import { GameOverOverlay } from "./GameOverOverlay";
-import { showAlert } from "../../utils/nativeDialogShim";
 
 export function GameModals() {
   const actions = useGameActions();
@@ -128,8 +129,7 @@ export function GameModals() {
         const record: GameRecord = {
           id: `auto-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           scriptName: selectedScript?.name ?? "未知剧本",
-          startTime:
-            gameState.startTime?.toISOString?.() ?? now.toISOString(),
+          startTime: gameState.startTime?.toISOString?.() ?? now.toISOString(),
           endTime: now.toISOString(),
           duration: gameState.timer ?? 0,
           winResult: gameState.winResult ?? null,
@@ -177,7 +177,8 @@ export function GameModals() {
     : [];
 
   // Modal data extraction
-  const nightOrderModal =    currentModal?.type === "NIGHT_ORDER_PREVIEW" ? currentModal.data : null;
+  const nightOrderModal =
+    currentModal?.type === "NIGHT_ORDER_PREVIEW" ? currentModal.data : null;
   const drunkCharadeSelectModal =
     currentModal?.type === "DRUNK_CHARADE_SELECT" ? currentModal.data : null;
   const voteInputModal =
@@ -228,6 +229,8 @@ export function GameModals() {
     currentModal?.type === "HADESIA_KILL_CONFIRM" ? currentModal.data : null;
   const nightActionConfirmModal =
     currentModal?.type === "NIGHT_ACTION_CONFIRM" ? currentModal.data : null;
+  const kazaliSetupModal =
+    currentModal?.type === "KAZALI_SETUP" ? currentModal.data : null;
   // 🎙️ 说书人「技能修正页」：结果页确认后弹出，只说书人可见
   const storytellerCorrectionModal =
     currentModal?.type === "STORYTELLER_CORRECTION" ? currentModal.data : null;
@@ -249,6 +252,8 @@ export function GameModals() {
       {nightOrderModal && (
         <NightOrderPreviewModal nightOrderModal={nightOrderModal} />
       )}
+
+      {kazaliSetupModal && <KazaliSetupModal data={kazaliSetupModal} />}
 
       <MayorThreeAliveModal
         isOpen={currentModal?.type === "MAYOR_THREE_ALIVE"}
@@ -274,7 +279,8 @@ export function GameModals() {
           onGiveBeggarToken={(donorSeatId) => {
             dispatch(gameActions.giveBeggarToken(donorSeatId));
             const donorSeat = seats.find((s) => s.id === donorSeatId);
-            const alignment = donorSeat && isPlayerEvil(donorSeat) ? "邪恶" : "善良";
+            const alignment =
+              donorSeat && isPlayerEvil(donorSeat) ? "邪恶" : "善良";
             actions.addLog?.({
               day: nightCount,
               phase: gamePhase,
@@ -292,9 +298,7 @@ export function GameModals() {
 
       {roleSelectModal && <RoleSelectModal modal={roleSelectModal} />}
       {madnessCheckModal && <MadnessCheckModal modal={madnessCheckModal} />}
-      {mutantMadnessModal && (
-        <MutantMadnessModal modal={mutantMadnessModal} />
-      )}
+      {mutantMadnessModal && <MutantMadnessModal modal={mutantMadnessModal} />}
       {dayActionModal && <DayActionModal modal={dayActionModal} />}
       {virginGuideInfo && <VirginGuideModal />}
       {dayAbilityModal && <DayAbilityModal modal={dayAbilityModal} />}
@@ -427,7 +431,7 @@ export function GameModals() {
             } as any);
             actions.setCurrentModal?.({
               type: "EXECUTION_RESULT",
-              data: { message: `⚖️ 法官宣布本次提名投票无效，无人被处决` },
+              data: { message: "⚖️ 法官宣布本次提名投票无效，无人被处决" },
             } as any);
           }
         }}
@@ -438,7 +442,7 @@ export function GameModals() {
           actions.addLog?.({
             day: nightCount,
             phase: gamePhase,
-            message: `⚖️ 法官未行使能力，本次提名照常投票`,
+            message: "⚖️ 法官未行使能力，本次提名照常投票",
           } as any);
           actions.setCurrentModal?.({
             type: "VOTE_INPUT",
@@ -996,7 +1000,11 @@ export function GameModals() {
               ? `${fortuneTellerResultModal.actorSeatNo}号-占卜师`
               : "占卜师")
           }
-          resultText={fortuneTellerResultModal.result ? "有" : "没有"}
+          resultText={
+            fortuneTellerResultModal.result
+              ? "【有】这两名玩家中有恶魔"
+              : "【没有】这两名玩家中没有恶魔"
+          }
           onConfirm={() => {
             actions.setCurrentModal(null);
             actions.continueToNextAction();
@@ -1321,7 +1329,10 @@ export function GameModals() {
              */
             buildDawnAnnouncement({
               deadThisNight,
-              revivedThisNight: collectRevivedThisNight(seats as any, nightCount),
+              revivedThisNight: collectRevivedThisNight(
+                seats as any,
+                nightCount
+              ),
             })
           }
           onConfirm={() => {

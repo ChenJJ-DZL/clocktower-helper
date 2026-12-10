@@ -18,9 +18,16 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const seat = ctx.snapshot.seats.find(
+    (s: any) => s.id === ctx.actionNode.seatId
+  );
+  const claimed = (seat as any)?.goblinClaimedToday === true;
   return {
     ...ctx,
-    meta: { ...ctx.meta, abilityResult: { goblinExecuted: true } },
+    meta: {
+      ...ctx.meta,
+      abilityResult: { goblinExecuted: claimed, claimed },
+    },
   };
 };
 
@@ -32,7 +39,7 @@ const stateUpdate = async (
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
-      goblinExecuted: true,
+      ...(r?.goblinExecuted ? { goblinExecuted: true } : {}),
       _abilityResults: {
         ...((ctx.snapshot as any)._abilityResults ?? {}),
         goblin: r,
@@ -45,13 +52,18 @@ const stateUpdate = async (
 const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const log = "[哥布林] 被处决，邪恶阵营获胜";
+  const r = ctx.meta.abilityResult as any;
+  const log = r?.goblinExecuted
+    ? "[哥布林] 已公开宣称且被处决，邪恶阵营获胜"
+    : "[哥布林] 被处决但今日未公开宣称，游戏继续";
   console.log(log);
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
-      prompt: "哥布林被处决，邪恶阵营获胜！",
+      prompt: r?.goblinExecuted
+        ? "哥布林已公开宣称且被处决，邪恶阵营获胜！"
+        : "哥布林被处决，但今日未公开宣称，不触发邪恶胜利。",
       abilityLog: log,
     },
   };

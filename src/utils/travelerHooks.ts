@@ -18,6 +18,7 @@
 import type { Role, Seat } from "../../app/data";
 import { isPlayerEvil } from "../../app/gameLogic";
 import { canScapegoatSubstitute } from "./expansionMechanics";
+import { isSeatAlive } from "./seatAlive";
 
 /**
  * 旅行者阵营映射：key = `travelers` 槽位下标（0..3），value = 本局说书人指定的阵营。
@@ -26,7 +27,10 @@ import { canScapegoatSubstitute } from "./expansionMechanics";
  *   而旅行者阵营是**本局选择**（每局可不同）；混用会污染角色表并牵连
  *   `resolveRoleType()` 等扁平兼容逻辑。故走独立 state，与 seats 解耦。
  */
-export type TravelerAlignments = { [slot: number]: "good" | "evil" } | null | undefined;
+export type TravelerAlignments =
+  | { [slot: number]: "good" | "evil" }
+  | null
+  | undefined;
 
 /**
  * 旅行者阵营判据（唯一收口）。
@@ -276,4 +280,137 @@ export function travelerGunslingerEligibleTargets(
   return justVotedSeatIds.filter((seatId) =>
     travelerGunslingerCanShoot(travelers, justVotedSeatIds, seatId)
   );
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// 2026-12-10 W0-5：3 个官方实验旅行者（黑帮 / 笑匠 / 侏儒）纯函数层
+//   UI 入口尚未全量接线，但规则判据先以可单测的形式收口；
+//   宿主接入时可复用这些谓词，禁止各自内联。
+// ══════════════════════════════════════════════════════════════════════
+
+/**
+ * 黑帮（Gangster）：取锚点座位顺时针/逆时针最近的**存活**玩家。
+ * 官方：死亡邻近玩家跳过；分别取顺时针/逆时针最近存活玩家。
+ * 若锚点无合法两侧（场上不足 3 人），返回 null。
+ */
+export function resolveGangsterAliveNeighbors(
+  seats: (Seat | null | undefined)[] | null | undefined,
+  anchorSeatId: number
+): { clockwiseId: number; counterClockwiseId: number } | null {
+  const list = (seats ?? []).filter((s): s is Seat => !!s);
+  const n = list.length;
+  if (n < 3) return null;
+  const byId = new Map(list.map((s) => [s.id, s]));
+  const anchorIndex = list.findIndex((s) => s.id === anchorSeatId);
+  if (anchorIndex < 0) return null;
+
+  const findAlive = (step: 1 | -1): number | null => {
+    for (let i = 1; i < n; i++) {
+      const seat = list[(anchorIndex + step * i + n * n) % n];
+      if (seat && isSeatAlive(seat)) return seat.id;
+    }
+    return null;
+  };
+  const clockwiseId = findAlive(1);
+  const counterClockwiseId = findAlive(-1);
+  if (clockwiseId === null || counterClockwiseId === null) return null;
+  if (!byId.has(clockwiseId) || !byId.has(counterClockwiseId)) return null;
+  if (clockwiseId === counterClockwiseId) return null;
+  return { clockwiseId, counterClockwiseId };
+}
+
+/**
+ * 黑帮当日次数闩锁：用 `nightCount`（白天与前一晚同值）表达“每个白天限一次”。
+ * `usedAtNight === currentNight` ⇒ 今日已用，不可再用。
+ */
+export function canGangsterUseToday(
+  usedAtNight: number | null | undefined,
+  currentNight: number
+): boolean {
+  return usedAtNight == null || usedAtNight !== currentNight;
+}
+
+/** 黑帮三种合法裁定：只 A 同意 / 只 B 同意 / 双方同意（黑帮二选一） */
+export type GangsterAgreement =
+  | "clockwise"
+  | "counterclockwise"
+  | "both"
+  | "none";
+
+/**
+ * 根据双方意向与黑帮选择，返回本日被击杀的座位 id。
+ * 官方：一侧同意杀另一侧；双方同意由黑帮决定；双方拒绝不杀人。
+ * `choice` 仅在 `agreement === "both"` 时生效。
+ */
+export function resolveGangsterKillTarget(
+  neighbors: { clockwiseId: number; counterClockwiseId: number } | null,
+  agreement: GangsterAgreement,
+  choice?: "clockwise" | "counterclockwise"
+): number | null {
+  if (!neighbors) return null;
+  if (agreement === "clockwise") return neighbors.counterClockwiseId;
+  if (agreement === "counterclockwise") return neighbors.clockwiseId;
+  if (agreement === "both") {
+    if (choice === "clockwise") return neighbors.counterClockwiseId;
+    if (choice === "counterclockwise") return neighbors.clockwiseId;
+    return null;
+  }
+  return null;
+}
+
+/**
+ * 笑匠（Cacklejack）：首夜不换角，第 2 夜起才可换。
+ * 官方：「除首个夜晚外每个夜晚，说书人选择另一名玩家…」
+ */
+export function canCacklejackReplaceTonight(nightCount: number): boolean {
+  return nightCount >= 2;
+}
+
+/**
+ * 笑匠“不是我”免疫：被标记的座位 + 同一夜 ⇒ 当晚不可被换角。
+ * 标记记录 `{ seatId, night }`；跨夜自动失效。笑匠死亡/离场时由宿主清空。
+ */
+export function isCacklejackProtectedSeat(
+  safeSeatId: number | null | undefined,
+  safeNight: number | null | undefined,
+  targetSeatId: number,
+  nightCount: number
+): boolean {
+  return safeSeatId === targetSeatId && safeNight === nightCount;
+}
+
+/**
+ * 侏儒（Gnome）同伴候选：与侏儒**同阵营**的存活座位（含死亡？官方同伴是玩家，
+ * 之后可死亡但仍是同伴；加入时应选存活玩家）。
+ */
+export function pickGnomeAmigoCandidates(
+  seats: (Seat | null | undefined)[] | null | undefined,
+  gnomeIsEvil: boolean
+): Seat[] {
+  return (seats ?? []).filter((s): s is Seat => {
+    if (!s || !isSeatAlive(s)) return false;
+    return isPlayerEvil(s as any) === gnomeIsEvil;
+  });
+}
+
+/**
+ * 侏儒提名拦截：仅当「同伴被玩家提名」且非旅行者流放时，才允许侏儒声明杀提名者。
+ * - 提名者为说书人（负数/主教）不触发；
+ * - 流放（isExile）不触发；
+ * - 同伴每日仍只能被提名一次，由宿主提名流程保证。
+ */
+export function shouldGnomeKillNominator(input: {
+  travelers: (Role | null)[] | null | undefined;
+  amigoSeatId: number | null | undefined;
+  nomineeId: number | null | undefined;
+  nominatorId: number | null | undefined;
+  isExile?: boolean;
+}): boolean {
+  const { travelers, amigoSeatId, nomineeId, nominatorId, isExile } = input;
+  if (isExile) return false;
+  if (!hasTravelerRole(travelers, "gnome")) return false;
+  if (amigoSeatId == null || nomineeId == null || nominatorId == null)
+    return false;
+  if (nomineeId !== amigoSeatId) return false;
+  return nominatorId >= 0;
 }

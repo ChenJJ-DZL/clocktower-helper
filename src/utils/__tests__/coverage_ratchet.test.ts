@@ -11,7 +11,9 @@
  *        而 `role_scenarios` 实际 192/192 全覆盖 —— **两个数根本不是一个口径**。
  *
  * 三条不许回退的基线（数据源都是**已入库的静态事实**，不依赖 `temp/`）：
- *   A) 场次台账 `outputs/scenes.json`：9 剧本 / 27 场 / 192 个 (剧本,角色) 位
+ *   A) 场次台账 `outputs/scenes.json`：9 剧本 / 27 场 / 187 个 (剧本,角色) 位
+ *      （2026-12-10 W0-4：《无上愉悦》收敛官方 11 角 Teensyville，
+ *        由 16 角合法减编 5 位；这是**有据可查的减编**，不是覆盖率下跌）
  *   B) 用例台账 `e2e/<script>/role_scenarios.spec.ts`：上表每个角色 id 都被**本剧本**
  *      的用例显式引用（一剧本一文件，禁止跨剧本蹭覆盖率）
  *   C) 审计台账 `outputs/coverage_ledger.json`：`reachCoverage === 1`，
@@ -32,15 +34,18 @@ const LEDGER = join(ROOT, "outputs", "coverage_ledger.json");
 /**
  * 🧱 基线（2026-10-23 实测值，只许涨）。
  *
- * `sceneRoles` 是 `outputs/scenes.json` 里各剧本**实际发到过**的角色数（合计 192）；
+ * `sceneRoles` 是 `outputs/scenes.json` 里各剧本**实际发到过**的角色数（合计 187）；
  * `sceneGames` 是各剧本的场次数（合计 27）。
- * ⚠️ 与 `app/data.ts::scripts[].roleIds` 的 191 差 1：凶宅魅影多一个场次内角色
+ * ⚠️ 与 `app/data.ts::scripts[].roleIds` 的 186 差 1：凶宅魅影多一个场次内角色
  *   （`roleIds` 未登记但发牌可达）⇒ 两张表口径不同，各自独立做棘轮，不强行对齐。
+ * ⚠️ 2026-12-10 W0-4 合法减编：`无上愉悦` 16 → 官方 11 角，因此
+ *   `sceneRoles` 192 → 187、`executedPairs` / `ledgerRolePairs` 191 → 186。
+ *   这是剧本口径收敛，不是测试删减；其余剧本的逐项基线保持不变。
  */
 const BASELINE = {
   scripts: 9,
   sceneGames: 27,
-  sceneRoles: 192,
+  sceneRoles: 187,
   /** 每剧本场次数（>=） */
   gamesByScript: {
     暗流涌动: 2,
@@ -60,15 +65,20 @@ const BASELINE = {
     梦殒春宵: 25,
     窃窃私语: 19,
     无名之墓: 19,
-    无上愉悦: 16,
+    无上愉悦: 11,
     凶宅魅影: 22,
     游园惊梦: 20,
     罂粟花开: 24,
   } as Record<string, number>,
-  /** 整局模拟的执行证据水位（`seen > 0` 的二元组数，2026-10-23 跑通 27 场 scenes 后已达 191/191 满分） */
-  executedPairs: 191,
-  /** 审计台账的 roleIds 口径总对数 */
-  ledgerRolePairs: 191,
+  /**
+   * 整局模拟的执行证据水位（`seen > 0` 的二元组数）。
+   * W0-4 换池后，Batch 5 已用真实整局模拟补齐新 11 角（重点：
+   * 钟表匠/侍女/艺术家/贤者/呆瓜），`npm run coverage:audit` 实测 186/186。
+   * 此后只许保持 186，不许再跌。
+   */
+  executedPairs: 186,
+  /** 审计台账的 roleIds 口径总对数（W0-4 后 186） */
+  ledgerRolePairs: 186,
 } as const;
 
 /** 剧本 → 逐角色用例文件（与 `scripts/audit-role-e2e.ts` 同源，必须显式登记） */
@@ -93,9 +103,10 @@ type ScenesFile = {
 };
 
 function readScenes(): ScenesFile {
-  expect(existsSync(SCENES), `缺少场次台账 ${SCENES}（先跑 npm run plan:scenes）`).toBe(
-    true
-  );
+  expect(
+    existsSync(SCENES),
+    `缺少场次台账 ${SCENES}（先跑 npm run plan:scenes）`
+  ).toBe(true);
   return JSON.parse(readFileSync(SCENES, "utf-8")) as ScenesFile;
 }
 
@@ -111,18 +122,22 @@ describe("📉 覆盖率棘轮", () => {
   it("A① 剧本数与总场次数不得下降", () => {
     expect(scenes.scripts.length).toBeGreaterThanOrEqual(BASELINE.scripts);
     const totalGames = scenes.scripts.reduce((n, s) => n + s.games.length, 0);
-    expect(totalGames, `场次总数从 ${BASELINE.sceneGames} 跌到 ${totalGames}`).toBeGreaterThanOrEqual(
-      BASELINE.sceneGames
-    );
+    expect(
+      totalGames,
+      `场次总数从 ${BASELINE.sceneGames} 跌到 ${totalGames}`
+    ).toBeGreaterThanOrEqual(BASELINE.sceneGames);
   });
 
   it("A② 每剧本的场次数不得下降（逐剧本，不看合计）", () => {
     const regressed: string[] = [];
     for (const [script, floor] of Object.entries(BASELINE.gamesByScript)) {
-      const got = scenes.scripts.find((s) => s.script === script)?.games.length ?? 0;
+      const got =
+        scenes.scripts.find((s) => s.script === script)?.games.length ?? 0;
       if (got < floor) regressed.push(`${script}: ${floor} → ${got}`);
     }
-    expect(regressed, `以下剧本的场次被砍：\n${regressed.join("\n")}`).toEqual([]);
+    expect(regressed, `以下剧本的场次被砍：\n${regressed.join("\n")}`).toEqual(
+      []
+    );
   });
 
   it("A③ 每剧本的 (剧本,角色) 位数不得下降，合计 192", () => {
@@ -133,10 +148,14 @@ describe("📉 覆盖率棘轮", () => {
       total += got;
       if (got < floor) regressed.push(`${script}: ${floor} → ${got}`);
     }
-    expect(regressed, `以下剧本的角色位被砍：\n${regressed.join("\n")}`).toEqual([]);
-    expect(total, "场次台账覆盖的角色位总数不得低于 192").toBeGreaterThanOrEqual(
-      BASELINE.sceneRoles
-    );
+    expect(
+      regressed,
+      `以下剧本的角色位被砍：\n${regressed.join("\n")}`
+    ).toEqual([]);
+    expect(
+      total,
+      "场次台账覆盖的角色位总数不得低于 192"
+    ).toBeGreaterThanOrEqual(BASELINE.sceneRoles);
   });
 
   it("B 场次里出现的每个角色，都必须被**本剧本自己的**用例显式引用", () => {
@@ -148,7 +167,8 @@ describe("📉 覆盖率棘轮", () => {
       expect(existsSync(abs), `用例文件不存在：${rel}`).toBe(true);
       const src = readFileSync(abs, "utf-8");
       for (const id of ids) {
-        if (!src.includes(`"${id}"`)) missing.push(`${script} · ${id}（${rel}）`);
+        if (!src.includes(`"${id}"`))
+          missing.push(`${script} · ${id}（${rel}）`);
       }
     }
     expect(
@@ -158,7 +178,10 @@ describe("📉 覆盖率棘轮", () => {
   });
 
   it("C① 审计台账的「验证入口」覆盖率必须是 100%", () => {
-    expect(existsSync(LEDGER), `缺少 ${LEDGER}（先跑 npm run coverage:audit）`).toBe(true);
+    expect(
+      existsSync(LEDGER),
+      `缺少 ${LEDGER}（先跑 npm run coverage:audit）`
+    ).toBe(true);
     const d = JSON.parse(readFileSync(LEDGER, "utf-8"));
     expect(
       d.totals.rolePairs,
@@ -180,9 +203,10 @@ describe("📉 覆盖率棘轮", () => {
     const d = JSON.parse(readFileSync(LEDGER, "utf-8"));
     const method = String(d.method ?? "");
     for (const kw of ["seen", "scenes", "specRef"]) {
-      expect(method, `台账 method 字段丢了「${kw}」层 —— 口径退回单层会低估 83 个角色`).toContain(
-        kw
-      );
+      expect(
+        method,
+        `台账 method 字段丢了「${kw}」层 —— 口径退回单层会低估 83 个角色`
+      ).toContain(kw);
     }
     // 每个角色条目都要带齐三层字段（缺一层就说明脚本被改回单层）
     const sample = d.scripts["暗流涌动"].roles[0];
@@ -193,7 +217,10 @@ describe("📉 覆盖率棘轮", () => {
 
   it("D 每剧本的场次文件必须真实存在（防止登记表与文件脱节）", () => {
     for (const [script, rel] of Object.entries(SPEC_BY_SCRIPT)) {
-      expect(existsSync(join(ROOT, rel)), `【${script}】的用例文件缺失：${rel}`).toBe(true);
+      expect(
+        existsSync(join(ROOT, rel)),
+        `【${script}】的用例文件缺失：${rel}`
+      ).toBe(true);
     }
   });
 });

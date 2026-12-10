@@ -17,15 +17,19 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat || seat.isDead)
+    return { ...ctx, aborted: true, abortReason: "已死亡" };
   return ctx;
 };
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  // 从 snapshot 读取当天被处决的玩家
-  const executedToday = (ctx.snapshot as any).executedToday ?? null;
+  // 从 snapshot 读取当天被处决的玩家（兼容 todayExecutedId 与历史字段 executedToday）
+  const executedToday =
+    (ctx.snapshot as any).executedToday ??
+    (ctx.snapshot as any).todayExecutedId ??
+    null;
   const executedSeat =
     executedToday != null
       ? ctx.snapshot.seats.find((s: any) => s.id === executedToday)

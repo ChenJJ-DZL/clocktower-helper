@@ -63,10 +63,12 @@ import { imp } from "./demon/imp";
 import { kazali } from "./demon/kazali";
 import { legion } from "./demon/legion";
 import { leviathan } from "./demon/leviathan";
+import { lil_monsta } from "./demon/lil_monsta";
 import { liz } from "./demon/liz";
 import { lloam } from "./demon/lloam";
 import { lord_of_typhon } from "./demon/lord_of_typhon";
 import { no_dashii } from "./demon/no_dashii";
+import { ojo } from "./demon/ojo";
 import { po } from "./demon/po";
 import { pukka } from "./demon/pukka";
 import { riot } from "./demon/riot";
@@ -74,6 +76,7 @@ import { shabaloth } from "./demon/shabaloth";
 import { titus } from "./demon/titus";
 import { vigormortis } from "./demon/vigormortis";
 import { vortox } from "./demon/vortox";
+import { yaggababble } from "./demon/yaggababble";
 import { zombuul } from "./demon/zombuul";
 // Minion
 import { assassin } from "./minion/assassin";
@@ -84,6 +87,7 @@ import { cerenovus } from "./minion/cerenovus";
 import { devils_advocate } from "./minion/devils_advocate";
 import { evil_twin } from "./minion/evil_twin";
 import { fearmonger } from "./minion/fearmonger";
+import { goblin } from "./minion/goblin";
 import { godfather } from "./minion/godfather";
 import { harpy } from "./minion/harpy";
 import { marionette } from "./minion/marionette";
@@ -142,6 +146,7 @@ import { choir_boy } from "./townsfolk/choir_boy";
 import { clockmaker } from "./townsfolk/clockmaker";
 import { conjurer } from "./townsfolk/conjurer";
 import { courtier } from "./townsfolk/courtier";
+import { cult_leader } from "./townsfolk/cult_leader";
 import { dreamer } from "./townsfolk/dreamer";
 import { empath } from "./townsfolk/empath";
 import { engineer } from "./townsfolk/engineer";
@@ -152,6 +157,7 @@ import { flowergirl } from "./townsfolk/flowergirl";
 import { fool } from "./townsfolk/fool";
 import { fortune_teller } from "./townsfolk/fortuneTeller";
 import { gambler } from "./townsfolk/gambler";
+import { general } from "./townsfolk/general";
 import { gossip } from "./townsfolk/gossip";
 import { grandmother } from "./townsfolk/grandmother";
 import { half_ogre } from "./townsfolk/half_ogre";
@@ -166,6 +172,7 @@ import { miner } from "./townsfolk/miner";
 import { minstrel } from "./townsfolk/minstrel";
 import { monk } from "./townsfolk/monk";
 // import { monk_female } from "./townsfolk/monkFemale"; // 文件已删除
+import { night_watchman } from "./townsfolk/night_watchman";
 import { noble } from "./townsfolk/noble";
 import { oracle } from "./townsfolk/oracle";
 import { pacifist } from "./townsfolk/pacifist";
@@ -213,8 +220,10 @@ export const roleRegistry: Map<string, RoleDefinition> = new Map([
   [clockmaker.id, clockmaker],
   [conjurer.id, conjurer],
   [courtier.id, courtier],
+  [cult_leader.id, cult_leader],
   [dreamer.id, dreamer],
   [empath.id, empath],
+  [general.id, general],
   [engineer.id, engineer],
   [exorcist.id, exorcist],
   [farmer.id, farmer],
@@ -235,6 +244,7 @@ export const roleRegistry: Map<string, RoleDefinition> = new Map([
   [mayor.id, mayor],
   [minstrel.id, minstrel],
   [monk.id, monk],
+  [night_watchman.id, night_watchman],
   [noble.id, noble],
   [oracle.id, oracle],
   [pacifist.id, pacifist],
@@ -296,12 +306,14 @@ export const roleRegistry: Map<string, RoleDefinition> = new Map([
   [devils_advocate.id, devils_advocate],
   [evil_twin.id, evil_twin],
   [godfather.id, godfather],
+  [goblin.id, goblin],
   [psychopath.id, psychopath],
   [mastermind.id, mastermind],
   [pit_hag.id, pit_hag],
   [poisoner.id, poisoner],
   [scarlet_woman.id, scarlet_woman],
   [shaman.id, shaman],
+  ["shaman", shaman],
   [spy.id, spy],
   [witch.id, witch],
   [marionette.id, marionette],
@@ -319,12 +331,15 @@ export const roleRegistry: Map<string, RoleDefinition> = new Map([
   [fang_gu.id, fang_gu],
   [hadesia.id, hadesia],
   [imp.id, imp],
+  [lil_monsta.id, lil_monsta],
   [no_dashii.id, no_dashii],
+  [ojo.id, ojo],
   [po.id, po],
   [pukka.id, pukka],
   [shabaloth.id, shabaloth],
   [vigormortis.id, vigormortis],
   [vortox.id, vortox],
+  [yaggababble.id, yaggababble],
   [zombuul.id, zombuul],
   [legion.id, legion],
   [riot.id, riot],

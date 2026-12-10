@@ -7,6 +7,7 @@ import {
   typeLabels,
 } from "../../../../app/data";
 import { showAlert } from "../../../utils/nativeDialogShim";
+import { isExperimentalRole } from "../../../utils/roleSelectionPool";
 import { ModalWrapper } from "../../modals/ModalWrapper";
 
 interface CustomScriptBuilderModalProps {
@@ -126,6 +127,12 @@ export function CustomScriptBuilderModal({
   const [selectedFabledIds, setSelectedFabledIds] = useState<Set<string>>(
     new Set()
   );
+  /**
+   * 2026-12-10 C-4：实验性 / 自撰扩充角色默认不进自建剧本候选池，
+   * 避免常规随机抽角误抽半成品。开关打开后仍可手动挑选，
+   * 不硬改 hidden（图鉴与 e2e/orphan 点击流需要它们仍在 roles 中）。
+   */
+  const [showExperimental, setShowExperimental] = useState(false);
 
   const builderRoles = useMemo(() => {
     // ⚠️ 2026-10-12 缺口补齐 G3：排除 fabled（传奇角色）。
@@ -134,8 +141,13 @@ export function CustomScriptBuilderModal({
     //   展示，但绝不可作为座位角色候选（validateComposition 对 fabled
     //   无桶位，选了也无意义；且同 id 双入口会污染配比统计）。
     //   契约由 fabled_traveler_data.test.ts 锁定。
-    return roles.filter((r) => !r.hidden && r.type !== "fabled");
-  }, []);
+    return roles.filter(
+      (r) =>
+        !r.hidden &&
+        r.type !== "fabled" &&
+        (showExperimental || !isExperimentalRole(r))
+    );
+  }, [showExperimental]);
 
   const filteredRolesBySearch = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -340,6 +352,15 @@ export function CustomScriptBuilderModal({
           <p className="text-xs sm:text-sm text-purple-200">
             ✨ 从全部角色库中自由挑选角色，跨剧本自由混搭并直接开局
           </p>
+          <label className="flex items-center gap-2 text-[11px] text-amber-200/90 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showExperimental}
+              onChange={(e) => setShowExperimental(e.target.checked)}
+              className="accent-amber-500"
+            />
+            显示实验性扩展角色
+          </label>
           <button
             type="button"
             onClick={handleExport}

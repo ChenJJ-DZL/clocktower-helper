@@ -14,7 +14,7 @@
  * 行为级用例直连 production 的 createSnapshotFromState（而非自拼对象），
  * 避免上一轮「假绿」教训。
  */
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { beforeAll, describe, expect, it } from "vitest";
 import { FABLED_ROLES } from "../../../app/data";
@@ -48,6 +48,18 @@ const INTENTIONALLY_OMITTED: readonly string[] = [
 
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(GameProvider, null, children);
+
+describe("setWinResult + setWinReason 原子性", () => {
+  it("连续调用不得用旧 ref 覆盖刚写入的胜方（圣徒/善良双子终局）", () => {
+    const { result } = renderHook(() => useGameState(), { wrapper });
+    act(() => {
+      result.current.setWinResult("evil");
+      result.current.setWinReason("圣徒被处决");
+    });
+    expect(result.current.winResult).toBe("evil");
+    expect(result.current.winReason).toBe("圣徒被处决");
+  });
+});
 
 beforeAll(() => {
   // jsdom 缺失的布局 API 桩（同 fabled_traveler_l3_ui.test.tsx）

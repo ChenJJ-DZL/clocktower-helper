@@ -71,7 +71,7 @@ const NAME: Record<string, string> = {
   godfather: "教父",
   assassin: "刺客",
   devils_advocate: "魔鬼代言人",
-  no_dashii: "诺-达",
+  no_dashii: "诺-达鲺",
   fang_gu: "方古",
   pukka: "普卡",
   washerwoman: "洗衣妇",
@@ -90,11 +90,22 @@ const NAME: Record<string, string> = {
   baron: "男爵",
   imp: "小恶魔",
   zombuul: "僵怖",
+  chambermaid: "侍女",
+  sage: "贤者",
+  klutz: "呆瓜",
 };
 
 const HM_ROSTER = [
-  "balloonist", "mathematician", "clockmaker", "seamstress", "juggler",
-  "philosopher", "artist", "town_crier", "courtier", "choir_boy",
+  "balloonist",
+  "mathematician",
+  "clockmaker",
+  "seamstress",
+  "juggler",
+  "philosopher",
+  "artist",
+  "town_crier",
+  "courtier",
+  "choir_boy",
   // 👑 国王：**不在** `app/data.ts::haunted_manor.roleIds` 里（刻意如此 —— 见下方说明），
   //    但发牌结果**允许**出现它：官方【唱诗男孩】标记 `[+国王]`
   //    ⇒ 设置阶段把国王加入并替换掉一名其他镇民
@@ -104,28 +115,75 @@ const HM_ROSTER = [
   //      写进去会允许**随机发出「没有唱诗男孩的国王」**（另有护栏
   //      `death_trigger_contract ⑬` 守着这件事）。
   "king",
-  "mutant", "barber", "fool", "saint", "witch", "godfather", "assassin",
-  "devils_advocate", "no_dashii", "fang_gu", "pukka",
+  "mutant",
+  "barber",
+  "fool",
+  "saint",
+  "witch",
+  "godfather",
+  "assassin",
+  "devils_advocate",
+  "no_dashii",
+  "fang_gu",
+  "pukka",
 ];
+// 2026-12-10 W0-4：官方《No Greater Joy》11 角色 Teensyville 版
 const HP_ROSTER = [
-  "washerwoman", "investigator", "chef", "librarian", "empath",
-  "fortune_teller", "monk", "ravenkeeper", "butler", "drunk", "recluse",
-  "poisoner", "scarlet_woman", "baron", "imp", "zombuul",
+  "clockmaker",
+  "investigator",
+  "empath",
+  "chambermaid",
+  "artist",
+  "sage",
+  "drunk",
+  "klutz",
+  "scarlet_woman",
+  "baron",
+  "imp",
 ];
 /** 阵营真值（独立于 app/data 的硬编码，防止「两边一起改」） */
 const TYPE: Record<string, string> = {
-  balloonist: "townsfolk", mathematician: "townsfolk", clockmaker: "townsfolk",
-  seamstress: "townsfolk", town_crier: "townsfolk", juggler: "townsfolk",
-  philosopher: "townsfolk", artist: "townsfolk", courtier: "townsfolk",
-  choir_boy: "townsfolk", king: "townsfolk", mutant: "outsider", barber: "outsider",
-  fool: "townsfolk", saint: "outsider", witch: "minion", godfather: "minion",
-  assassin: "minion", devils_advocate: "minion", no_dashii: "demon",
-  fang_gu: "demon", pukka: "demon", washerwoman: "townsfolk",
-  investigator: "townsfolk", chef: "townsfolk", librarian: "townsfolk",
-  empath: "townsfolk", fortune_teller: "townsfolk", monk: "townsfolk",
-  ravenkeeper: "townsfolk", butler: "outsider", drunk: "outsider",
-  recluse: "outsider", poisoner: "minion", scarlet_woman: "minion",
-  baron: "minion", imp: "demon", zombuul: "demon",
+  balloonist: "townsfolk",
+  mathematician: "townsfolk",
+  clockmaker: "townsfolk",
+  seamstress: "townsfolk",
+  town_crier: "townsfolk",
+  juggler: "townsfolk",
+  philosopher: "townsfolk",
+  artist: "townsfolk",
+  courtier: "townsfolk",
+  choir_boy: "townsfolk",
+  king: "townsfolk",
+  mutant: "outsider",
+  barber: "outsider",
+  fool: "townsfolk",
+  saint: "outsider",
+  witch: "minion",
+  godfather: "minion",
+  assassin: "minion",
+  devils_advocate: "minion",
+  no_dashii: "demon",
+  fang_gu: "demon",
+  pukka: "demon",
+  washerwoman: "townsfolk",
+  investigator: "townsfolk",
+  chef: "townsfolk",
+  librarian: "townsfolk",
+  empath: "townsfolk",
+  fortune_teller: "townsfolk",
+  monk: "townsfolk",
+  ravenkeeper: "townsfolk",
+  butler: "outsider",
+  drunk: "outsider",
+  recluse: "outsider",
+  poisoner: "minion",
+  scarlet_woman: "minion",
+  baron: "minion",
+  imp: "demon",
+  zombuul: "demon",
+  chambermaid: "townsfolk",
+  sage: "townsfolk",
+  klutz: "outsider",
 };
 /**
  * ⛔ 原常量 `SEVEN = {5,0,1,1}` 已删除（2026-10-23）——
@@ -174,8 +232,15 @@ async function rerollUntil(
   maxTries = 80
 ): Promise<string> {
   const read = async () =>
-    (await dialog(page).innerText().catch(() => "")).replace(/\s+/g, "");
-  const reroll = page.locator("button").filter({ hasText: /换一批|刷新/ }).first();
+    (
+      await dialog(page)
+        .innerText()
+        .catch(() => "")
+    ).replace(/\s+/g, "");
+  const reroll = page
+    .locator("button")
+    .filter({ hasText: /换一批|刷新/ })
+    .first();
   let text = await read();
   for (let i = 0; i < maxTries; i++) {
     if (cond(text)) return text;
@@ -226,7 +291,10 @@ function armedStates(snap: any) {
 /** 快照里的阵营配额 */
 function campCounts(snap: any) {
   const out: Record<string, number> = {
-    townsfolk: 0, outsider: 0, minion: 0, demon: 0,
+    townsfolk: 0,
+    outsider: 0,
+    minion: 0,
+    demon: 0,
   };
   for (const s of seatsOf(snap)) {
     const t = String(s.role?.type ?? "");
@@ -251,6 +319,26 @@ function campCounts(snap: any) {
  *   这才是「发牌与人数预设一致」的真正判据；具体 T/O 拆分由 `setupComposition` 负责，
  *   它有自己的单测与 `plan:scenes` 配比断言，不需要 e2e 再抄一份。
  */
+function expectPlayerQuota(
+  counts: Record<string, number>,
+  players: number,
+  label: string
+) {
+  expect(Number(counts.demon), `${label}：恶魔必须恰好 1`).toBe(1);
+  expect(Number(counts.minion), `${label}：爪牙必须恰好 1`).toBe(1);
+  expect(
+    Number(counts.townsfolk) + Number(counts.outsider),
+    `${label}：善良（镇民+外来者）必须恰好 ${players - 2}`
+  ).toBe(players - 2);
+  expect(
+    Number(counts.townsfolk) +
+      Number(counts.outsider) +
+      Number(counts.minion) +
+      Number(counts.demon),
+    `${label}：四个阵营之和必须恰好 ${players}（少于 ${players} 说明有座位的 role.type 丢了）`
+  ).toBe(players);
+}
+
 function expectSevenQuota(counts: Record<string, number>, label: string) {
   expect(Number(counts.demon), `${label}：恶魔必须恰好 1`).toBe(1);
   expect(Number(counts.minion), `${label}：爪牙必须恰好 1`).toBe(1);
@@ -281,10 +369,10 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
     //    ⚠️ 不能用「第 1 个带 ✓ 的卡」去推座位号 —— 角色卡是按阵营分组的，
     //       ✓ 卡的顺序与座位序无关（踩过：断言座位 1，实际取消的是别的座位）。
     const seatText = async (i: number) =>
-      ((await page
-        .locator(`[data-seat-id="${i}"]`)
-        .first()
-        .textContent()) ?? "").replace(/\s+/g, " ");
+      (
+        (await page.locator(`[data-seat-id="${i}"]`).first().textContent()) ??
+        ""
+      ).replace(/\s+/g, " ");
     // 座位节点（SeatNode）里的文本 = 座位号 + 角色名；空座时只有座位号。
     // ⚠️ 这里**不能**断言「含『空』字」——座位圆圈从不渲染「空」字，
     //    那样 `not.toContain("空")` 恒真 = 假过（踩过）。
@@ -294,7 +382,10 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
     ).toBeGreaterThanOrEqual(7);
     /** 撤销前的 ✓ 角色卡总数（用于**增量**断言，见下方说明） */
     const chipSel = "button[data-role-id]";
-    const checkedBefore = await page.locator(chipSel).filter({ hasText: /✓/ }).count();
+    const checkedBefore = await page
+      .locator(chipSel)
+      .filter({ hasText: /✓/ })
+      .count();
     const takenChip = page
       .locator("button[data-role-id]")
       .filter({ hasText: /✓/ })
@@ -321,7 +412,6 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
       `❌ ${seatNo} 号座位本该显示【${chipRoleName}】，实际 DOM 显示「${before0}」`
     ).toContain(chipRoleName);
 
-
     /**
      * ⭐ 撤销动作：点击**已落座的角色卡**（`onClick` → `handleSeatClick(该座位)`）
      *
@@ -344,7 +434,10 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
      *   ⚠️ `seatText` 是 **async 且接收座位序号**（它自己做 locator）——
      *      切勿把 `textContent()` 的结果传进去（会得到 Promise，`.includes` 报 TypeError）。
      */
-    const checkedAfter = await page.locator(chipSel).filter({ hasText: /✓/ }).count();
+    const checkedAfter = await page
+      .locator(chipSel)
+      .filter({ hasText: /✓/ })
+      .count();
     let lastSeatText = await seatText(seatNo - 1);
     const __deadline = Date.now() + 8_000;
     while (lastSeatText.includes(chipRoleName) && Date.now() < __deadline) {
@@ -380,15 +473,25 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
     expect(
       checkedAfter,
       "❌ 撤销后 ✓ 角色卡数量没有减少（应恰好 -1；" +
-        "撤销前 " + checkedBefore + " → 撤销后 " + checkedAfter + "）"
+        "撤销前 " +
+        checkedBefore +
+        " → 撤销后 " +
+        checkedAfter +
+        "）"
     ).toBe(checkedBefore - 1);
 
     // 重新随机落座，继续做入夜断言
     await page.getByText("⚡ 快速开始").first().click({ timeout: 15_000 });
-    await page.getByText("7人", { exact: false }).first().click({ timeout: 15_000 });
+    await page
+      .getByText("7人", { exact: false })
+      .first()
+      .click({ timeout: 15_000 });
     await page.waitForTimeout(300);
     const snap = await dealAndEnterNight(page);
-    expect(snap, "❌ 入夜后 localStorage 里没有快照 —— 状态没被持久化").not.toBeNull();
+    expect(
+      snap,
+      "❌ 入夜后 localStorage 里没有快照 —— 状态没被持久化"
+    ).not.toBeNull();
 
     const got = seatsOf(snap).map((s: any) => s.role?.id);
     expect(got.length, "❌ 座位数应为 7").toBe(7);
@@ -435,11 +538,17 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
       ["firstNight", "night", "dusk", "day"].includes(phase),
       `❌ gamePhase="${phase}" —— 入夜后阶段没有推进`
     ).toBe(true);
-    expect(Number(snap?.nightCount ?? 0), "❌ nightCount 必须 ≥ 1").toBeGreaterThanOrEqual(1);
+    expect(
+      Number(snap?.nightCount ?? 0),
+      "❌ nightCount 必须 ≥ 1"
+    ).toBeGreaterThanOrEqual(1);
 
     // ⭐ 判据1「能唤醒」：读真实页面渲染的唤醒队列
     const queue: string[] = await readNightQueue(page, 20_000);
-    expect(queue.length, "❌ 夜间行动顺序为空 —— 没有任何角色被唤醒").toBeGreaterThan(0);
+    expect(
+      queue.length,
+      "❌ 夜间行动顺序为空 —— 没有任何角色被唤醒"
+    ).toBeGreaterThan(0);
     const queueText = queue.join("\n");
 
     expect(
@@ -478,9 +587,15 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
       `❌ 夜间推进未到白天（返回 ${result}；已排除选角色型夜步，不应熔断）`
     ).toBe("day");
 
-    const after = await waitForSnapshot(page, (s) => s?.gamePhase === "day", 15_000);
+    const after = await waitForSnapshot(
+      page,
+      (s) => s?.gamePhase === "day",
+      15_000
+    );
     expect(after, "❌ 进入白天后快照仍不可读").not.toBeNull();
-    expect(after?.gamePhase, "❌ gamePhase 仍是夜间 —— 只有 UI 变了").toBe("day");
+    expect(after?.gamePhase, "❌ gamePhase 仍是夜间 —— 只有 UI 变了").toBe(
+      "day"
+    );
 
     const armed = armedStates(after);
     // ⭐ 凶宅魅影三个恶魔（普卡/方古/诺-达）首夜都不杀人 ⇒ 首夜结束必无死亡
@@ -498,7 +613,9 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
     ).toBe(1);
 
     for (const s of seatsOf(after)) {
-      expect(typeof s.isDead, `❌ ${s.id + 1}号 isDead 不是布尔`).toBe("boolean");
+      expect(typeof s.isDead, `❌ ${s.id + 1}号 isDead 不是布尔`).toBe(
+        "boolean"
+      );
       if (s.statusEffects !== undefined) {
         expect(
           Array.isArray(s.statusEffects),
@@ -511,25 +628,30 @@ test.describe("L4 · 凶宅魅影：真实点击流必须产生真实状态", ()
 
 // ══════════════════════════════════════════════════════════════════════
 test.describe("L4 · 无上愉悦：第二剧本必须可独立跑通", () => {
-  test("④ 无上愉悦 7 人局入夜 ⇒ 快照落库 · 全部本剧本角色 · 队列含投毒者", async ({
+  test("④ 无上愉悦 7 人局入夜 ⇒ 快照落库 · 全部本剧本 11 角色 · 队列含钟表匠", async ({
     page,
   }) => {
     await resetToHome(page);
     await openCountModal(page, HP, 7);
-    // 爪牙固定要投毒者（首夜第 30 位，必选 1 人）⇒ 才能断言 poisoned 落库
-    const preview = await rerollUntil(page, (t) => t.includes(NAME.poisoner));
+    // 2026-12-10 W0-4：旧 16 角池已收敛为官方 11 角，首夜信息位改为钟表匠
+    const preview = await rerollUntil(page, (t) => t.includes(NAME.clockmaker));
     expect(
-      preview.includes(NAME.poisoner),
-      `❌ 重抽 80 次仍未抽到【投毒者】：${preview.slice(-200)}`
+      preview.includes(NAME.clockmaker),
+      `❌ 重抽 80 次仍未抽到【钟表匠】：${preview.slice(-200)}`
     ).toBe(true);
 
     const snap = await dealAndEnterNight(page);
     expect(snap, "❌ 无上愉悦入夜后快照不可读").not.toBeNull();
 
     const unassigned = seatsOf(snap).filter((s: any) => !s.role?.id);
-    expect(unassigned.length, "❌ 有座位没有 role.id（UI 显示已分配 ≠ 状态落库）").toBe(0);
     expect(
-      ["firstNight", "night", "dusk", "day"].includes(String(snap?.gamePhase ?? "")),
+      unassigned.length,
+      "❌ 有座位没有 role.id（UI 显示已分配 ≠ 状态落库）"
+    ).toBe(0);
+    expect(
+      ["firstNight", "night", "dusk", "day"].includes(
+        String(snap?.gamePhase ?? "")
+      ),
       `❌ 无上愉悦 gamePhase="${snap?.gamePhase}" 未推进`
     ).toBe(true);
 
@@ -540,51 +662,59 @@ test.describe("L4 · 无上愉悦：第二剧本必须可独立跑通", () => {
         `❌ 无上愉悦发出了不属于本剧本的角色：${id}（全部：${JSON.stringify(got)}）`
       ).toBe(true);
     }
-    expectSevenQuota(campCounts(snap), "无上愉悦 7 人局配额");
+    expectPlayerQuota(campCounts(snap), 7, "无上愉悦 7 人局配额");
 
     const queue = await readNightQueue(page, 20_000);
     expect(queue.length, "❌ 无上愉悦夜间队列为空").toBeGreaterThan(0);
     const queueText = queue.join("\n");
     expect(
       queueText,
-      `❌ 首夜应唤醒【投毒者】\n队列：${queueText.slice(0, 400)}`
-    ).toContain(NAME.poisoner);
+      `❌ 首夜应唤醒【钟表匠】\n队列：${queueText.slice(0, 400)}`
+    ).toContain(NAME.clockmaker);
     // 首夜必有的两个系统步骤
     expect(queueText, "❌ 首夜队列缺少「爪牙互认」步骤").toContain("爪牙互认");
     expect(queueText, "❌ 首夜队列缺少「恶魔互认」步骤").toContain("恶魔互认");
   });
 
-  test("⑤ 推进整夜 ⇒ 白天 · 首夜零死亡 · 投毒者的 poisoned 状态真的落库", async ({
+  test("⑤ 推进整夜 ⇒ 白天 · 首夜零死亡 · 全部座位角色仍在本剧本 11 角池", async ({
     page,
   }) => {
     await resetToHome(page);
     await openCountModal(page, HP, 7);
-    const preview = await rerollUntil(page, (t) => t.includes(NAME.poisoner));
+    const preview = await rerollUntil(page, (t) => t.includes(NAME.clockmaker));
     expect(
-      preview.includes(NAME.poisoner),
-      `❌ 重抽 80 次仍未抽到【投毒者】：${preview.slice(-200)}`
+      preview.includes(NAME.clockmaker),
+      `❌ 重抽 80 次仍未抽到【钟表匠】：${preview.slice(-200)}`
     ).toBe(true);
 
     await dealAndEnterNight(page);
     const result = await advanceNightFast(page);
     expect(result, `❌ 无上愉悦夜间推进未到白天（返回 ${result}）`).toBe("day");
 
-    const after = await waitForSnapshot(page, (s) => s?.gamePhase === "day", 15_000);
+    const after = await waitForSnapshot(
+      page,
+      (s) => s?.gamePhase === "day",
+      15_000
+    );
     expect(after, "❌ 进入白天后快照仍不可读").not.toBeNull();
-    expect(after?.gamePhase, "❌ gamePhase 仍是夜间 —— 只有 UI 变了").toBe("day");
+    expect(after?.gamePhase, "❌ gamePhase 仍是夜间 —— 只有 UI 变了").toBe(
+      "day"
+    );
 
     const armed = armedStates(after);
-    // 无上愉悦两个恶魔（小恶魔 otherNightPriority=45 / 僵怖 46）首夜都不行动
+    // 无上愉悦唯一恶魔小恶魔首夜不行动 ⇒ 首夜必零死亡
     expect(
       armed.dead,
       `❌ 首夜不应有人死亡（恶魔首夜不行动），实际 ${armed.dead} 人`
     ).toBe(0);
-    expect(
-      armed.poisoned,
-      `❌ 投毒者选完目标后，快照里应恰好 1 个座位带 statusEffects.poisoned，实际 ${armed.poisoned}`
-    ).toBe(1);
     for (const s of seatsOf(after)) {
-      expect(typeof s.isDead, `❌ ${s.id + 1}号 isDead 不是布尔`).toBe("boolean");
+      expect(typeof s.isDead, `❌ ${s.id + 1}号 isDead 不是布尔`).toBe(
+        "boolean"
+      );
+      expect(
+        HP_ROSTER.includes(s.role?.id),
+        `❌ 无上愉悦发出了不属于 11 角池的角色：${s.role?.id}`
+      ).toBe(true);
     }
   });
 
@@ -603,7 +733,11 @@ test.describe("L4 · 无上愉悦：第二剧本必须可独立跑通", () => {
     await dealAndEnterNight(page);
     const r1 = await advanceNightFast(page);
     expect(r1, `❌ 首夜推进未到白天（返回 ${r1}）`).toBe("day");
-    const day1 = await waitForSnapshot(page, (s) => s?.gamePhase === "day", 15_000);
+    const day1 = await waitForSnapshot(
+      page,
+      (s) => s?.gamePhase === "day",
+      15_000
+    );
     expect(day1, "❌ 白天快照不可读").not.toBeNull();
     expect(armedStates(day1).dead, "❌ 首夜结束后不应有死亡").toBe(0);
 
@@ -628,7 +762,10 @@ test.describe("L4 · 无上愉悦：第二剧本必须可独立跑通", () => {
       20_000
     );
     expect(day2, "❌ 第 2 天快照不可读").not.toBeNull();
-    expect(Number(day2?.nightCount ?? 0), "❌ nightCount 未推进到 2").toBeGreaterThanOrEqual(2);
+    expect(
+      Number(day2?.nightCount ?? 0),
+      "❌ nightCount 未推进到 2"
+    ).toBeGreaterThanOrEqual(2);
 
     // ⭐⭐ L4 最深的一条：小恶魔点了确认 ⇒ 快照里真的有人 isDead
     const armed = armedStates(day2);
@@ -658,7 +795,7 @@ test.describe("L4 · 无上愉悦：第二剧本必须可独立跑通", () => {
       );
       expect(
         armed.dead,
-        `❌ 第 2 夜死亡人数不应超过 1（保护只影响「是否被杀」）`
+        "❌ 第 2 夜死亡人数不应超过 1（保护只影响「是否被杀」）"
       ).toBeLessThanOrEqual(1);
     } else {
       expect(
@@ -690,7 +827,11 @@ test.describe("L4 · 快照完整性（与角色无关的结构契约）", () =>
     await openCountModal(page, HM, 7);
     await dealAndEnterNight(page);
 
-    const first = await waitForSnapshot(page, (s) => seatsOf(s).length === 7, 20_000);
+    const first = await waitForSnapshot(
+      page,
+      (s) => seatsOf(s).length === 7,
+      20_000
+    );
     expect(first, "❌ 凶宅魅影快照不可读").not.toBeNull();
     expect(seatsOf(first).length, "❌ 座位数应为 7").toBe(7);
 
@@ -698,14 +839,23 @@ test.describe("L4 · 快照完整性（与角色无关的结构契约）", () =>
     await page.reload({ waitUntil: "domcontentloaded" });
     const second = await readSnapshot(page);
     expect(second, "❌ 刷新后快照丢失 —— 状态只存在内存里").not.toBeNull();
-    expect(seatsOf(second).length, "❌ 刷新后座位数变了").toBe(seatsOf(first).length);
+    expect(seatsOf(second).length, "❌ 刷新后座位数变了").toBe(
+      seatsOf(first).length
+    );
 
     const rolesBefore = seatsOf(first).map((s: any) => s.role?.id);
     const rolesAfter = seatsOf(second).map((s: any) => s.role?.id);
-    expect(rolesAfter, "❌ 刷新后角色分配变了 —— 持久化不完整").toEqual(rolesBefore);
+    expect(rolesAfter, "❌ 刷新后角色分配变了 —— 持久化不完整").toEqual(
+      rolesBefore
+    );
     for (const s of seatsOf(second)) {
-      expect(s.role?.type, `❌ 刷新后 ${s.id + 1}号 的 role.type 丢失`).toBeTruthy();
-      expect(typeof s.isDead, `❌ 刷新后 ${s.id + 1}号 isDead 不是布尔`).toBe("boolean");
+      expect(
+        s.role?.type,
+        `❌ 刷新后 ${s.id + 1}号 的 role.type 丢失`
+      ).toBeTruthy();
+      expect(typeof s.isDead, `❌ 刷新后 ${s.id + 1}号 isDead 不是布尔`).toBe(
+        "boolean"
+      );
     }
     expectSevenQuota(campCounts(second), "刷新后配额");
   });

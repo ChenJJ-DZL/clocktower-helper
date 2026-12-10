@@ -24,38 +24,86 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { roles, scripts, TRAVELER_ROLES } from "../../../app/data";
 import { ENGINE_CONFIG } from "../../hooks/useNightEngine";
+import { initializeAbilityRegistry } from "../../roles/new_engine/abilityRegistry";
+import type { AdapterFlags } from "./harness/scriptMatrix";
 import {
   collectScriptMatrix,
   findCell,
-  printMatrixSummary,
-  writeMatrixReport,
   type MutateCtx,
+  printMatrixSummary,
   type ScriptMatrixConfig,
+  writeMatrixReport,
 } from "./harness/scriptMatrix";
-import type { AdapterFlags } from "./harness/scriptMatrix";
-import { initializeAbilityRegistry } from "../../roles/new_engine/abilityRegistry";
 
 /* ───────────────── 孤儿花名册（来源：temp/orphan_inventory.ts 实测盘点） ───────────────── */
 
 const ORPHAN_ROSTER = {
   townsfolk: [
-    "astrologer", "saint_townsfolk", "bard", "miner", "professor_female",
-    "monk_female", "missionary", "alchemist", "magician", "half_ogre",
-    "banshee", "villager", "princess", "priestess", "knight", "steward",
-    "conjurer", "pilgrim", "noble", "amnesiac", "engineer", "fisherman",
-    "ranger", "atheist", "cannibal", "king",
+    "astrologer",
+    "saint_townsfolk",
+    "bard",
+    "miner",
+    "professor_female",
+    "monk_female",
+    "missionary",
+    "alchemist",
+    "magician",
+    "half_ogre",
+    "banshee",
+    "villager",
+    "princess",
+    "priestess",
+    "knight",
+    "steward",
+    "conjurer",
+    "pilgrim",
+    "noble",
+    "amnesiac",
+    "engineer",
+    "fisherman",
+    "ranger",
+    "atheist",
+    "cannibal",
+    "king",
   ],
   outsider: [
-    "qutler", "acrobat", "damsel", "golem", "puzzlemaster",
-    "zealot", "hatter", "ogre", "heretic", "hermit",
+    "qutler",
+    "acrobat",
+    "damsel",
+    "golem",
+    "puzzlemaster",
+    "zealot",
+    "hatter",
+    "ogre",
+    "heretic",
+    "hermit",
   ],
   minion: [
-    "widow", "organ_grinder", "boffin", "fearmonger", "wizard", "xaan",
-    "wraith", "vizier", "boomdandy", "summoner", "harpy", "psychopath", "shaman",
+    "widow",
+    "organ_grinder",
+    "boffin",
+    "fearmonger",
+    "wizard",
+    "xaan",
+    "wraith",
+    "vizier",
+    "boomdandy",
+    "summoner",
+    "harpy",
+    "psychopath",
+    "shaman",
   ],
   demon: [
-    "leech", "hadesia", "riot", "lord_of_typhon", "kazali",
-    "lloam", "saint_demon", "titus", "leviathan", "liz",
+    "leech",
+    "hadesia",
+    "riot",
+    "lord_of_typhon",
+    "kazali",
+    "lloam",
+    "saint_demon",
+    "titus",
+    "leviathan",
+    "liz",
   ],
 } as const;
 
@@ -65,8 +113,14 @@ const TRAVELER_FABLED_IDS = [
   // traveler（官方 15 个，来自 TRAVELER_ROLES）
   ...TRAVELER_ROLES.map((r) => r.id),
   // fabled（8；sentinel/spirit_of_ivory 同 id 双定义，去重后 6 个新 id）
-  "sentinel", "spirit_of_ivory",
-  "revolutionary", "doomsayer", "fibbin", "hells_librarian", "buddhist", "angel",
+  "sentinel",
+  "spirit_of_ivory",
+  "revolutionary",
+  "doomsayer",
+  "fibbin",
+  "hells_librarian",
+  "buddhist",
+  "angel",
 ];
 
 /** 已知无新引擎 ability 文件的孤儿（2026-10-08 盘点）——显式台账，不许静默 */
@@ -166,7 +220,8 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
         id: "orphan_audit",
         name: "孤儿角色审计（自定义剧本池）",
         difficulty: "审计",
-        description: "测试内动态注册的宿主剧本，承载孤儿角色的夜序与 adapter 采集。",
+        description:
+          "测试内动态注册的宿主剧本，承载孤儿角色的夜序与 adapter 采集。",
         roleIds: [
           ...ORPHAN_ROSTER.townsfolk.filter((id) => id !== "king"),
           ...ORPHAN_ROSTER.outsider,
@@ -204,8 +259,7 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
       `存在硬错误：${withAnomaly
         .slice(0, 12)
         .map(
-          (c) =>
-            `${c.roleId}/${c.night}夜/${c.state}: ${c.anomalies.join(",")}`
+          (c) => `${c.roleId}/${c.night}夜/${c.state}: ${c.anomalies.join(",")}`
         )
         .join(" | ")}`
     ).toBe(0);
@@ -220,7 +274,9 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
    * 归入 deviations（带 reason），不判红 —— 由「昨夜处决」等状态覆盖其唤醒路径。
    */
   it("⭐ 注册-唤醒推导一致性：注册表预期 vs 实际队列（偏差必须可解释）", () => {
-    const entries = new Map(ENGINE_CONFIG.fullNightOrder.map((e) => [e.roleId, e]));
+    const entries = new Map(
+      ENGINE_CONFIG.fullNightOrder.map((e) => [e.roleId, e])
+    );
     const deviations: string[] = [];
 
     for (const roleId of [
@@ -239,7 +295,11 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
 
       if (!entry) {
         // 注册表无条目：三夜都不该被自身能力唤醒
-        for (const [n, v] of [["n1", b.n1], ["n2", b.n2], ["n3", b.n3]] as const) {
+        for (const [n, v] of [
+          ["n1", b.n1],
+          ["n2", b.n2],
+          ["n3", b.n3],
+        ] as const) {
           if (v)
             deviations.push(
               `${roleId}: 注册表无 NightOrderEntry，但 ${n} 被自身能力唤醒（幽灵节点？）`
@@ -250,7 +310,11 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
 
       if (entry.deathTriggered) {
         // 死亡触发型：常态三夜都不该被自身能力唤醒
-        for (const [n, v] of [["n1", b.n1], ["n2", b.n2], ["n3", b.n3]] as const) {
+        for (const [n, v] of [
+          ["n1", b.n1],
+          ["n2", b.n2],
+          ["n3", b.n3],
+        ] as const) {
           if (v)
             deviations.push(
               `${roleId}: deathTriggered 角色常态 ${n} 被唤醒（门控失效？）`
@@ -297,45 +361,48 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
   it("⭐⭐ 官方预期唤醒表：实际唤醒夜必须与官方裁定一致（独立事实源）", () => {
     const OFFICIAL_WAKE_EXPECT: Record<string, number[]> = {
       // ── townsfolk ──
-      astrologer: [1, 2, 3],      // 官方「每个夜晚」（无*）；ability 头注「首夜不行动」为错误自注
-      missionary: [1, 2, 3],      // 官方「每个夜晚，你要选择一名玩家」（无*）
-      professor_female: [2, 3],   // 复活需先有死者（首夜无死可复），与男版教授同构
-      priestess: [1, 2, 3],       // 官方「每个夜晚」（无*）
-      amnesiac: [1, 2, 3],        // 说书人自定义能力，夜间线索/确认弹性
-      engineer: [1, 2, 3],        // 每局一次，夜晚选择改角色
-      ranger: [1, 2, 3],          // 每局一次，夜晚选择（孤儿审计已补节点）
-      king: [1, 2, 3],            // 官方「每个夜晚，如果死亡数≥存活数」（条件由说书人现场判）
-      alchemist: [1],             // 官方「首夜获得爪牙能力」
+      astrologer: [1, 2, 3], // 官方「每个夜晚」（无*）；ability 头注「首夜不行动」为错误自注
+      missionary: [1, 2, 3], // 官方「每个夜晚，你要选择一名玩家」（无*）
+      professor_female: [2, 3], // 复活需先有死者（首夜无死可复），与男版教授同构
+      priestess: [1, 2, 3], // 官方「每个夜晚」（无*）
+      amnesiac: [1, 2, 3], // 说书人自定义能力，夜间线索/确认弹性
+      engineer: [1, 2, 3], // 每局一次，夜晚选择改角色
+      ranger: [1, 2, 3], // 每局一次，夜晚选择（孤儿审计已补节点）
+      king: [1, 2, 3], // 官方「每个夜晚，如果死亡数≥存活数」（条件由说书人现场判）
+      alchemist: [1], // 官方「首夜获得爪牙能力」
       knight: [1],
       steward: [1],
       noble: [1],
       pilgrim: [1],
-      half_ogre: [2, 3],          // 官方「每个夜晚*」
+      half_ogre: [2, 3], // 官方「每个夜晚*」
       // ── outsider ──
-      qutler: [1, 2, 3],          // 官方「每个夜晚，选择主人」（无*）
-      acrobat: [2, 3],            // 官方「每个夜晚*」
-      ogre: [1],                  // 官方「在你的首个夜晚」
+      qutler: [1, 2, 3], // 官方「每个夜晚，选择主人」（无*）
+      acrobat: [2, 3], // 官方「每个夜晚*」
+      ogre: [1], // 官方「在你的首个夜晚」
       // ── minion ──
-      organ_grinder: [1, 2, 3],   // 官方运作：「每个夜晚，唤醒街头风琴手点头或摇头」（无*）
-      fearmonger: [1, 2, 3],      // 官方「每个夜晚」（无*）
-      wraith: [1, 2, 3],          // 跟随邪恶唤醒（邪恶首夜互认 → 含首夜）
-      summoner: [1, 2, 3],        // n1 伪装 / n3 选择；n2 入队由 preCheck 拦（第三夜限制）
-      harpy: [1, 2, 3],           // 官方「每个夜晚」（无*）
-      widow: [1],                 // 官方「在你的首个夜晚，查看魔典并选玩家中毒」
-      boffin: [1],                // 首夜说书人告知恶魔获得的能力
-      vizier: [1],                // 首夜公开展示维齐尔（说书人操作型节点）
+      organ_grinder: [1, 2, 3], // 官方运作：「每个夜晚，唤醒街头风琴手点头或摇头」（无*）
+      fearmonger: [1, 2, 3], // 官方「每个夜晚」（无*）
+      wraith: [1, 2, 3], // 跟随邪恶唤醒（邪恶首夜互认 → 含首夜）
+      summoner: [1, 2, 3], // n1 伪装 / n3 选择；n2 入队由 preCheck 拦（第三夜限制）
+      harpy: [1, 2, 3], // 官方「每个夜晚」（无*）
+      widow: [1], // 官方「在你的首个夜晚，查看魔典并选玩家中毒」
+      boffin: [1], // 首夜说书人告知恶魔获得的能力
+      vizier: [1], // 首夜公开展示维齐尔（说书人操作型节点）
+      shaman: [1], // 官方「在你的首个夜晚，你会得知一个关键词」
       // ── demon ──
-      leech: [1, 2, 3],           // 首夜必须寄生 + 每夜*
-      kazali: [1, 2, 3],          // n1 指定爪牙 + 每夜*杀
-      lord_of_typhon: [2, 3],     // 官方「每个夜晚*」
+      leech: [1, 2, 3], // 首夜必须寄生 + 每夜*
+      kazali: [1, 2, 3], // n1 指定爪牙 + 每夜*杀
+      lord_of_typhon: [2, 3], // 官方「每个夜晚*」
       hadesia: [2, 3],
-      lloam: [2, 3],              // 夜晚中毒玩家死亡（自动，每夜）
+      lloam: [2, 3], // 夜晚中毒玩家死亡（自动，每夜）
       titus: [2, 3],
       liz: [2, 3],
       // 未列出者 = 官方无常规夜间节点（纯被动/白天/死亡触发/继承型）→ 预期 []
     };
 
-    const entries = new Map(ENGINE_CONFIG.fullNightOrder.map((e) => [e.roleId, e]));
+    const entries = new Map(
+      ENGINE_CONFIG.fullNightOrder.map((e) => [e.roleId, e])
+    );
     const deviations: string[] = [];
     for (const roleId of [
       ...ORPHAN_ROSTER.townsfolk,
@@ -350,9 +417,13 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
       const missing = expected.filter((n) => !actual.includes(n));
       const extra = actual.filter((n: any) => !expected.includes(n));
       if (missing.length)
-        deviations.push(`${roleId}: 官方应唤醒 ${missing.join("/")}夜，实际未唤醒`);
+        deviations.push(
+          `${roleId}: 官方应唤醒 ${missing.join("/")}夜，实际未唤醒`
+        );
       if (extra.length)
-        deviations.push(`${roleId}: 官方无 ${extra.join("/")}夜节点，实际却唤醒（杜撰或优先级误设）`);
+        deviations.push(
+          `${roleId}: 官方无 ${extra.join("/")}夜节点，实际却唤醒（杜撰或优先级误设）`
+        );
     }
     expect(
       deviations,
@@ -361,9 +432,10 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
     ).toEqual([]);
   });
 
-
   it("已知无 ability 文件的孤儿（monk_female / saint_demon）：显式台账，不许有夜序节点", () => {
-    const entries = new Map(ENGINE_CONFIG.fullNightOrder.map((e) => [e.roleId, e]));
+    const entries = new Map(
+      ENGINE_CONFIG.fullNightOrder.map((e) => [e.roleId, e])
+    );
     for (const id of KNOWN_NO_ABILITY_FILE) {
       expect(
         entries.has(id),
@@ -422,10 +494,28 @@ describe("孤儿角色审计 · 自定义剧本场景（84 孤儿 / 常规 59 �
     );
     const ids = new Set(generatedRoleWakeTemplates.map((t) => t.id));
     const ORPHAN_WAKE_IDS = [
-      "astrologer", "professor_female", "alchemist", "magician", "amnesiac",
-      "king", "qutler", "acrobat", "damsel", "organ_grinder", "fearmonger",
-      "wizard", "xaan", "wraith", "summoner", "harpy", "lord_of_typhon",
-      "kazali", "lloam", "titus", "leviathan", "liz",
+      "astrologer",
+      "professor_female",
+      "alchemist",
+      "magician",
+      "amnesiac",
+      "king",
+      "qutler",
+      "acrobat",
+      "damsel",
+      "organ_grinder",
+      "fearmonger",
+      "wizard",
+      "xaan",
+      "wraith",
+      "summoner",
+      "harpy",
+      "lord_of_typhon",
+      "kazali",
+      "lloam",
+      "titus",
+      "leviathan",
+      "liz",
     ];
     const missing = ORPHAN_WAKE_IDS.filter((id) => !ids.has(`role.${id}.wake`));
     expect(

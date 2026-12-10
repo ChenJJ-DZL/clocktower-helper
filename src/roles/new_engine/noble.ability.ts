@@ -28,7 +28,8 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat || seat.isDead)
+    return { ...ctx, aborted: true, abortReason: "已死亡" };
   const effects =
     seat.statusEffects ?? ctx.snapshot.statusEffects?.[seat.id] ?? [];
   return {
@@ -92,11 +93,7 @@ export function getNobleCandidates(seats: any[], selfSeatId: number) {
     if (s.role?.id === "spy") {
       return s.registerAsGood !== false && s.registerAsEvil !== true;
     }
-    return (
-      s.role &&
-      (isSeatTownsfolkOrOutsider(s)) &&
-      !s.isEvilConverted
-    );
+    return s.role && isSeatTownsfolkOrOutsider(s) && !s.isEvilConverted;
   });
 
   return { pool, evilCandidates, goodCandidates };
@@ -153,7 +150,10 @@ export function selectNobleTrio(
   } else {
     const shuffledEvil = shuffleWith(evilCandidates, rng);
     const shuffledGood = shuffleWith(goodCandidates, rng);
-    chosen = shuffleWith([shuffledEvil[0], shuffledGood[0], shuffledGood[1]], rng);
+    chosen = shuffleWith(
+      [shuffledEvil[0], shuffledGood[0], shuffledGood[1]],
+      rng
+    );
   }
 
   return chosen;
@@ -168,9 +168,7 @@ const calculate = async (
         (ctx.snapshot as any).vortoxWorld ??
         (ctx.snapshot as any).isVortoxWorld
     ) ||
-    ctx.snapshot.seats.some(
-      (s: any) => s.role?.id === "vortox" && !s.isDead
-    );
+    ctx.snapshot.seats.some((s: any) => s.role?.id === "vortox" && !s.isDead);
 
   const isCorrupted =
     Boolean(ctx.meta.isPoisoned) ||
@@ -199,7 +197,7 @@ const calculate = async (
         seat2: chosen[1]?.id ?? 0,
         seat3: chosen[2]?.id ?? 0,
       },
-      isCorrupted: ctx.meta.isPoisoned,
+      isCorrupted,
     },
   };
 };
@@ -230,7 +228,7 @@ const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as NobleInfo | undefined;
-  if (!r?.seat1) return ctx;
+  if (!r || r.seat1 == null || r.seat2 == null || r.seat3 == null) return ctx;
   const tag = ctx.meta.isCorrupted ? "【受干扰】" : "";
   const log = `[Noble]${tag} 得知三名玩家中含一名邪恶: ${r.seat1 + 1}号, ${r.seat2 + 1}号, ${r.seat3 + 1}号`;
   console.log(log);

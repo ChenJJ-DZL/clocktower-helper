@@ -7,6 +7,7 @@
 
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
@@ -25,7 +26,7 @@ export const missionaryAbility = createRoleAbility({
   firstNightOnly: false,
   wakePromptId: "role.missionary.wake",
   targetConfig: { min: 1, max: 1, allowSelf: false, allowDead: false },
-  preCheck: [],
+  preCheck: [commonPreCheckAlive],
   calculate: [
     async (ctx) => {
       const { targetIds, snapshot } = ctx;

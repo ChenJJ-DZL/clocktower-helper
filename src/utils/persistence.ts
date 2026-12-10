@@ -5,6 +5,7 @@ import type { Script } from "../../app/data";
 import type { GameRecord, GameSnapshot } from "../types/game";
 import { TRAVELER_MAX } from "./fabledLock";
 import { applyCharadePermanentDrunk } from "./charadeSetup";
+import { inferWinnerFromReason } from "./winReasonInference";
 
 const STORAGE_KEY = "clocktower_game_records";
 const SNAPSHOT_KEY = "clocktower_current_snapshot";
@@ -138,6 +139,11 @@ export function createSnapshotFromState(
           history: [],
         }))
       : historySource;
+  const effectiveWinResult =
+    state.winResult ??
+    (state.gamePhase === "gameOver"
+      ? inferWinnerFromReason(state.winReason)
+      : null);
   return {
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
     gamePhase: state.gamePhase,
@@ -191,7 +197,7 @@ export function createSnapshotFromState(
     seats: safeJsonClone(state.seats),
     initialSeats: safeJsonClone(state.initialSeats),
     victorySnapshot: safeJsonClone(state.victorySnapshot),
-    winResult: state.winResult,
+    winResult: effectiveWinResult,
     winReason: state.winReason,
     mayorRedirectTarget: state.mayorRedirectTarget,
     damselGuessed: state.damselGuessed,

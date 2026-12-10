@@ -23,6 +23,7 @@ import { isSeatMinionOrDemon, isSeatTraveler } from "../utils/seatAlignment";
 import { isSeatAlive } from "../utils/seatAlive";
 import { hasTwilightPhase } from "../utils/travelerDusk";
 import { unifiedEventBus } from "../utils/unifiedEventBus";
+import { isVortoxWorldActive } from "../utils/vortoxWorld";
 
 /**
  * 🔧 跨角色状态时序修复（W8.14.13）：清除"次日黄昏"类临时标记并同步重置布尔。
@@ -365,9 +366,20 @@ export function useGameFlow(): UseGameFlowResult {
         };
       }
       if (s.role?.id === "cerenovus") {
+        /**
+         * ⚠️ 夜晚行动会经 `markAbilityUsed` 往 statusDetails 写
+         *   `${roleId} 一次性能力已用`。洗脑师的「疯狂洗脑」是**每个白天**的
+         *   判定入口（`day.maxUses = 1` 是每天一次，不是每局一次），
+         *   若不清掉这条夜晚标记，控制台会把入口渲染成「已使用」
+         *   ⇒ 说书人无法点开判定 ⇒ 门禁永远无法解除、白天进不了黄昏。
+         */
+        const cleanedDetails = (seatModified.statusDetails || []).filter(
+          (d) => typeof d !== "string" || !d.includes("cerenovus 一次性能力已用")
+        );
         seatModified = {
           ...seatModified,
           hasUsedDayAbility: targetDied ? true : false,
+          statusDetails: cleanedDetails,
         };
       }
       // 畸形秀演员：与洗脑师同构 —— 每个白天可重新进行一次【疯狂仲裁】。
@@ -546,6 +558,30 @@ export function useGameFlow(): UseGameFlowResult {
         return;
       }
 
+      /**
+       * 官方【涡流】：「每个白天，如果没有人被处决，邪恶阵营获胜。」
+       * 白天结束（进入黄昏）是这条规则的结算时点；若漏判，整局会卡在黄昏/夜晚。
+       * ⚠️ 主谋额外白天期间常规判胜全部停火，交由主谋链路单独结算。
+       */
+      if (
+        !hasExecutedToday &&
+        !state.winResult &&
+        !state.mastermindFinalDay?.active &&
+        isVortoxWorldActive(seats)
+      ) {
+        dispatch(
+          gameActions.addLog({
+            day: nightCount,
+            phase: "day",
+            message: "☠️ 涡流：今日无人被处决：邪恶阵营获胜！",
+          })
+        );
+        dispatch(gameActions.setWinResult("evil", "涡流：今日无人被处决"));
+        dispatch(gameActions.setGamePhase("gameOver"));
+        dispatch(gameActions.setModal({ type: "GAME_OVER", data: null }));
+        return;
+      }
+
       if (hasExecutedToday) {
         // 今日已有处决，直接进入夜晚
         console.log("[handleDayEndTransition] 今日已有处决，直接进入夜晚");
@@ -568,6 +604,9 @@ export function useGameFlow(): UseGameFlowResult {
       startNight,
       state.hasExecutedThisDay,
       state.cerenovusTarget,
+      state.winResult,
+      state.mastermindFinalDay,
+      nightCount,
       seats,
       dispatch,
       clearExpiredNightEffects,

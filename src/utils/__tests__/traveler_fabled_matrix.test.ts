@@ -1,11 +1,11 @@
 /**
- * traveler_fabled_matrix.test.ts —— X04「旅行者 15 + 传奇 14」矩阵测试
+ * traveler_fabled_matrix.test.ts —— X04「旅行者 18 + 传奇 14」矩阵测试
  * ==================================================================
  * 定位：纯 vitest 规则/数据契约层（**不写 E2E**）。
  *   · UI 可达性由既有 `e2e/twilight_traveler.spec.ts`、
  *     `e2e/regression/fabled_traveler_flow.spec.ts` 覆盖，本文件不重复。
  *   · 本文件只锁两件事：
- *     ① 旅行者（traveler）15 人的**槽位 / 阵营 / 处决命名空间**契约；
+ *     ① 旅行者（traveler）18 人的**槽位 / 阵营 / 处决命名空间**契约；
  *     ② 传奇（fabled）14 人的**数据完整 + 不入夜序 + 不占旅行者槽**契约。
  *
  * 参考实现：
@@ -19,11 +19,12 @@
  *   ⇒ 处决记录用**负数命名空间** `travelerExecutedId(i) = -(i+1)`（-1..-4），
  *     永不与座位 id（≥ 0）冲突。
  */
-import * as path from "node:path";
+
 import { readFileSync } from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { FABLED_ROLES, TRAVELER_ROLES } from "../../../app/data";
 import type { Role } from "../../../app/data";
+import { FABLED_ROLES, TRAVELER_ROLES } from "../../../app/data";
 import { roleHasNightAction } from "../dynamicQueueGenerator";
 import {
   hasTravelerRole,
@@ -93,9 +94,14 @@ function expectTravelerContract(id: string) {
   // 2 + 5：槽位 id / 处决 id 往返一致 + 负数命名空间
   for (let i = 0; i < 4; i++) {
     const slotId = travelerSlotId(i);
-    expect(slotId, `${id} 槽位 id 必须为负数（不与座位 id 冲突）`).toBeLessThan(0);
+    expect(slotId, `${id} 槽位 id 必须为负数（不与座位 id 冲突）`).toBeLessThan(
+      0
+    );
     expect(travelerIndexOfSlotId(slotId), `${id} 槽位往返`).toBe(i);
-    expect(travelerIndexOfExecutedId(travelerExecutedId(i)), `${id} 处决往返`).toBe(i);
+    expect(
+      travelerIndexOfExecutedId(travelerExecutedId(i)),
+      `${id} 处决往返`
+    ).toBe(i);
   }
 
   // 3：在场旅行者列表
@@ -141,7 +147,7 @@ function expectFabledContract(id: string) {
   ).toBe(false);
 }
 
-describe("X04 旅行者 15 人：槽位/阵营/处决命名空间契约", () => {
+describe("X04 旅行者 18 人（15 基础 + 3 实验）：槽位/阵营/处决命名空间契约", () => {
   it("X04-T-01 官员：槽位/阵营/处决命名空间契约", () => {
     expectTravelerContract("bureaucrat");
   });
@@ -201,6 +207,18 @@ describe("X04 旅行者 15 人：槽位/阵营/处决命名空间契约", () => 
   it("X04-T-15 主教：槽位/阵营/处决命名空间契约", () => {
     expectTravelerContract("bishop");
   });
+
+  it("X04-T-16 黑帮：槽位/阵营/处决命名空间契约", () => {
+    expectTravelerContract("gangster");
+  });
+
+  it("X04-T-17 笑匠：槽位/阵营/处决命名空间契约", () => {
+    expectTravelerContract("cacklejack");
+  });
+
+  it("X04-T-18 侏儒：槽位/阵营/处决命名空间契约", () => {
+    expectTravelerContract("gnome");
+  });
 });
 
 describe("X04 旅行者真实规则专项", () => {
@@ -214,13 +232,15 @@ describe("X04 旅行者真实规则专项", () => {
     // 无枪手 ⇒ 不可射击
     expect(travelerGunslingerCanShoot(none, justVoted, 1)).toBe(false);
     // 有枪手但目标不在 justVotedSeatIds ⇒ 不可射击
-    expect(travelerGunslingerCanShoot(withGunslinger, justVoted, 2)).toBe(false);
+    expect(travelerGunslingerCanShoot(withGunslinger, justVoted, 2)).toBe(
+      false
+    );
     // 有枪手且目标在 justVotedSeatIds ⇒ 可射击
     expect(travelerGunslingerCanShoot(withGunslinger, justVoted, 3)).toBe(true);
     // 候选目标清单 = justVotedSeatIds 原样
-    expect(travelerGunslingerEligibleTargets(withGunslinger, justVoted)).toEqual(
-      justVoted
-    );
+    expect(
+      travelerGunslingerEligibleTargets(withGunslinger, justVoted)
+    ).toEqual(justVoted);
   });
 
   it("X04-T-16 替罪羊：同阵营才可代刑（邪恶替罪羊同样成立）", () => {
@@ -345,14 +365,12 @@ describe("X04 摆渡人专项：最后一天语义 + reducer 静态护栏", () =
 
     // ⭐ 静态护栏：防止有人删掉 GameContext 里的 FERRYMAN_LAST_DAY 分支。
     //   比「能跑」更能挡住回归 —— 分支一删，能力即静默失效。
-    const ctxPath = path.resolve(
-      __dirname,
-      "../../contexts/GameContext.tsx"
-    );
+    const ctxPath = path.resolve(__dirname, "../../contexts/GameContext.tsx");
     const ctxSrc = readFileSync(ctxPath, "utf8");
-    expect(ctxSrc, "GameContext.tsx 缺少 FERRYMAN_LAST_DAY reducer 分支").toMatch(
-      /case\s+["']FERRYMAN_LAST_DAY["']/
-    );
+    expect(
+      ctxSrc,
+      "GameContext.tsx 缺少 FERRYMAN_LAST_DAY reducer 分支"
+    ).toMatch(/case\s+["']FERRYMAN_LAST_DAY["']/);
     expect(
       ctxSrc,
       "GameContext.tsx 缺少 ferrymanLastDayResolved 落库字段"

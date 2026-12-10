@@ -91,8 +91,9 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:36-0!canonical and time
 
     dialog: (playerSeatId: number, _isFirstNight: boolean) => {
       return {
-        wake: `唤醒${playerSeatId + 1}号玩家（气球驾驶员）。`,
-        instruction: "请执行行动",
+        wake: `唤醒${playerSeatId + 1}号玩家（气球驾驶员），告知他一名与上个夜晚得知的玩家角色类型不同的玩家。`,
+        instruction:
+          "指向一名符合条件的玩家（可活可死、可善可邪；受干扰时可给同类型）",
         close: "",
       };
     },

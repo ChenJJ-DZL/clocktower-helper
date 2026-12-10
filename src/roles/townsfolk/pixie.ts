@@ -1,4 +1,6 @@
 import type { RoleDefinition } from "../../types/roleDefinition";
+import { isDialogInfoCorrupted } from "../../utils/nightDialogCorruption";
+import { computePixieRoleForSeat } from "../new_engine/pixie.ability";
 
 /**
  * 小精灵 (Pixie)
@@ -21,36 +23,30 @@ export const pixie: RoleDefinition = {
       count: { min: 0, max: 0 },
     },
     dialog: (playerSeatId, _isFirstNight, context) => {
-      const { seats, isActorDisabledByPoisonOrDrunk = () => false } = context;
+      const { seats, nightCount } = context;
       const selfSeat = seats.find((s) => s.id === playerSeatId);
-      const isDisabled =
-        selfSeat &&
-        typeof isActorDisabledByPoisonOrDrunk === "function" &&
-        isActorDisabledByPoisonOrDrunk(selfSeat);
+      const isDisabled = isDialogInfoCorrupted(seats, playerSeatId, context);
       const seatNo = playerSeatId + 1;
 
-      // 提取已记录的疯狂角色或动态计算
       const recordedRole =
         (selfSeat as any)?.pixieMadnessRoleName ||
         (selfSeat as any)?.pixieTargetRole;
 
-      let targetRoleName = recordedRole;
-      if (!targetRoleName) {
-        const inPlayTownsfolk = seats.filter(
-          (s) => s.role?.type === "townsfolk" && s.id !== playerSeatId
-        );
-        if (isDisabled) {
-          targetRoleName = "洗衣妇";
-        } else if (inPlayTownsfolk.length > 0) {
-          targetRoleName = inPlayTownsfolk[0]?.role?.name || "未知角色";
-        } else {
-          targetRoleName = "厨师";
-        }
-      }
+      const targetRoleName =
+        recordedRole ||
+        computePixieRoleForSeat(
+          seats,
+          playerSeatId,
+          nightCount ?? 1,
+          !isDisabled,
+          (context as any).selectedScript?.roles ?? []
+        ).name;
 
       return {
         wake: `唤醒${seatNo}号【小精灵】，展示角色标记告知其【${targetRoleName}】在场。小精灵不知道具体座位号；需"疯狂"地证明自己是该角色，当该玩家死亡时小精灵获得其能力。`,
-        instruction: `展示【${targetRoleName}】角色标记`,
+        instruction: isDisabled
+          ? `受干扰状态，展示【${targetRoleName}】角色标记`
+          : `展示【${targetRoleName}】角色标记`,
         close: "让小精灵闭眼入睡",
       };
     },

@@ -291,7 +291,7 @@ const steps = [
      * ⚠️ 依赖外部 dev server（同其它 E2E 步，见 playwright.config 不用 webServer 的原因）。
      */
     id: "orphan",
-    title: "孤儿角色点击流（58 个 · 自建剧本）",
+    title: "孤儿角色点击流（65 个 · 自建剧本）",
     status: "ready",
     cmd: NPX,
     args: [
@@ -303,7 +303,7 @@ const steps = [
       "--reporter=line",
     ],
     env: { NODE_OPTIONS: "" },
-    desc: "58 个剧本外角色各自真实点击流：role.id / type / 座位数 / 发牌 全对上",
+    desc: "65 个剧本外角色各自真实点击流：role.id / type / 座位数 / 发牌 全对上",
     needsServer: true,
     timeoutMs: 60 * 60 * 1000,
   },

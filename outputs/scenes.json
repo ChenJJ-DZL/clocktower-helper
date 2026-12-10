@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-10-22T18:08:04.469Z",
+  "generatedAt": "2026-12-10T04:17:56.716Z",
   "method": "roleIds ← app/data.ts；配比 ← STANDARD_COMPOSITIONS + 角色自带修正（男爵/方古/亡骨魔）；独立复算校验",
   "totals": {
     "scenes": 27,
-    "rolePairs": 191,
-    "coveredPairs": 191,
+    "rolePairs": 186,
+    "coveredPairs": 186,
     "coverage": 1,
     "nonDealablePairs": []
   },
   "warnings": [
     "无名之墓 G1: 修正需 4 外来者，池仅 3 ⇒ 钳制（预期运行时告警）",
     "无名之墓 G2: 修正需 4 外来者，池仅 3 ⇒ 钳制（预期运行时告警）",
-    "无上愉悦 G2: 修正需 4 外来者，池仅 3 ⇒ 钳制（预期运行时告警）"
+    "无上愉悦 G2: 修正需 3 外来者，池仅 2 ⇒ 钳制（预期运行时告警）"
   ],
   "scripts": [
     {
@@ -716,7 +716,7 @@
             },
             {
               "id": "no_dashii",
-              "name": "诺-达",
+              "name": "诺-达鲺",
               "type": "demon"
             }
           ],
@@ -1223,25 +1223,25 @@
       "script": "无上愉悦",
       "scriptId": "high_pleasure",
       "pool": {
-        "townsfolk": 8,
-        "outsider": 3,
-        "minion": 3,
-        "demon": 2
+        "townsfolk": 6,
+        "outsider": 2,
+        "minion": 2,
+        "demon": 1
       },
       "travelerOrFabled": [],
       "games": [
         {
-          "players": 12,
+          "players": 8,
           "counts": {
-            "townsfolk": 7,
-            "outsider": 2,
-            "minion": 2,
+            "townsfolk": 5,
+            "outsider": 1,
+            "minion": 1,
             "demon": 1
           },
           "seats": [
             {
-              "id": "washerwoman",
-              "name": "洗衣妇",
+              "id": "clockmaker",
+              "name": "钟表匠",
               "type": "townsfolk"
             },
             {
@@ -1250,44 +1250,24 @@
               "type": "townsfolk"
             },
             {
-              "id": "chef",
-              "name": "厨师",
-              "type": "townsfolk"
-            },
-            {
-              "id": "librarian",
-              "name": "图书管理员",
-              "type": "townsfolk"
-            },
-            {
               "id": "empath",
               "name": "共情者",
               "type": "townsfolk"
             },
             {
-              "id": "fortune_teller",
-              "name": "占卜师",
+              "id": "chambermaid",
+              "name": "侍女",
               "type": "townsfolk"
             },
             {
-              "id": "monk",
-              "name": "僧侣",
+              "id": "artist",
+              "name": "艺术家",
               "type": "townsfolk"
-            },
-            {
-              "id": "butler",
-              "name": "管家",
-              "type": "outsider"
             },
             {
               "id": "drunk",
               "name": "酒鬼",
               "type": "outsider"
-            },
-            {
-              "id": "poisoner",
-              "name": "投毒者",
-              "type": "minion"
             },
             {
               "id": "scarlet_woman",
@@ -1304,52 +1284,27 @@
           "seed": 92016
         },
         {
-          "players": 12,
+          "players": 6,
           "counts": {
-            "townsfolk": 6,
-            "outsider": 3,
-            "minion": 2,
+            "townsfolk": 2,
+            "outsider": 2,
+            "minion": 1,
             "demon": 1
           },
           "seats": [
             {
-              "id": "ravenkeeper",
-              "name": "守鸦人",
+              "id": "sage",
+              "name": "贤者",
               "type": "townsfolk"
             },
             {
-              "id": "washerwoman",
-              "name": "洗衣妇",
+              "id": "clockmaker",
+              "name": "钟表匠",
               "type": "townsfolk"
             },
             {
-              "id": "investigator",
-              "name": "调查员",
-              "type": "townsfolk"
-            },
-            {
-              "id": "chef",
-              "name": "厨师",
-              "type": "townsfolk"
-            },
-            {
-              "id": "librarian",
-              "name": "图书管理员",
-              "type": "townsfolk"
-            },
-            {
-              "id": "empath",
-              "name": "共情者",
-              "type": "townsfolk"
-            },
-            {
-              "id": "recluse",
-              "name": "陌客",
-              "type": "outsider"
-            },
-            {
-              "id": "butler",
-              "name": "管家",
+              "id": "klutz",
+              "name": "呆瓜",
               "type": "outsider"
             },
             {
@@ -1363,13 +1318,8 @@
               "type": "minion"
             },
             {
-              "id": "poisoner",
-              "name": "投毒者",
-              "type": "minion"
-            },
-            {
-              "id": "zombuul",
-              "name": "僵怖",
+              "id": "imp",
+              "name": "小恶魔",
               "type": "demon"
             }
           ],
@@ -1470,7 +1420,7 @@
             },
             {
               "id": "no_dashii",
-              "name": "诺-达",
+              "name": "诺-达鲺",
               "type": "demon"
             }
           ],
@@ -1833,7 +1783,7 @@
             },
             {
               "id": "no_dashii",
-              "name": "诺-达",
+              "name": "诺-达鲺",
               "type": "demon"
             }
           ],

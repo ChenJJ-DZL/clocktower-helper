@@ -53,6 +53,8 @@ export async function ensureRoleDocsLoaded(): Promise<Record<string, string> | n
 const ROLE_DOC_ALIASES: Record<string, string> = {
   坑道巫婆: "麻脸巫婆",
   "诺-达": "诺-达鲺",
+  // 2026-12-10 W0-5：官方实验恶魔 Ojo 的官方中文译名为「奥赫」，本地沿用「奥乔」。
+  奥乔: "奥赫",
   /** 性别变体（`app/data.ts` 里为同一规则的男女两版，官方文本只有一版） */
   "教授（女）": "教授",
   "僧侣（女）": "僧侣",

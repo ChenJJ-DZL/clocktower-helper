@@ -40,7 +40,10 @@
  *       - text（博学者/解谜大师/艺术家…）：给出中性兜底文案（绝不复用真值）。
  */
 
-import { createDeterministicRandom, nightInfoSeed } from "../roles/core/deterministicRandom";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../roles/core/deterministicRandom";
 import { CHEF_FAKE_MAX } from "../roles/new_engine/chef.ability";
 
 export type CorruptedInfoKind = "number" | "boolean" | "targets" | "text";
@@ -147,6 +150,9 @@ export const ENGINE_SELF_FAKING_ROLE_IDS: ReadonlySet<string> = new Set([
   "shugenja",
   "high_priestess",
   "huntsman",
+  "pilgrim",
+  "priestess",
+  "steward",
   // 指控型（假目标必指善良）
   "bounty_hunter",
 ]);
@@ -155,7 +161,9 @@ export const ENGINE_SELF_FAKING_ROLE_IDS: ReadonlySet<string> = new Set([
  * 该角色受干扰时是否由**引擎自产假值**（UI 脱敏层必须跳过二次替换）。
  * 显式声明 `playerInfoAlreadyMasked` 优先于静态名单（引擎按次声明）。
  */
-export function isEngineSelfFakingRole(roleId: string | null | undefined): boolean {
+export function isEngineSelfFakingRole(
+  roleId: string | null | undefined
+): boolean {
   return !!roleId && ENGINE_SELF_FAKING_ROLE_IDS.has(roleId);
 }
 
@@ -191,7 +199,9 @@ export function shouldUiRemaskForCorruption(input: {
  */
 let storytellerOverrideSnapshot: Record<string, unknown> = {};
 
-export function setStorytellerInfoOverrides(next: Record<string, unknown>): void {
+export function setStorytellerInfoOverrides(
+  next: Record<string, unknown>
+): void {
   storytellerOverrideSnapshot = { ...next };
 }
 
@@ -283,7 +293,9 @@ export function shiftSeatNumbers(
   rng: () => number,
   keepNumbers: number[] = []
 ): string {
-  const numbers = extractSeatNumbers(text).filter((n) => !keepNumbers.includes(n));
+  const numbers = extractSeatNumbers(text).filter(
+    (n) => !keepNumbers.includes(n)
+  );
   if (numbers.length === 0) return text;
   const pool = (candidateSeatIds ?? []).map((id) => id + 1);
   const used = new Set<number>(keepNumbers);
@@ -324,7 +336,10 @@ export function rewriteTextWithFakeValue(
     if (!t) return text;
     const escapedT = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // 只替换"独立数字"（避免把座位号里的数字也换掉，如 "3号"→ 保留）
-    return text.replace(new RegExp(`(?<![0-9号])${escapedT}(?![0-9号])`, "g"), f);
+    return text.replace(
+      new RegExp(`(?<![0-9号])${escapedT}(?![0-9号])`, "g"),
+      f
+    );
   }
   if (kind === "boolean") {
     const fake = Boolean(fakeValue);
@@ -438,12 +453,13 @@ export function buildCorruptedInfoMask(
       rng
     );
   } else if (kind === "boolean") {
-    fakeValue = !Boolean(input.trueValue);
+    fakeValue = !input.trueValue;
   } else if (kind === "targets") {
     fakeValue = pickFakeTargets(
       Array.isArray(input.trueValue) ? (input.trueValue as number[]) : [],
       input.candidateSeatIds ?? [],
-      input.targetCount ?? (Array.isArray(input.trueValue) ? input.trueValue.length : 1),
+      input.targetCount ??
+        (Array.isArray(input.trueValue) ? input.trueValue.length : 1),
       rng
     );
   } else {
@@ -517,7 +533,12 @@ export function collectInfoTargets(
 ): number[] {
   const out: number[] = [];
   const push = (v: unknown) => {
-    if (typeof v === "number" && Number.isFinite(v) && v >= 0 && !out.includes(v)) {
+    if (
+      typeof v === "number" &&
+      Number.isFinite(v) &&
+      v >= 0 &&
+      !out.includes(v)
+    ) {
       out.push(v);
     }
   };
@@ -529,7 +550,8 @@ export function collectInfoTargets(
     push(o.seat2);
     if (typeof o.targetId === "number") push(o.targetId);
   };
-  if (Array.isArray(meta?.abilityResult)) (meta.abilityResult as unknown[]).forEach(push);
+  if (Array.isArray(meta?.abilityResult))
+    (meta.abilityResult as unknown[]).forEach(push);
   fromObject(displayInfo);
   if (meta && typeof meta === "object") {
     Object.values(meta).forEach(fromObject);

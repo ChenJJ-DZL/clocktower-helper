@@ -108,15 +108,12 @@ export function computeSetupComposition(
   input: BaronAdjustmentInput
 ): SetupCompositionResult {
   // ① 基础配比：官方标准表；人数不在表内时按比例估算并告警（不静默）
-  const base =
-    STANDARD_COMPOSITIONS[playerCount] ??
-    // 非常规人数（<5 或 >15，如自定义局）：按比例估算，但必须告警
-    {
-      townsfolk: Math.max(1, playerCount - 3),
-      outsider: playerCount >= 9 ? 2 : playerCount >= 6 ? 1 : 0,
-      minion: playerCount >= 13 ? 3 : playerCount >= 10 ? 2 : 1,
-      demon: 1,
-    };
+  const base = STANDARD_COMPOSITIONS[playerCount] ?? { // 非常规人数（<5 或 >15，如自定义局）：按比例估算，但必须告警
+    townsfolk: Math.max(1, playerCount - 3),
+    outsider: playerCount >= 9 ? 2 : playerCount >= 6 ? 1 : 0,
+    minion: playerCount >= 13 ? 3 : playerCount >= 10 ? 2 : 1,
+    demon: 1,
+  };
 
   const warnings: string[] = [];
   if (!STANDARD_COMPOSITIONS[playerCount]) {
@@ -142,13 +139,19 @@ export function computeSetupComposition(
   // 气球驾驶员（恶魔）：说书人自选 0 / +1，默认 0
   if (inPlay.has("balloonist")) delta += input.balloonistAdjustment ?? 0;
 
+  /**
+   * 🍼 小怪宝（Lil' Monsta）：官方 `[+1 爪牙]` —— 多一名爪牙、少一名镇民。
+   *   只影响 minion/townsfolk 拆分，不改变外来者修正链。
+   */
+  const minionCount = base.minion + (inPlay.has("lil_monsta") ? 1 : 0);
+
   // ③ 钳制：
   //    上限 a = 外来者池大小（不传则不按池钳制）
   //    上限 b = 至少留 1 名镇民（playerCount - 外来者 - 爪牙 - 恶魔 >= 1）
   const pool = input.availableOutsiderPool;
   const maxByTownsfolkFloor = Math.max(
     0,
-    playerCount - base.minion - base.demon - 1
+    playerCount - minionCount - base.demon - 1
   );
   const upperBound =
     pool === undefined
@@ -162,12 +165,12 @@ export function computeSetupComposition(
   // ④ 镇民：配比总和必须等于人数（外来者每多一个，镇民就少一个）
   const townsfolk = Math.max(
     0,
-    playerCount - outsider - base.minion - base.demon
+    playerCount - outsider - minionCount - base.demon
   );
   const counts: RoleCounts = {
     townsfolk,
     outsider,
-    minion: base.minion,
+    minion: minionCount,
     demon: base.demon,
   };
 
@@ -184,15 +187,13 @@ export function computeSetupComposition(
       reasons.push(`外来者池只有 ${pool} 个可用角色`);
     }
     if (desiredOutsider > maxByTownsfolkFloor) {
-      reasons.push(
-        `至少要保留 1 名镇民（外来者上限 ${maxByTownsfolkFloor}）`
-      );
+      reasons.push(`至少要保留 1 名镇民（外来者上限 ${maxByTownsfolkFloor}）`);
     }
     warnings.push(
       `配比被钳制：期望外来者 ${desiredOutsider} 名，实际 ${outsider} 名` +
         `（期望修正 ${signed(delta)}，实际修正 ${signed(realizedDelta)}）。` +
         `原因：${reasons.join("；") || "超出可配范围"}。` +
-        `请补充外来者角色或改用其他爪牙。`
+        "请补充外来者角色或改用其他爪牙。"
     );
   }
 
@@ -208,7 +209,7 @@ export function computeSetupComposition(
     warnings.push(
       `男爵在场，但外来者池不足：希望 +${baronDesired}，实际仅 +${baronAddedOutsiders}` +
         `（可用池 ${pool ?? "未知"}，基础已用 ${base.outsider}）。` +
-        `请补充外来者角色或改用其他爪牙。`
+        "请补充外来者角色或改用其他爪牙。"
     );
   }
 

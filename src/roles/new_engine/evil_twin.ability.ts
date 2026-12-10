@@ -23,6 +23,12 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   if (!seat || seat.isDead) {
     return { ...ctx, aborted: true, abortReason: "邪恶双子已死亡" };
   }
+  if (
+    ctx.snapshot?.gamePhase === "night" ||
+    (ctx.snapshot?.nightCount ?? 1) > 1
+  ) {
+    return { ...ctx, aborted: true, abortReason: "镜像双子仅在首个夜晚互知" };
+  }
   return ctx;
 };
 

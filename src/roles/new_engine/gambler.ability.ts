@@ -9,10 +9,26 @@ import {
   createRoleAbility,
 } from "../core/roleAbility.types";
 
-// 前置校验：赌徒在夜晚行动
+// 前置校验：赌徒必须存活（或保有死后能力）且首夜不行动
 const preCheckNightly = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const { snapshot, actionNode } = context;
+  const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
+  if (!seat || (seat.isDead && !(seat as any).hasAbilityEvenDead)) {
+    return {
+      ...context,
+      aborted: true,
+      abortReason: "赌徒已死亡，无法使用能力",
+    };
+  }
+  if (snapshot.nightCount === 1 || snapshot.gamePhase === "firstNight") {
+    return {
+      ...context,
+      aborted: true,
+      abortReason: "赌徒首夜不行动",
+    };
+  }
   return { ...context, meta: { ...context.meta, isNightly: true } };
 };
 
@@ -61,7 +77,9 @@ const calculateResult = async (
   // 检查赌徒是否受到茶艺师或旅店老板等免死保护
   const gamblerSeat = snapshot.seats.find((s) => s.id === gamblerSeatId);
   const isProtected =
-    (gamblerSeat?.statusEffects ?? []).some((e: any) => e.type === "protected") ||
+    (gamblerSeat?.statusEffects ?? []).some(
+      (e: any) => e.type === "protected"
+    ) ||
     (gamblerSeat as any)?.isProtected === true ||
     (gamblerSeatId != null &&
       snapshot.seats.some((s) => s.role?.id === "tea_lady") &&
@@ -81,7 +99,9 @@ const calculateResult = async (
       roles.find((x) => x.id === guessedRoleId)?.name ?? rawGuess ?? "未知",
     /** 展示用中文名（不要再输出英文 roleId） */
     actualRole:
-      targetSeat.role?.name ?? roles.find((x) => x.id === targetRole)?.name ?? "未知",
+      targetSeat.role?.name ??
+      roles.find((x) => x.id === targetRole)?.name ??
+      "未知",
     /** 真实角色 id（判定/日志用） */
     actualRoleId: targetRole,
     isGuessCorrect,
@@ -177,6 +197,7 @@ export const gamblerAbility = createRoleAbility({
   firstNightPriority: null,
   otherNightPriority: 21,
   firstNightOnly: false,
+  otherNightOnly: true,
   wakePromptId: "role.gambler.wake",
   targetConfig: {
     min: 1,
@@ -192,8 +213,15 @@ export const gamblerAbility = createRoleAbility({
       const { meta } = context;
       const result = meta.abilityResult;
       const log = result.shouldDie
-        ? `赌徒（${result.gamblerSeatId + 1}号）猜测${result.targetId + 1}号是【${result.guessedRoleName}】，但实际是【${result.actualRole}】，猜错死亡！`
+        ? `赌徒（${result.gamblerSeatId + 1}号）猜测${result.targetId + 1}号是【${result.guessedRoleName}】，实际是【${result.actualRole}】，猜错死亡！`
         : `赌徒（${result.gamblerSeatId + 1}号）猜测${result.targetId + 1}号是【${result.guessedRoleName}】，猜对了！`;
+      // 🔒 玩家可见结果文案不泄漏目标真实角色
+      const playerSafeLog =
+        result.isProtected && !result.isGuessCorrect
+          ? `赌徒（${result.gamblerSeatId + 1}号）猜测${result.targetId + 1}号是【${result.guessedRoleName}】，猜错（受保护存活）。`
+          : result.shouldDie
+            ? `赌徒（${result.gamblerSeatId + 1}号）猜测${result.targetId + 1}号是【${result.guessedRoleName}】，猜错！`
+            : `赌徒（${result.gamblerSeatId + 1}号）猜测${result.targetId + 1}号是【${result.guessedRoleName}】，猜对了！`;
       console.log(log);
       return {
         ...context,
@@ -205,7 +233,7 @@ export const gamblerAbility = createRoleAbility({
             targetId: result.targetId,
             guessedRole: result.guessedRole,
             isGuessCorrect: !result.shouldDie,
-            log,
+            log: playerSafeLog,
           },
         },
       };

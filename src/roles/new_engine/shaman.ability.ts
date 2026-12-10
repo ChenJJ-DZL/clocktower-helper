@@ -45,8 +45,8 @@ export const shamanAbility = createRoleAbility({
   abilityId: "shaman_night_ability",
   abilityName: "灵言",
   triggerTiming: [AbilityTriggerTiming.FIRST_NIGHT],
-  firstNightPriority: null,
-  otherNightPriority: null,
+  firstNightPriority: 43,
+  otherNightPriority: 0,
   firstNightOnly: true,
   wakePromptId: "role.shaman.wake",
   targetConfig: { min: 0, max: 0, allowSelf: false, allowDead: false },
@@ -69,8 +69,27 @@ export const shamanAbility = createRoleAbility({
   postProcess: [
     async (ctx) => {
       const kw = ctx.meta.abilityResult?.keyword;
-      if (kw) console.log(`[Shaman] 关键词: ${kw}`);
-      return ctx;
+      const log = kw ? `[Shaman] 关键词: ${kw}` : "[Shaman] 未生成关键词";
+      if (kw) console.log(log);
+      const seatNo = ctx.actionNode.seatId + 1;
+      return {
+        ...ctx,
+        meta: {
+          ...ctx.meta,
+          prompt: kw
+            ? `唤醒${seatNo}号【灵言师】，展示秘密关键词：【${kw}】。`
+            : `唤醒${seatNo}号【灵言师】，展示秘密关键词。`,
+          abilityLog: log,
+          displayInfo: kw
+            ? {
+                type: "shaman",
+                log: `首个夜晚关键词：【${kw}】`,
+                playerFacingLog: `秘密关键词：【${kw}】`,
+                keyword: kw,
+              }
+            : undefined,
+        },
+      };
     },
   ],
 });

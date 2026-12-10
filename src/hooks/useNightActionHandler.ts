@@ -671,6 +671,53 @@ export async function executeViaNewEngine(
         return true;
       }
 
+      /**
+       * 😈 卡扎力首夜：不使用普通单选确认窗，改为批量配角面板。
+       *   官方「由你决定谁是什么爪牙」⇒ 每名在场爪牙都要指定角色。
+       *   提交值写成 `kazaliReplacements`，供 `kazali.ability.ts` 的
+       *   `storytellerInput.kazaliReplacements` 消费。
+       */
+      if (
+        roleId === "kazali" &&
+        (context.gamePhase === "firstNight" || (context.nightCount ?? 1) === 1)
+      ) {
+        const minionSeats = context.seats
+          .filter((s) => isSeatMinion(s) && isSeatAlive(s))
+          .map((s) => ({
+            seatId: s.id,
+            currentRoleId: s.role?.id ?? "",
+          }));
+        const minionRoles = (context.roles as any[]).filter(
+          (r) => r.type === "minion"
+        );
+        context.setCurrentModal({
+          type: "KAZALI_SETUP",
+          data: {
+            sourceId: actorId,
+            minionSeats,
+            minionRoles,
+            onConfirm: async (replacements: any[]) => {
+              context.setCurrentModal(null);
+              const realContext: NightActionHandlerContext = {
+                ...context,
+                preview: false,
+                selectedTargets: [],
+                actionData: {
+                  ...(context.actionData || {}),
+                  kazaliReplacements: replacements,
+                },
+              };
+              await executeViaNewEngine(realContext, roleId);
+            },
+            onCancel: () => {
+              context.setCurrentModal(null);
+              context.continueToNextAction();
+            },
+          },
+        } as any);
+        return true;
+      }
+
       // 检查是否是系统步骤（如 demon_info, minion_info, good_twin_info）
       const isGoodTwinStep = roleId === "good_twin_info";
       const isSystemStep = [
@@ -875,11 +922,29 @@ export async function executeViaNewEngine(
        *   上面 1072 行那套 `requiresRoleSelection` 白名单是对的，但根本执行不到。
        *   ⇒ 与 `ojo` / `brewer`（同样选角色、同样 0 目标）一起排除，让它们走主分支。
        */
+      /**
+       * 🌀 涡流世界确认窗提示（信息类角色）：
+       * 官方「涡流存活时，所有镇民获得的信息必定为假」是公开规则，
+       * 玩家本就知道本局有涡流 ⇒ 在确认页明示「信息必定错误」不构成泄漏，
+       * 反而避免玩家把假信息当真相使用。只对信息类角色注入。
+       */
+      const vortoxInfoNote =
+        (context.vortoxWorld || isVortoxWorldActive(context.seats)) &&
+        isInformationRole(
+          roleId,
+          actorSeat?.role?.type ??
+            context.nightInfo?.effectiveRole?.type ??
+            "unknown"
+        )
+          ? "🌀 涡流在场：你获得的信息必定是错误的。"
+          : undefined;
+
       if (
         maxTargets === 0 &&
         roleId !== "ojo" &&
         roleId !== "brewer" &&
-        roleId !== "philosopher"
+        roleId !== "philosopher" &&
+        roleId !== "plague_doctor"
       ) {
         // 不需要选择目标的能力（信息角色、间谍魔典、理发师换人等）
         // 💈 理发师：恶魔选择两名玩家交换角色
@@ -932,7 +997,7 @@ export async function executeViaNewEngine(
             ? "⚠️ 场上有存活的亡魂，请将亡魂与邪恶玩家共同唤醒并在场监督。"
             : undefined;
 
-        const combinedNotes = [wraithNote].filter(Boolean);
+        const combinedNotes = [vortoxInfoNote, wraithNote].filter(Boolean);
 
         // 执行后需要 UI 确认，不要自动跳过
         context.setCurrentModal({
@@ -1027,6 +1092,9 @@ export async function executeViaNewEngine(
             : undefined;
 
         const extraNotes: string[] = [];
+        if (vortoxInfoNote) {
+          extraNotes.push(vortoxInfoNote);
+        }
         if (isGoodTwinActiveActor) {
           extraNotes.push(
             `👥【双子告知】已告知该玩家：${evilTwinSeat.id + 1}号是镜像双子`
@@ -1133,21 +1201,20 @@ export async function executeViaNewEngine(
              *   本弹窗（`NightActionConfirmModal`）**本就支持选角色**
              *   （`onConfirm(targets, chosenRole)`，与洗脑师/奥乔同一条通路）⇒ 直接复用。
              */
-            requiresRoleSelection: [
-              "cerenovus",
-              "ojo",
-              "brewer",
-              "philosopher",
-              /**
-               * 🧙 麻脸巫婆（pit_hag）：官方「选择一名玩家**和一个角色**，
-               *   如果该角色不在场，他变成该角色。」
-               *   ⚠️ 2026-10-23 实测：它原先**只选座位、没有角色步骤**
-               *   ⇒ `pit_hag.ability::calculate` 读的 `newRoleId` 恒为 null
-               *   ⇒ `transformed` 恒 false ⇒ 角色变换永不生效
-               *   （游园惊梦 S21 第 2 夜前后 15 个座位角色表一字未变）。
-               */
-              "pit_hag",
-            ].includes(roleId),
+            requiresRoleSelection:
+              [
+                "cerenovus",
+                "ojo",
+                "brewer",
+                "philosopher",
+                "pit_hag",
+                "gambler",
+                "courtier",
+                "plague_doctor",
+              ].includes(roleId) ||
+              (roleId === "summoner" &&
+                (context.nightCount ?? 1) >= 3 &&
+                context.gamePhase !== "firstNight"),
             /**
              * 🧠 哲学家：官方限定**只能选「善良角色」**（镇民 / 外来者）
              * ⇒ 候选角色表按阵营过滤，避免说书人误选爪牙/恶魔。
@@ -1164,10 +1231,35 @@ export async function executeViaNewEngine(
              *   ⇒ 洗脑师与哲学家同属「只能选善良角色」。
              *   麻脸巫婆 / 奥乔 / 酿酒师 仍是任意角色（官方没有善良限定）。
              */
-            availableRoles: availableRolesForRoleSelection(
-              roleId,
-              context.roles as any[]
-            ),
+            /**
+             * 🩺 瘟疫医生（官方「当你死亡时，说书人会获得一个爪牙能力」）：
+             *   候选池 = **不在场的爪牙**；若全部爪牙都在场，则退回全部爪牙角色。
+             *   选中值经 onConfirm → actionData.minionRole 传给能力层。
+             */
+            roleSelectionTitle:
+              roleId === "plague_doctor"
+                ? "请选择说书人获得的爪牙能力（优先不在场爪牙）"
+                : undefined,
+            availableRoles: (() => {
+              if (roleId !== "plague_doctor") {
+                return availableRolesForRoleSelection(
+                  roleId,
+                  context.roles as any[]
+                );
+              }
+              const inPlayMinionIds = new Set(
+                context.seats
+                  .filter((s) => isSeatMinion(s) && !s.isDead)
+                  .map((s) => s.role?.id)
+              );
+              const allMinions = (context.roles as any[]).filter(
+                (r) => r.type === "minion"
+              );
+              const notInPlay = allMinions.filter(
+                (r) => !inPlayMinionIds.has(r.id)
+              );
+              return notInPlay.length > 0 ? notInPlay : allMinions;
+            })(),
             selectedScript: (context as any).selectedScript,
             extraNote,
             // 🌀 A4：真恶魔的确认页必须看到「疯子本夜选择了谁」（官方：恶魔知道）。
@@ -1328,6 +1420,97 @@ export async function executeViaNewEngine(
                     chosenRoleId,
                     newRoleId: chosenRoleId,
                     roleId: chosenRoleId,
+                  },
+                };
+                await executeViaNewEngine(realContext, roleId);
+                return;
+              }
+
+              if (roleId === "plague_doctor") {
+                const chosenRoleId =
+                  typeof chosenRoleIdOrRole === "string"
+                    ? chosenRoleIdOrRole
+                    : chosenRoleIdOrRole?.id;
+                if (!chosenRoleId) {
+                  showAlert("瘟疫医生必须选择一个爪牙能力");
+                  return;
+                }
+                const realContext: NightActionHandlerContext = {
+                  ...context,
+                  preview: false,
+                  selectedTargets: finalTargets,
+                  actionData: {
+                    ...(context.actionData || {}),
+                    minionRole: chosenRoleId,
+                  },
+                };
+                await executeViaNewEngine(realContext, roleId);
+                return;
+              }
+
+              if (roleId === "gambler") {
+                if (finalTargets.length !== 1) {
+                  showAlert("赌徒必须选择一名目标玩家");
+                  return;
+                }
+                const chosenRoleId =
+                  typeof chosenRoleIdOrRole === "string"
+                    ? chosenRoleIdOrRole
+                    : chosenRoleIdOrRole?.id;
+                if (!chosenRoleId) {
+                  showAlert("赌徒必须选择一个猜测角色");
+                  return;
+                }
+                const realContext: NightActionHandlerContext = {
+                  ...context,
+                  preview: false,
+                  selectedTargets: finalTargets,
+                  actionData: {
+                    ...(context.actionData || {}),
+                    guessedRole: chosenRoleId,
+                  },
+                };
+                await executeViaNewEngine(realContext, roleId);
+                return;
+              }
+
+              if (roleId === "courtier") {
+                const chosenRoleId =
+                  typeof chosenRoleIdOrRole === "string"
+                    ? chosenRoleIdOrRole
+                    : chosenRoleIdOrRole?.id;
+                if (!chosenRoleId) {
+                  showAlert("侍臣必须选择一个目标角色");
+                  return;
+                }
+                const realContext: NightActionHandlerContext = {
+                  ...context,
+                  preview: false,
+                  selectedTargets: finalTargets,
+                  actionData: {
+                    ...(context.actionData || {}),
+                    targetRoleId: chosenRoleId,
+                    roleId: chosenRoleId,
+                  },
+                };
+                await executeViaNewEngine(realContext, roleId);
+                return;
+              }
+
+              if (roleId === "summoner") {
+                const chosenRoleId =
+                  typeof chosenRoleIdOrRole === "string"
+                    ? chosenRoleIdOrRole
+                    : chosenRoleIdOrRole?.id;
+                const realContext: NightActionHandlerContext = {
+                  ...context,
+                  preview: false,
+                  selectedTargets: finalTargets,
+                  actionData: {
+                    ...(context.actionData || {}),
+                    ...(chosenRoleId
+                      ? { newRoleId: chosenRoleId, chosenRoleId }
+                      : {}),
                   },
                 };
                 await executeViaNewEngine(realContext, roleId);
@@ -1727,7 +1910,8 @@ export async function executeViaNewEngine(
       }
 
       // 收集死亡触发唤醒 & 不可变标记 hasAbilityEvenDead / 红唇女郎继承 / 一次性消耗标记
-      const deathWakeupsToEnqueue: Array<{ seatId: number; roleId: string }> = [];
+      const deathWakeupsToEnqueue: Array<{ seatId: number; roleId: string }> =
+        [];
       const selfDeadTriggerIds = new Set<number>();
       if (newlyDead.length > 0 && context.enqueueDeathTriggeredIfNeeded) {
         for (const id of newlyDead) {
@@ -1750,7 +1934,11 @@ export async function executeViaNewEngine(
         const seat = syncedSeats.find((s) => s.id === id);
         return seat?.role?.type === "demon" && !seat.isDemonSuccessor;
       });
-      let scarletWomanSuccessor: { swId: number; demonRoleId: string; demonRoleName: string } | null = null;
+      let scarletWomanSuccessor: {
+        swId: number;
+        demonRoleId: string;
+        demonRoleName: string;
+      } | null = null;
       if (deadDemon != null) {
         const aliveNonTravelers = syncedSeats.filter(
           (s) => isSeatAlive(s) && s.role?.type !== "traveler"
@@ -1796,7 +1984,10 @@ export async function executeViaNewEngine(
           };
         }
         if (goodTwinSeatIdFromPair != null) {
-          nextSeat = { ...nextSeat, isGoodTwin: s.id === goodTwinSeatIdFromPair };
+          nextSeat = {
+            ...nextSeat,
+            isGoodTwin: s.id === goodTwinSeatIdFromPair,
+          };
         }
         if (actorId !== undefined && actorId >= 0 && s.id === actorId) {
           if (roleId.trim() === "juggler") {
@@ -1807,12 +1998,16 @@ export async function executeViaNewEngine(
             };
           }
           if (seatHasAcquiredAbility(nextSeat, roleId)) {
-            const consumed: string[] = Array.isArray(nextSeat.inheritedAbilityConsumed)
+            const consumed: string[] = Array.isArray(
+              nextSeat.inheritedAbilityConsumed
+            )
               ? nextSeat.inheritedAbilityConsumed
               : [];
             nextSeat = {
               ...nextSeat,
-              ...(nextSeat.role?.id === "pixie" ? { pixieAbilityUsed: true } : {}),
+              ...(nextSeat.role?.id === "pixie"
+                ? { pixieAbilityUsed: true }
+                : {}),
               inheritedAbilityConsumed: consumed.includes(roleId)
                 ? consumed
                 : [...consumed, roleId],
@@ -1831,7 +2026,10 @@ export async function executeViaNewEngine(
           return Array.from(set);
         });
       }
-      if (deathWakeupsToEnqueue.length > 0 && context.enqueueDeathTriggeredIfNeeded) {
+      if (
+        deathWakeupsToEnqueue.length > 0 &&
+        context.enqueueDeathTriggeredIfNeeded
+      ) {
         for (const w of deathWakeupsToEnqueue) {
           context.enqueueDeathTriggeredIfNeeded(w.seatId, w.roleId);
         }
@@ -2396,7 +2594,9 @@ export async function executeViaNewEngine(
         (context.gamePhase === "firstNight" || context.nightCount === 1) &&
         evilTwinSeat &&
         isGoodTwin(actorId);
-      const effectiveDisplayInfo = displayInfo ? { ...displayInfo } : displayInfo;
+      const effectiveDisplayInfo = displayInfo
+        ? { ...displayInfo }
+        : displayInfo;
       if (isGoodTwinActor && evilTwinSeat) {
         const twinNotice = `【双子告知】${evilTwinSeat.id + 1}号是镜像双子`;
         if (customResultText) {

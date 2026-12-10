@@ -60,10 +60,12 @@ import { deusExFiascoAbility } from "./deus_ex_fiasco.ability";
 import { devil_s_advocateAbility } from "./devil_s_advocate.ability";
 import { diAbility } from "./di.ability";
 import { divinerAbility } from "./diviner.ability";
+import { djinnAbility } from "./djinn.ability";
 import { doctorAbility } from "./doctor.ability";
 import { doomsayerAbility } from "./doomsayer.ability";
 import { dreamerAbility } from "./dreamer.ability";
 import { drunkAbility } from "./drunk.ability";
+import { duchessAbility } from "./duchess.ability";
 import { duskAbility } from "./dusk.ability";
 import { empathAbility } from "./empath.ability";
 import { engineerAbility } from "./engineer.ability";
@@ -77,6 +79,7 @@ import { farmerAbility } from "./farmer.ability";
 import { fearmongerAbility } from "./fearmonger.ability";
 import { ferrymanAbility } from "./ferryman.ability";
 import { fibbinAbility } from "./fibbin.ability";
+import { fiddlerAbility } from "./fiddler.ability";
 import { fishermanAbility } from "./fisherman.ability";
 import { flowergirlAbility } from "./flowergirl.ability";
 import { foolAbility } from "./fool.ability";
@@ -121,7 +124,6 @@ import { legionAbility } from "./legion.ability";
 import { leviathanAbility } from "./leviathan.ability";
 import { librarianAbility } from "./librarian.ability";
 import { lil_monstaAbility } from "./lil_monsta.ability";
-import { missionaryAbility } from "./missionary.ability";
 import { lizAbility } from "./liz.ability";
 import { lleechAbility } from "./lleech.ability";
 import { lloamAbility } from "./lloam.ability";
@@ -136,6 +138,7 @@ import { mayorAbility } from "./mayor.ability";
 import { mezephelesAbility } from "./mezepheles.ability";
 import { minerAbility } from "./miner.ability";
 import { minstrelAbility } from "./minstrel.ability";
+import { missionaryAbility } from "./missionary.ability";
 import { monkAbility } from "./monk.ability";
 import { moonchildAbility } from "./moonchild.ability";
 import { morticianAbility } from "./mortician.ability";
@@ -182,13 +185,17 @@ import { sageAbility } from "./sage.ability";
 import { sailorAbility } from "./sailor.ability";
 import { saintAbility } from "./saint.ability";
 import { savantAbility } from "./savant.ability";
-import { scapegoatAbility, scapegoatTravelerAbility } from "./scapegoat.ability";
+import {
+  scapegoatAbility,
+  scapegoatTravelerAbility,
+} from "./scapegoat.ability";
 import { scarletWomanAbility } from "./scarlet_woman.ability";
 import { scholarAbility } from "./scholar.ability";
 import { scribeAbility } from "./scribe.ability";
 import { seamstressAbility } from "./seamstress.ability";
 import { sentinelAbility } from "./sentinel.ability";
 import { shabalothAbility } from "./shabaloth.ability";
+import { shamanAbility } from "./shaman.ability";
 import { shugenjaAbility } from "./shugenja.ability";
 import { singerAbility } from "./singer.ability";
 import { skin_painterAbility } from "./skin_painter.ability";
@@ -212,9 +219,6 @@ import { tinkerAbility } from "./tinker.ability";
 import { titusAbility } from "./titus.ability";
 import { town_crierAbility } from "./town_crier.ability";
 import { toymakerAbility } from "./toymaker.ability";
-import { fiddlerAbility } from "./fiddler.ability";
-import { duchessAbility } from "./duchess.ability";
-import { djinnAbility } from "./djinn.ability";
 import { traitorousMinisterAbility } from "./traitorous_minister.ability";
 import { trickster_jackAbility } from "./trickster_jack.ability";
 import { undertakerAbility } from "./undertaker.ability";
@@ -448,6 +452,7 @@ export function registerAllNewEngineAbilities(): void {
     scribeAbility,
     seamstressAbility,
     shabalothAbility,
+    shamanAbility,
     shugenjaAbility,
     singerAbility,
     skin_painterAbility,
@@ -604,6 +609,7 @@ export {
   choirBoyAbility as choir_boyAbility,
 } from "./choir_boy.ability";
 export { clockmakerAbility } from "./clockmaker.ability";
+export { conjurerAbility } from "./conjurer.ability";
 export { courtierAbility } from "./courtier.ability";
 export { cuckoo_birdAbility } from "./cuckoo_bird.ability";
 export { cultLeaderAbility } from "./cult_leader.ability";
@@ -617,10 +623,12 @@ export {
 } from "./devil_s_advocate.ability";
 export { diAbility } from "./di.ability";
 export { divinerAbility } from "./diviner.ability";
+export { djinnAbility } from "./djinn.ability";
 export { doctorAbility } from "./doctor.ability";
 export { doomsayerAbility } from "./doomsayer.ability";
 export { dreamerAbility } from "./dreamer.ability";
 export { drunkAbility } from "./drunk.ability";
+export { duchessAbility } from "./duchess.ability";
 export { duskAbility } from "./dusk.ability";
 export { empathAbility } from "./empath.ability";
 export { engineerAbility } from "./engineer.ability";
@@ -633,6 +641,7 @@ export { fang_guAbility } from "./fang_gu.ability";
 export { farmerAbility } from "./farmer.ability";
 export { fearmongerAbility } from "./fearmonger.ability";
 export { ferrymanAbility } from "./ferryman.ability";
+export { fiddlerAbility } from "./fiddler.ability";
 export { fishermanAbility } from "./fisherman.ability";
 export { flowergirlAbility } from "./flowergirl.ability";
 export { foolAbility } from "./fool.ability";
@@ -676,7 +685,6 @@ export { legionAbility } from "./legion.ability";
 export { leviathanAbility } from "./leviathan.ability";
 export { librarianAbility } from "./librarian.ability";
 export { lil_monstaAbility } from "./lil_monsta.ability";
-export { missionaryAbility } from "./missionary.ability";
 export { lizAbility } from "./liz.ability";
 export { lleechAbility } from "./lleech.ability";
 export { lloamAbility } from "./lloam.ability";
@@ -691,6 +699,7 @@ export { mayorAbility } from "./mayor.ability";
 export { mezephelesAbility } from "./mezepheles.ability";
 export { minerAbility } from "./miner.ability";
 export { minstrelAbility } from "./minstrel.ability";
+export { missionaryAbility } from "./missionary.ability";
 export { monkAbility } from "./monk.ability";
 export { moonchildAbility } from "./moonchild.ability";
 export { morticianAbility } from "./mortician.ability";
@@ -752,6 +761,7 @@ export { scholarAbility } from "./scholar.ability";
 export { scribeAbility } from "./scribe.ability";
 export { seamstressAbility } from "./seamstress.ability";
 export { shabalothAbility } from "./shabaloth.ability";
+export { shamanAbility } from "./shaman.ability";
 export { shugenjaAbility } from "./shugenja.ability";
 export { singerAbility } from "./singer.ability";
 export { skin_painterAbility } from "./skin_painter.ability";
@@ -780,9 +790,6 @@ export { tinkerAbility } from "./tinker.ability";
 export { titusAbility } from "./titus.ability";
 export { town_crierAbility } from "./town_crier.ability";
 export { toymakerAbility } from "./toymaker.ability";
-export { fiddlerAbility } from "./fiddler.ability";
-export { duchessAbility } from "./duchess.ability";
-export { djinnAbility } from "./djinn.ability";
 export { traitorousMinisterAbility } from "./traitorous_minister.ability";
 export { trickster_jackAbility } from "./trickster_jack.ability";
 export { undertakerAbility } from "./undertaker.ability";

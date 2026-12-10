@@ -9,6 +9,7 @@
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
@@ -75,7 +76,7 @@ export const riotAbility = createRoleAbility({
   otherNightOnly: false,
   wakePromptId: "",
   targetConfig: { min: 0, max: 0, allowSelf: false, allowDead: false },
-  preCheck: [],
+  preCheck: [commonPreCheckAlive],
   calculate: [calculate],
   stateUpdate: [stateUpdate],
   postProcess: [postProcess],

@@ -7,6 +7,7 @@
  * 选择角色而非玩家——从storytellerInput获取所选角色ID。
  * 若所选角色在场中，哲学家变成酒鬼；否则获得该角色的能力。
  */
+import { roles as appRoles } from "../../../app/data";
 import {
   canUseLimitedAbility,
   consumeLimitedAbility,
@@ -116,7 +117,11 @@ const stateUpdate = async (
     nextSeats = nextSeats.map((s: any) => {
       if (s.id === r.duplicateSeatId) {
         const effects = [...(s.statusEffects ?? [])];
-        if (!effects.some((e: any) => e.type === "drunk" && e.source === "philosopher")) {
+        if (
+          !effects.some(
+            (e: any) => e.type === "drunk" && e.source === "philosopher"
+          )
+        ) {
           effects.push({
             type: "drunk",
             source: "philosopher",
@@ -137,7 +142,15 @@ const stateUpdate = async (
   //   官方：「哲学家获得该角色的能力」——身份**不变**，能力叠加。
   //   写入通用载体 acquiredAbilities，供夜间队列 / 能力执行两处路由识别；
   //   被继承角色是一次性技能 → 继承后亦为一次性；是持续技能 → 亦为持续。
+  const getRoleName = (rid: string) =>
+    ((ctx.snapshot as any).selectedScript?.roles ?? []).find(
+      (x: any) => x.id === rid
+    )?.name ??
+    appRoles.find((x) => x.id === rid)?.name ??
+    rid;
+
   if (r?.chosenRoleId) {
+    const chosenRoleName = getRoleName(r.chosenRoleId);
     nextSeats = nextSeats.map((s: any) =>
       s.id === ctx.actionNode.seatId
         ? {
@@ -152,7 +165,7 @@ const stateUpdate = async (
               ...((s.statusDetails || []) as string[]).filter(
                 (d: string) => !d.startsWith("获得能力:")
               ),
-              `获得能力:${r.chosenRoleId}`,
+              `获得能力:${chosenRoleName}`,
             ],
           }
         : s
@@ -191,16 +204,23 @@ const postProcess = async (
     };
   }
 
-  const isCorrupted = ctx.meta.isCorrupted ?? ctx.meta.abilityEffective === false;
+  const isCorrupted =
+    ctx.meta.isCorrupted ?? ctx.meta.abilityEffective === false;
   const tag = isCorrupted ? "【受干扰】" : "";
+  const chosenRoleName =
+    ((ctx.snapshot as any).selectedScript?.roles ?? []).find(
+      (x: any) => x.id === r.chosenRoleId
+    )?.name ??
+    appRoles.find((x) => x.id === r.chosenRoleId)?.name ??
+    r.chosenRoleId;
   let log: string;
   let prompt: string;
   if (r.roleInPlay) {
-    log = `[哲学家]${tag} 获得了${r.chosenRoleId}的能力，但该角色在场，${(r.duplicateSeatId ?? 0) + 1}号玩家变成酒鬼`;
-    prompt = `唤醒${ctx.actionNode.seatId + 1}号【哲学家】，获得了${r.chosenRoleId}的能力。由于该角色在场，${(r.duplicateSeatId ?? 0) + 1}号玩家变成酒鬼。`;
+    log = `[哲学家]${tag} 获得了【${chosenRoleName}】的能力，但该角色在场，${(r.duplicateSeatId ?? 0) + 1}号玩家变成酒鬼`;
+    prompt = `唤醒${ctx.actionNode.seatId + 1}号【哲学家】，获得了【${chosenRoleName}】的能力。由于该角色在场，${(r.duplicateSeatId ?? 0) + 1}号玩家变成酒鬼。`;
   } else {
-    log = `[哲学家]${tag} 获得了${r.chosenRoleId}的能力`;
-    prompt = `唤醒${ctx.actionNode.seatId + 1}号【哲学家】，获得了${r.chosenRoleId}的能力。`;
+    log = `[哲学家]${tag} 获得了【${chosenRoleName}】的能力`;
+    prompt = `唤醒${ctx.actionNode.seatId + 1}号【哲学家】，获得了【${chosenRoleName}】的能力。`;
   }
   console.log(log);
   return {

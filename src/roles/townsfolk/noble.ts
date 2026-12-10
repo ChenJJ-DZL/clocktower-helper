@@ -1,4 +1,10 @@
 import type { RoleDefinition } from "../../types/roleDefinition";
+import { isDialogInfoCorrupted } from "../../utils/nightDialogCorruption";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
+import { selectNobleTrio } from "../new_engine/noble.ability";
 
 /**
  * 贵族
@@ -77,7 +83,7 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:52-0!canonical and time
       },
     },
 
-    dialog: (playerSeatId: number, isFirstNight: boolean) => {
+    dialog: (playerSeatId: number, isFirstNight: boolean, context?: any) => {
       if (!isFirstNight) {
         return {
           wake: "",
@@ -85,9 +91,25 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:52-0!canonical and time
           close: "",
         };
       }
+      if (!context?.seats) {
+        return {
+          wake: `唤醒${playerSeatId + 1}号玩家（贵族）。`,
+          instruction: "告知三名玩家中有一名是邪恶玩家。",
+          close: "",
+        };
+      }
+      const { seats, nightCount } = context;
+      const isDisabled = isDialogInfoCorrupted(seats, playerSeatId, context);
+      const rng = createDeterministicRandom(
+        nightInfoSeed("noble", playerSeatId, nightCount ?? 1)
+      );
+      const chosen = selectNobleTrio(seats, playerSeatId, isDisabled, rng);
+      const labels = chosen.map((s: any) => `${s.id + 1}号`).join("、");
       return {
-        wake: `唤醒${playerSeatId + 1}号玩家（贵族）。`,
-        instruction: "请执行行动",
+        wake: `唤醒${playerSeatId + 1}号【贵族】，指向 ${labels || "三名玩家"}（其中含一名邪恶）。`,
+        instruction: isDisabled
+          ? `受干扰状态，告知三名玩家：${labels}`
+          : `告知这三名玩家中有一名邪恶：${labels}`,
         close: "",
       };
     },

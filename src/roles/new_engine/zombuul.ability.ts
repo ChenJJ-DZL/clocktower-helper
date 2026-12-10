@@ -22,7 +22,9 @@ const preCheckAlive = async (
   const selfSeat = snapshot.seats.find((seat) => seat.id === actionNode.seatId);
 
   // 官方规则：僵怖首次死亡时被当作已死亡，但仍存活且保有能力。只有真正第二次死亡时才彻底死亡。
-  const isTrulyDead = (selfSeat as any)?.zombuulTrulyDead === true;
+  const isTrulyDead =
+    (selfSeat as any)?.isZombuulTrulyDead === true ||
+    (selfSeat as any)?.zombuulTrulyDead === true;
   if (!selfSeat || (isTrulyDead && selfSeat.isDead)) {
     return {
       ...context,

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import rolesData from "../../../data/rolesData.json";
-import officialRoleDocs from "../../../data/officialRoleDocs.json";
 import { roles, scripts } from "../../../../app/data";
+import officialRoleDocs from "../../../data/officialRoleDocs.json";
+import rolesData from "../../../data/rolesData.json";
 import { isRoleMigrated } from "../../../utils/nightInfoAdapter";
-import { board, runRole, seat } from "../_tbHarness";
 import { artistAbility } from "../../new_engine/artist.ability";
 import { barberAbility } from "../../new_engine/barber.ability";
 import { cerenovusAbility } from "../../new_engine/cerenovus.ability";
@@ -29,6 +28,7 @@ import { town_crierAbility } from "../../new_engine/town_crier.ability";
 import { vigormortisAbility } from "../../new_engine/vigormortis.ability";
 import { vortoxAbility } from "../../new_engine/vortox.ability";
 import { witchAbility } from "../../new_engine/witch.ability";
+import { board, runRole, seat } from "../_tbHarness";
 
 /**
  * L1 + L2 · 梦殒春宵（25）/ 游园惊梦（20）**并集 25 个唯一角色**
@@ -56,7 +56,8 @@ const r = (id: string) => roles.find((x) => x.id === id)!;
 const SNV = scripts.find((s) => s.id === "sects_and_violets")!;
 const GARDEN = scripts.find((s) => s.id === "garden_of_dreams")!;
 const SAFE = ["chambermaid", "gossip", "grandmother", "tinker"] as const;
-const rdata = (id: string): any => (rolesData as any[]).find((x) => x.id === id);
+const rdata = (id: string): any =>
+  (rolesData as any[]).find((x) => x.id === id);
 
 type NegKind =
   | "deadActor"
@@ -391,8 +392,8 @@ function changedSeats(before: any[], after: any[]): string[] {
  *       snake_charmer「弄蛇人」↔「舞蛇人」；artist「艺人」↔「艺术家」；
  *       sage「哲人」↔「贤者」；klutz「笨蛋」↔「呆瓜」；
  *       evil_twin「邪恶双子」↔「镜像双子」
- *   · app/data.ts 的 no_dashii 写作「诺-达」（**缺最后一个「鲺」字**），
- *     官方文档为「诺-达鲺」。
+ *   · 2026-12-10 W0-2：app/data.ts 的 no_dashii 已正名为「诺-达鲺」；
+ *     rolesData.json 仍写作「诺-达」（缺最后一个「鲺」字）⇒ 仅保留 rolesData 偏差。
  * 本表把偏差**显式钉住**：任何新增/消失的偏差都会让用例变红（回归护栏），
  * 而不会静默放过。
  */
@@ -406,7 +407,7 @@ const ROLESDATA_NAME_DEVIATION: Record<string, string> = {
   no_dashii: "诺-达",
 };
 const APPDATA_NAME_DEVIATION: Record<string, string> = {
-  no_dashii: "诺-达",
+  // 2026-12-10 W0-2：no_dashii 已正名为「诺-达鲺」，app/data 侧偏差清零。
 };
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -450,14 +451,13 @@ describe("L1 · 梦殒春宵/游园惊梦 · 静态数据层（25 唯一角色�
 
       // ④ officialRoleDocs.json 有对应中文名条目（键为中文名）
       expect(
-        Object.prototype.hasOwnProperty.call(officialRoleDocs, spec.docsName),
+        Object.hasOwn(officialRoleDocs, spec.docsName),
         `❌ officialRoleDocs.json 缺少「${spec.docsName}」条目（${spec.id}）`
       ).toBe(true);
 
       // ⑤ 三处名称一致：app/data.name === officialRoleDocs 键 === rolesData.name
       //    例外走「已知偏差登记表」（见文件上方注释），新增偏差会让本用例变红。
-      const expectAppName =
-        APPDATA_NAME_DEVIATION[spec.id] ?? spec.docsName;
+      const expectAppName = APPDATA_NAME_DEVIATION[spec.id] ?? spec.docsName;
       const expectRolesDataName =
         ROLESDATA_NAME_DEVIATION[spec.id] ?? spec.docsName;
       expect(
@@ -495,10 +495,7 @@ describe("L1 · 梦殒春宵/游园惊梦 · 静态数据层（25 唯一角色�
         `❌ ${spec.id} 在游园惊梦 roleIds 中${inGarden ? "存在" : "缺失"}，期望 ${spec.scripts.includes("garden_of_dreams")}`
       ).toBe(spec.scripts.includes("garden_of_dreams"));
       // 每个角色至少要出现在一个剧本里
-      expect(
-        inSnv || inGarden,
-        `❌ ${spec.id} 不在任何被测剧本中`
-      ).toBe(true);
+      expect(inSnv || inGarden, `❌ ${spec.id} 不在任何被测剧本中`).toBe(true);
       // 同理 rolesData 必须能给该角色一个阵营
       expect(
         rdata(spec.id)?.type,
@@ -605,7 +602,7 @@ describe("L2 · 梦殒春宵/游园惊梦 · 引擎不变量层（25 唯一角�
         ).toEqual([]);
         expect(
           res?.meta?.abilityResult?.found,
-          `❌ 贤者非被恶魔杀死时 found 应为 false`
+          "❌ 贤者非被恶魔杀死时 found 应为 false"
         ).toBe(false);
       } else if (spec.neg === "sweetheartAutoTarget") {
         /**
@@ -623,9 +620,16 @@ describe("L2 · 梦殒春宵/游园惊梦 · 引擎不变量层（25 唯一角�
           night: 2,
           phase: "night",
         });
-        const drunk = (res?.snapshot?.seats ?? []).filter((s: any) => s.isDrunk === true);
-        expect(drunk.length, `❌ 官方「会有一名玩家醉酒」⇒ 必须恰好一人`).toBe(1);
-        expect(drunk[0]?.id, `❌ 兜底应确定性取 1 号（座位号最小的存活非自己）`).toBe(1);
+        const drunk = (res?.snapshot?.seats ?? []).filter(
+          (s: any) => s.isDrunk === true
+        );
+        expect(drunk.length, "❌ 官方「会有一名玩家醉酒」⇒ 必须恰好一人").toBe(
+          1
+        );
+        expect(
+          drunk[0]?.id,
+          "❌ 兜底应确定性取 1 号（座位号最小的存活非自己）"
+        ).toBe(1);
       } else if (spec.neg === "barberNoSwap") {
         const seats = board(["barber", ...SAFE]);
         seats[0].isDead = true; // 理发师死亡才触发
@@ -636,11 +640,11 @@ describe("L2 · 梦殒春宵/游园惊梦 · 引擎不变量层（25 唯一角�
         });
         expect(
           changedSeats(before, res?.snapshot?.seats ?? []),
-          `❌ 理发师未指定交换对象时不得改动任何角色`
+          "❌ 理发师未指定交换对象时不得改动任何角色"
         ).toEqual([]);
         expect(
           res?.snapshot?.barberSwap,
-          `❌ 未交换时不得记账 barberSwap`
+          "❌ 未交换时不得记账 barberSwap"
         ).toBeUndefined();
       } else if (spec.neg === "klutzAlive") {
         // 呆瓜「一旦你得知自己死亡，立即公开选择一名玩家」⇒ 存活时不得发动
@@ -656,7 +660,7 @@ describe("L2 · 梦殒春宵/游园惊梦 · 引擎不变量层（25 唯一角�
         ).toBe(true);
         expect(
           changedSeats(before, res?.snapshot?.seats ?? []),
-          `❌ 呆瓜存活时不得改动任何座位`
+          "❌ 呆瓜存活时不得改动任何座位"
         ).toEqual([]);
       } else {
         throw new Error(`未覆盖的负向对照类型：${spec.neg}`);
@@ -740,7 +744,10 @@ describe("L2b · 效果类角色必须受 abilityEffective 门控", () => {
     const specEffectIds = SPEC.filter((s) => s.effectField)
       .map((s) => s.id)
       .sort();
-    const declared = [...Object.keys(GATED_EFFECT), ...Object.keys(KNOWN_UNGATED)].sort();
+    const declared = [
+      ...Object.keys(GATED_EFFECT),
+      ...Object.keys(KNOWN_UNGATED),
+    ].sort();
     expect(
       declared,
       "GATED_EFFECT ∪ KNOWN_UNGATED 未穷尽 SPEC 里的效果类角色（新增效果角色必须登记）"
@@ -756,7 +763,9 @@ describe("L2b · 效果类角色必须受 abilityEffective 门控", () => {
 
       // 对照组：abilityEffective=true ⇒ 效果必须真的发生（否则用例空转）
       const on = await runGated(spec, true);
-      const onHit = on.changes.filter((c) => c.endsWith(`.${field}`) || HARD.test(c));
+      const onHit = on.changes.filter(
+        (c) => c.endsWith(`.${field}`) || HARD.test(c)
+      );
       expect(
         onHit,
         `❌ ${id} 正常生效时未产生任何效果（对照组失败）⇒ 门控用例无意义`
@@ -815,8 +824,13 @@ describe("L2c · 夜序边界", () => {
     // ⇒ dynamicQueueGenerator.ts:414 的「存活则排除」门控失效 ⇒ 该角色**存活时也被唤醒**。
     for (const id of ["sage", "sweetheart", "barber"]) {
       const s = SPEC.find((x) => x.id === id)!;
-      expect(s.ability.triggerTiming, `${id} 应为 on_death`).toEqual(["on_death"]);
-      expect(s.ability.firstNightPriority, `${id} 首夜优先级应为 null`).toBeNull();
+      expect(s.ability.triggerTiming, `${id} 应为 on_death`).toEqual([
+        "on_death",
+      ]);
+      expect(
+        s.ability.firstNightPriority,
+        `${id} 首夜优先级应为 null`
+      ).toBeNull();
       expect(
         typeof s.ability.otherNightPriority,
         `${id} 死亡触发需要夜序定位（otherNightPriority 应为数字）`

@@ -1,38 +1,70 @@
 /**
- * 泰冯领主（Lord of Typhon）新引擎技能实现
+ * 堤丰之首（Lord of Typhon）新引擎技能实现
  *
- * 【角色能力】"邪恶玩家互相认识，且所有爪牙与泰冯领主相邻而坐。"
- *
- * 被动能力，在游戏初始化时生效：
- * - 邪恶玩家互相认识（通过额外 minion 分配实现相邻）
- * - 所有爪牙必须与泰冯领主相邻而坐
- * 标记 typhonActive 到 snapshot，供座位分配系统和邪恶阵营识别使用。
- * targetConfig: min:0, max:0 — 被动能力，无目标选择。
+ * 【角色能力】"每个夜晚*，你要选择一名玩家：他死亡。[邪恶角色全部邻座，你靠近正中，+1爪牙，-或+任意数量外来者]"
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
+import { isSeatAlive } from "../../utils/seatAlive";
+import { isImmuneToDemonKill } from "../../utils/soldierImmunity";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
-
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  // 被动能力，无需前置校验
-  return ctx;
-};
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  // 额外 minion 数量由游戏设置决定（通常为 2）
+  const abilityEffective = ctx.meta.abilityEffective ?? true;
+  const isFirstNight =
+    (ctx.snapshot.nightCount ?? 1) === 1 ||
+    ctx.snapshot.gamePhase === "firstNight";
   const extraMinions = ctx.storytellerInput?.typhonExtraMinions ?? 2;
+
+  if (isFirstNight) {
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        isCorrupted: !abilityEffective,
+        abilityResult: {
+          typhonActive: true,
+          extraMinions,
+          isFirstNightSetup: true,
+          killed: false,
+        },
+      },
+    };
+  }
+
+  const targetId =
+    ctx.targetIds?.[0] ??
+    ctx.actionNode.targetIds?.[0] ??
+    ctx.storytellerInput?.targetSeatId ??
+    null;
+
+  if (targetId === null || targetId === undefined) {
+    return {
+      ...ctx,
+      aborted: true,
+      abortReason: "堤丰之首未选择击杀目标",
+      meta: {
+        ...ctx.meta,
+        isCorrupted: !abilityEffective,
+      },
+    };
+  }
 
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !abilityEffective,
       abilityResult: {
         typhonActive: true,
         extraMinions,
+        targetId,
+        killed: false,
       },
     },
   };
@@ -42,77 +74,136 @@ const stateUpdate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
+  const abilityEffective = ctx.meta.abilityEffective ?? true;
+
+  if (r?.isFirstNightSetup || r?.targetId == null || !abilityEffective) {
+    return {
+      ...ctx,
+      snapshot: {
+        ...ctx.snapshot,
+        typhonActive: r?.typhonActive ?? true,
+        typhonExtraMinions: r?.extraMinions ?? 2,
+        _abilityResults: {
+          ...((ctx.snapshot as any)._abilityResults ?? {}),
+          typhon: r,
+        },
+      },
+      meta: { ...ctx.meta, typhonResult: r },
+    };
+  }
+
+  const targetSeat = (ctx.snapshot.seats ?? []).find(
+    (s: any) => s.id === r.targetId
+  );
+  const aliveCount = (ctx.snapshot.seats ?? []).filter((s: any) =>
+    isSeatAlive(s)
+  ).length;
+  const isProtected =
+    targetSeat?.statusEffects?.some((e: any) => e.type === "protected") ||
+    targetSeat?.isProtected;
+  const isImmune = isImmuneToDemonKill(targetSeat, true, aliveCount);
+  const shouldKill = isSeatAlive(targetSeat) && !isProtected && !isImmune;
+
+  const updatedResult = { ...r, killed: shouldKill };
+  const updatedSeats = shouldKill
+    ? (ctx.snapshot.seats ?? []).map((s: any) =>
+        s.id === r.targetId
+          ? {
+              ...s,
+              isDead: true,
+              markedForDeath: true,
+              diedAtNight: ctx.snapshot.nightCount,
+              deathSource: "lord_of_typhon_kill",
+              deathSourceSeatId: ctx.actionNode.seatId,
+            }
+          : s
+      )
+    : ctx.snapshot.seats;
 
   return {
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
-      typhonActive: r?.typhonActive ?? true,
+      seats: updatedSeats,
+      typhonActive: true,
       typhonExtraMinions: r?.extraMinions ?? 2,
       _abilityResults: {
         ...((ctx.snapshot as any)._abilityResults ?? {}),
-        typhon: r,
+        typhon: updatedResult,
       },
     },
-    meta: { ...ctx.meta, typhonResult: r },
+    meta: {
+      ...ctx.meta,
+      abilityResult: updatedResult,
+      typhonResult: updatedResult,
+    },
   };
 };
 
 const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const extraMinions = (ctx.meta.abilityResult as any)?.extraMinions ?? 2;
-  const log = `[泰冯领主] 已激活：额外${extraMinions}名爪牙，爪牙与泰冯领主相邻而坐`;
-  console.log(log);
+  const r = ctx.meta.abilityResult as any;
+  const extraMinions = r?.extraMinions ?? 2;
+  const seatNo = ctx.actionNode.seatId + 1;
+  if (r?.isFirstNightSetup || r?.targetId == null) {
+    const log = `[堤丰之首] 已激活：额外${extraMinions}名爪牙，邪恶玩家连座`;
+    console.log(log);
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        prompt: `${seatNo}号【堤丰之首】：设置生效（邪恶连座）。`,
+        abilityLog: log,
+      },
+    };
+  }
+
+  const playerFacingLog = `你选择了【${r.targetId + 1}号】`;
+  const abilityLog = r.killed
+    ? `[堤丰之首] ${seatNo}号击杀了 ${r.targetId + 1}号玩家`
+    : `[堤丰之首] ${seatNo}号选择了 ${r.targetId + 1}号玩家（未造成死亡）`;
+  console.log(abilityLog);
 
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
-      prompt: "",
-      abilityLog: log,
+      prompt: `唤醒${seatNo}号【堤丰之首】，选择一名玩家：他死亡。`,
+      abilityLog,
+      displayInfo: {
+        type: "lord_of_typhon_kill",
+        targetId: r.targetId,
+        killed: Boolean(r.killed),
+        isCorrupted: ctx.meta.isCorrupted ?? false,
+        log: abilityLog,
+        playerFacingLog,
+      },
     },
   };
 };
 
 export const lord_of_typhonAbility = createRoleAbility({
-  /** 泰冯领主（Lord of Typhon）标识符 */
   roleId: "lord_of_typhon",
-  /** 能力标识符 */
+  effectSemantics: "kill",
   abilityId: "lord_of_typhon_passive",
-  /** 能力中文名 */
-  abilityName: "邪恶相邻",
-
-  /** 触发时机：被动设置调整 + 每夜选人击杀 */
+  abilityName: "邪恶连座与击杀",
   triggerTiming: [
     AbilityTriggerTiming.PASSIVE,
     AbilityTriggerTiming.EVERY_NIGHT,
   ],
-  /** 唤醒优先级（被动能力为 0） */
   firstNightPriority: null,
   otherNightPriority: 55,
-  /** 非首夜专属 */
   firstNightOnly: false,
-  /** 被动能力，无唤醒提示词 */
-  wakePromptId: "",
-
-  /**
-   * 目标选择配置
-   * min: 0, max: 0 — 被动能力，无目标选择
-   */
+  wakePromptId: "role.lord_of_typhon.wake",
   targetConfig: {
     min: 0,
-    max: 0,
-    allowSelf: false,
-    allowDead: false,
+    max: 1,
+    allowSelf: true,
+    allowDead: true,
   },
-
-  /** preCheck：无前置校验 */
-  preCheck: [preCheck],
-  /** calculate：确定额外 minion 数量 */
+  preCheck: [commonPreCheckAlive],
   calculate: [calculate],
-  /** stateUpdate：持久化 typhonActive 标记 */
   stateUpdate: [stateUpdate],
-  /** postProcess：日志 */
   postProcess: [postProcess],
 });

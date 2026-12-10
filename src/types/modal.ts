@@ -193,6 +193,12 @@ export type ModalType =
       };
     }
 
+  /** 😈 卡扎力首夜：为每名爪牙批量指定角色 */
+  | {
+      type: "KAZALI_SETUP";
+      data: import("../components/modals/KazaliSetupModal").KazaliSetupData;
+    }
+
   // 说书人选择弹窗（当能力描述中没有"选择"一词或特殊转火/传承时）
   | {
       type: "STORYTELLER_SELECT";

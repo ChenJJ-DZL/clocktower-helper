@@ -7,13 +7,14 @@
  * 每个夜晚得知一名与上夜得知的角色类型（镇民/外来者/爪牙/恶魔）不同的存活玩家。
  * 如果醉酒/中毒/受涡流影响，可能得知任意玩家（包含与上夜相同角色类型，或者错误的角色信息）。
  */
+
+import { getPlayerRoleType } from "../../utils/expansionMechanics";
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
-import { getPlayerRoleType } from "../../utils/expansionMechanics";
 
 // ─── 计算结果中间件 ──────────────────────────────────────────────────────
 
@@ -30,7 +31,7 @@ const calculateResult = async (
   // 获取上个夜晚得知的记录（角色类型与玩家）
   const prevResults: Record<string, any> =
     (snapshot as any)._abilityResults ?? {};
-  
+
   // 查找最近一晚记录的 balloonist 信息
   let lastLearnedRoleType: string | null = null;
   const prevNight = snapshot.nightCount - 1;
@@ -82,7 +83,9 @@ const calculateResult = async (
   const targetRoleType = targetSeat ? getPlayerRoleType(targetSeat) : "unknown";
 
   // 判断是否产生信息破坏 (例如正常情况下要求不同类型，若相同或醉酒则记录 isCorrupted)
-  const isCorrupted = !isAbilityActive || (lastLearnedRoleType != null && targetRoleType === lastLearnedRoleType);
+  const isCorrupted =
+    !isAbilityActive ||
+    (lastLearnedRoleType != null && targetRoleType === lastLearnedRoleType);
 
   const abilityResult = {
     targetId: targetSeatId,
@@ -140,6 +143,7 @@ const logResult = async (
   if (r?.targetId != null) {
     const tag = r.isCorrupted ? "【可能被干扰】" : "";
     const log = `[Balloonist]${tag} 得知 ${r.targetId + 1}号玩家（类型: ${r.targetRoleType}）`;
+    const playerFacingText = `得知玩家：${r.targetId + 1}号`;
     console.log(log);
     return {
       ...ctx,
@@ -147,6 +151,12 @@ const logResult = async (
         ...ctx.meta,
         abilityLog: log,
         prompt: `唤醒${ctx.actionNode.seatId + 1}号【气球驾驶员】，指向${r.targetId + 1}号玩家。`,
+        displayInfo: {
+          ...(ctx.meta.displayInfo ?? {}),
+          type: "balloonist_info",
+          log: playerFacingText,
+          playerFacingLog: playerFacingText,
+        },
       },
     };
   }

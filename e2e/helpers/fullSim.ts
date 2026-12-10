@@ -210,12 +210,33 @@ export async function checkInvariants(
   }
 
   // I2 死亡单调 + I3 幽灵票
+  /**
+   * ⚠️ 复活豁免：死亡单调只对「本局没有任何复活能力」成立。
+   *   · 沙巴洛斯（反刍上一夜被杀者）
+   *   · 教授（每局一次复活已死镇民）
+   *   · 哈迪寂亚（选「生」的已死玩家黎明复活）
+   * 旧实现把「罂粟花开无复活能力」写死成全局判据 ⇒ 无名之墓/黯月初升等
+   * 含复活角色的牌局会被误判成「死者复活」违规。
+   */
+  const REVIVER_ROLE_IDS = new Set([
+    "shabaloth",
+    "professor",
+    "professor_resurrect",
+    "hadesia",
+  ]);
+  const hasReviver = seats.some((s: any) =>
+    REVIVER_ROLE_IDS.has(s.role?.id ?? "")
+  );
   for (const s of seats) {
     if (s.isDead) {
       if (ctx.deadSet.has(s.id) === false) ctx.deadSet.add(s.id);
     } else if (ctx.deadSet.has(s.id)) {
-      // 罂粟花开无复活能力 ⇒ 已死者不应回到存活
-      V("I2-resurrect", `${s.id + 1}号曾死又被复活（罂粟花开无复活能力）`);
+      if (!hasReviver) {
+        V("I2-resurrect", `${s.id + 1}号曾死又被复活（本局无复活能力）`);
+      }
+      // 无论是否为合法复活，都要把该座位移出已死集合：
+      // 否则同一次复活会在之后每个检查点重复记违规，掩盖真正的问题。
+      ctx.deadSet.delete(s.id);
     }
     if (s.hasGhostVote && !s.isDead) {
       V("I3-ghost", `${s.id + 1}号存活却带幽灵票`);
@@ -602,6 +623,37 @@ export async function advanceNightRandom(
       if (dlg) {
         const hint = (dlg.textContent || "").replace(/\s+/g, "");
 
+        /**
+         * 💈 理发师交换弹窗（`BarberSwapModal`）：两个受控 `<select>` + 「确认交换」。
+         *   随机夜驱只会点按钮 ⇒ 旧实现永远选不中 A/B，确认按钮恒 disabled
+         *   ⇒ 兜底反复点关闭又重开，空转到 600 步 timeout（实测凶宅魅影 90007）。
+         *   这里用原生 setter + change 事件驱动 React onChange，随机选两名不同玩家。
+         */
+        if (/理发师：交换两名玩家角色/.test(hint)) {
+          const selects = Array.from(
+            dlg.querySelectorAll("select")
+          ) as HTMLSelectElement[];
+          if (selects.length >= 2) {
+            const opts = Array.from(selects[0].options).filter(
+              (o) => o.value !== ""
+            );
+            const a = pick(opts);
+            const b = pick(opts.filter((o) => o.value !== a?.value));
+            const setValue = (el: HTMLSelectElement, value: string) => {
+              const setter = Object.getOwnPropertyDescriptor(
+                HTMLSelectElement.prototype,
+                "value"
+              )?.set;
+              setter?.call(el, value);
+              el.dispatchEvent(new Event("change", { bubbles: true }));
+            };
+            if (a) setValue(selects[0], a.value);
+            await sleep(40);
+            if (b) setValue(selects[1], b.value);
+            await sleep(60);
+          }
+        }
+
         // 洗脑师双选弹窗：随机目标 + 随机疯狂角色
         const stepTargets: number[] = [];
         const roleGrid = dlg.querySelector('[data-testid="cerenovus-role-grid"]');
@@ -647,6 +699,26 @@ export async function advanceNightRandom(
             picked++;
             await sleep(25);
           }
+        }
+
+        /**
+         * 🎭 通用「选角色」弹窗（侍臣 / 哲学家 / 赌徒 / 麻脸巫婆 / 奥乔 …）：
+         *   这些角色与洗脑师共用 `NightActionConfirmModal` 的角色胶囊网格，
+         *   但没有 `[data-testid="cerenovus-role-grid"]`。
+         *   旧实现只处理洗脑师专用网格 ⇒ 角色永远「未选择」⇒ 确认按钮 disabled
+         *   ⇒ 兜底把**目标卡**当确认按钮反复点击，夜驱空转到 600 步 timeout
+         *   （实测 94008 侍臣：目标在 2/0/2/0 之间来回，已选角色始终未选择）。
+         */
+        if (!roleGrid) {
+          const roleCaps = shuffled(
+            Array.from(
+              dlg.querySelectorAll("button[data-role-id]")
+            ) as any[]
+          ).filter(
+            (b) => b.getAttribute("data-selected") !== "true" && !b.disabled
+          );
+          const c = pick(roleCaps);
+          if (c) await clickSettled(c, 120);
         }
 
         const ok =
@@ -937,13 +1009,39 @@ export async function driveDuskRandom(
     const settleAndEnterNight = async (): Promise<"night" | "gameover" | null> => {
       // ① 先点「执行处决结算」（提名通过后的正式结算入口）
       let execBefore: number[] | null = null;
+      /**
+       * 处决前受「魔鬼代言人」类效果保护的座位（0 基）。
+       * 官方：被魔鬼代言人守护者次日被处决不会死亡 ⇒ I14 必须能识别这种
+       * 「处决但不死」的合法结果，否则会把正确规则判成「处决未落库」。
+       */
+      let execProtectedIds: number[] = [];
       let didExec = false;
       for (let k = 0; k < 3; k++) {
         const settle = allBtns().find(
           (b) => /执行处决结算/.test(norm(b)) && !b.disabled
         );
         if (!settle) break;
-        if (!didExec) execBefore = readDeadIds();
+        if (!didExec) {
+          execBefore = readDeadIds();
+          try {
+            const raw = window.localStorage.getItem("clocktower_current_snapshot");
+            const snap = raw ? JSON.parse(raw) : null;
+            execProtectedIds = (snap?.seats ?? [])
+              .filter(
+                (s: any) =>
+                  s.isDead !== true &&
+                  (s.isExecutionProtected === true ||
+                    (s.statusEffects ?? []).some(
+                      (e: any) =>
+                        e?.type === "execution_protected" ||
+                        e?.source === "devils_advocate"
+                    ))
+              )
+              .map((s: any) => Number(s.id));
+          } catch {
+            execProtectedIds = [];
+          }
+        }
         didExec = true;
         await clickAndSettle(settle);
         // 结算可能弹确认框
@@ -966,6 +1064,7 @@ export async function driveDuskRandom(
           after: readDeadIds(),
           gameOver: gameEndedBtn(),
           resultText: duskDlgText.slice(0, 200),
+          executionProtectedSeatIds: execProtectedIds,
           nominatedSeatId: (window as any).__duskNominationSeat ?? null,
           nominatedRoleId: (() => {
             const seatId = (window as any).__duskNominationSeat;
@@ -1142,6 +1241,8 @@ export interface DuskExecRecord {
   after: number[] | null;
   /** 处决过程中最后一帧弹窗文案（用于识别「官方允许的免死处决」） */
   resultText?: string | null;
+  /** 处决前受「魔鬼代言人」类效果保护的座位（0 基） */
+  executionProtectedSeatIds?: number[] | null;
   /** 被处决者的真实角色 id（从「【N号被处决】」+ 快照反查） */
   executedRoleId?: string | null;
   /** 本轮被提名者座位（0 基）；`executedRoleId` 拿不到时的回查依据 */
@@ -1201,16 +1302,30 @@ export function verifyDuskSemantics(
   ]);
   const probedRoleId =
     executed.executedRoleId ?? executed.nominatedRoleId ?? "";
+  const executedSeatMatch = (executed.resultText ?? "").match(
+    /【(\d+)号被处决】/
+  );
+  const executedSeatId = executedSeatMatch
+    ? Number(executedSeatMatch[1]) - 1
+    : (executed.nominatedSeatId ?? -1);
+  const savedByDevilsAdvocate = (
+    executed.executionProtectedSeatIds ?? []
+  ).includes(executedSeatId);
   const savedByRule =
     SAVE_RE.test(executed.resultText ?? "") ||
-    SAVE_ROLE_IDS.has(probedRoleId);
+    SAVE_ROLE_IDS.has(probedRoleId) ||
+    savedByDevilsAdvocate;
   if (newlyDead.length === 0 && !savedByRule) {
     out.push({
       invariant: "I14-execute",
       step: "dusk-semantic",
       detail: `执行了处决结算但无新增死亡（处决未落库；死前=${before
         .map((i) => i + 1)
-        .join(",")} 死后=${after.map((i) => i + 1).join(",")}）`,
+        .join(",")} 死后=${after.map((i) => i + 1).join(",")}；` +
+        `executedRole=${executed.executedRoleId ?? "?"}, ` +
+        `nominatedSeat=${executed.nominatedSeatId ?? "?"}, ` +
+        `nominatedRole=${executed.nominatedRoleId ?? "?"}, ` +
+        `resultText=${executed.resultText ?? "?"}）`,
     });
   } else if (newlyDead.length >= 2) {
     out.push({

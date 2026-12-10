@@ -124,7 +124,7 @@ const NO_HANDLER_BASELINE = new Set<string>([
   //   官方【赌徒】是「每个夜晚*」的**纯夜间**能力，原先那个
   //   `day: { name: "赌徒猜测", maxUses: 1 }` 块已删除 ⇒ 它不再是日间角色
   //   ⇒ 按棘轮（只许下调）**必须**从本基线移除。
-  "src/roles/townsfolk/minstrel.ts",
+  // ✅ 已按官方移除 `src/roles/townsfolk/minstrel.ts` 孤儿 `day:` 块（吟游诗人为被处决触发的被动夜间/次日醉酒效果，非日间主动按钮）。
 ]);
 
 /** 判据 B 基线：`DAY_ABILITY` 白名单（逻辑在 DayAbilityModal 硬编码）。 */
@@ -177,10 +177,10 @@ describe("引擎路径断言 · 日间能力（P0）", () => {
 
     expect(
       offenders,
-      `以下角色有 day 块但无 handler，技能会静默空转（只标记已使用 + 记日志）：\n` +
+      "以下角色有 day 块但无 handler，技能会静默空转（只标记已使用 + 记日志）：\n" +
         offenders.join("\n") +
-        `\n\n→ 修法二选一：1) 补 day.handler(dayContext)；2) 迁到新引擎。` +
-        `\n→ 若确属「暂不实现」，请显式加入 NO_HANDLER_BASELINE（并写明原因）。`
+        "\n\n→ 修法二选一：1) 补 day.handler(dayContext)；2) 迁到新引擎。" +
+        "\n→ 若确属「暂不实现」，请显式加入 NO_HANDLER_BASELINE（并写明原因）。"
     ).toEqual([]);
   });
 
@@ -224,7 +224,7 @@ describe("引擎路径断言 · 日间能力（P0）", () => {
     expect(
       offenders,
       `${offenders.join("\n")}\n` +
-        `→ 应改为：写入 philosopherGainedRole / 能力注册，而非改写 role。`
+        "→ 应改为：写入 philosopherGainedRole / 能力注册，而非改写 role。"
     ).toEqual([]);
   });
 
@@ -238,7 +238,9 @@ describe("引擎路径断言 · 日间能力（P0）", () => {
       hasHandler: false,
     };
     const isOffender =
-      fake.hasDayBlock && !fake.hasHandler && !NO_HANDLER_BASELINE.has(fake.rel);
+      fake.hasDayBlock &&
+      !fake.hasHandler &&
+      !NO_HANDLER_BASELINE.has(fake.rel);
     expect(
       isOffender,
       "判据失效：假样本未被识别为违规，测试是空跑（假绿）"

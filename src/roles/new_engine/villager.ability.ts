@@ -4,6 +4,7 @@
 
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import { isSeatEvil } from "../../utils/seatAlignment";
+import { isSeatAlive } from "../../utils/seatAlive";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
@@ -16,7 +17,7 @@ const preCheckAliveAndStatus = async (
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
 
-  if (!seat || seat.isDead) {
+  if (!isSeatAlive(seat)) {
     return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
   }
 
@@ -29,13 +30,15 @@ const preCheckAliveAndStatus = async (
 
   // 村夫的特殊醉酒机制：如果有多个村夫，其中一个会醉酒
   const villagerCount = snapshot.seats.filter(
-    (s) => s.roleId === "villager" && !s.isDead
+    (s: any) => (s.role?.id ?? s.roleId) === "villager" && isSeatAlive(s)
   ).length;
 
   // 检查这个村夫是否是醉酒的那个
   const isVillagerDrunk =
     (villagerCount > 1 &&
-      seat.statusDetails?.some((d: any) => d.type === "villager_drunk")) ||
+      seat.statusDetails?.some(
+        (d: any) => d?.type === "villager_drunk" || d === "villager_drunk"
+      )) ||
     false;
 
   return {
@@ -60,7 +63,8 @@ const calculateResult = async (
   // 获取目标玩家（由说书人选择或随机选择
   const targetSeatId =
     context.storytellerInput?.targetSeatId ??
-    snapshot.seats.find((s) => !s.isDead && s.id !== actionNode.seatId)?.id;
+    snapshot.seats.find((s) => isSeatAlive(s) && s.id !== actionNode.seatId)
+      ?.id;
 
   const targetSeat = snapshot.seats.find((s) => s.id === targetSeatId);
 
@@ -111,14 +115,29 @@ export const villagerAbility = createRoleAbility({
   stateUpdate: [],
   postProcess: [
     async (context) => {
-      const { meta } = context;
+      const { meta, actionNode } = context;
       const result = meta.abilityResult;
       const alignmentText = result.isEvil ? "邪恶" : "善良";
       const drunkText = result.isDrunk ? "（醉酒）" : "";
-      console.log(
-        `村夫${drunkText}得知${result.targetSeatId + 1}号玩家是${alignmentText}阵营`
-      );
-      return context;
+      const abilityLog = `村夫${drunkText}得知${result.targetSeatId + 1}号玩家是${alignmentText}阵营`;
+      console.log(abilityLog);
+      return {
+        ...context,
+        meta: {
+          ...context.meta,
+          isCorrupted: result.isDrunk,
+          abilityLog,
+          prompt: `唤醒${actionNode.seatId + 1}号【村夫】，告诉他 ${result.targetSeatId + 1}号玩家是${alignmentText}阵营。`,
+          displayInfo: {
+            type: "villager_info",
+            targetSeatId: result.targetSeatId,
+            isEvil: result.isEvil,
+            isCorrupted: result.isDrunk,
+            log: `${result.targetSeatId + 1}号玩家是${alignmentText}阵营`,
+            playerFacingLog: `${result.targetSeatId + 1}号玩家是${alignmentText}阵营`,
+          },
+        },
+      };
     },
   ],
 });

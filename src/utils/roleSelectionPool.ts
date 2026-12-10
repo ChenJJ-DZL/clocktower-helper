@@ -18,15 +18,30 @@ import { isTownsfolkOrOutsiderRole } from "./seatAlignment";
  *
  * 抽成纯函数的原因：过滤逻辑埋在 1200 行的 hook 里没法单测，改一行就可能悄悄回退。
  */
-export const ROLE_SELECTION_GOOD_ONLY = [
-  "philosopher",
-  "cerenovus",
-] as const;
+export const ROLE_SELECTION_GOOD_ONLY = ["philosopher", "cerenovus"] as const;
 
 const GOOD_ONLY = new Set<string>(ROLE_SELECTION_GOOD_ONLY);
 
-export function isGoodOnlyRoleSelection(roleId: string | null | undefined): boolean {
+export function isGoodOnlyRoleSelection(
+  roleId: string | null | undefined
+): boolean {
   return !!roleId && GOOD_ONLY.has(roleId);
+}
+
+/**
+ * 🧪 实验性 / 自撰扩充角色（`script` 以「实验性角色」命名）。
+ * 自建剧本默认隐藏，避免常规随机抽角误抽半成品；可显式打开开关。
+ * 不硬改 `hidden`，否则图鉴与孤儿点击流会一起消失。
+ */
+export function isExperimentalRole(
+  role:
+    | {
+        script?: string | null;
+      }
+    | null
+    | undefined
+): boolean {
+  return String(role?.script ?? "").includes("实验性角色");
 }
 
 /**
@@ -34,11 +49,13 @@ export function isGoodOnlyRoleSelection(roleId: string | null | undefined): bool
  * @param allRoles 当前剧本的全部角色定义
  * @returns 该角色可选的候选角色表
  */
-export function availableRolesForRoleSelection<T extends { type?: string | null }>(
-  roleId: string | null | undefined,
-  allRoles: T[] | null | undefined
-): T[] {
+export function availableRolesForRoleSelection<
+  T extends { type?: string | null },
+>(roleId: string | null | undefined, allRoles: T[] | null | undefined): T[] {
   const list = Array.isArray(allRoles) ? allRoles : [];
+  if (roleId === "summoner") {
+    return list.filter((r) => r.type === "demon");
+  }
   if (!isGoodOnlyRoleSelection(roleId)) return list;
   return list.filter((r) => isTownsfolkOrOutsiderRole(r as any));
 }

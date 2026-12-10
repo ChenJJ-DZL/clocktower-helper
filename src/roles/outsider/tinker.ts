@@ -78,7 +78,7 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:133-0!canonical and tim
   // 修补匠的死亡由说书人随时手动触发
   // 具体逻辑在说书人控制面板中实现
   day: {
-    name: "猝死",
+    name: "说书人裁定：修补匠猝死",
     maxUses: "infinity",
     target: { min: 0, max: 0 },
     /**
@@ -92,10 +92,7 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:133-0!canonical and tim
      */
     handler: (context) => {
       const self = context.seats.find((s) => s.id === context.selfId);
-      const check = canTinkerDieByOwnAbility(
-        self as any,
-        context.seats as any
-      );
+      const check = canTinkerDieByOwnAbility(self as any, context.seats as any);
       if (!check.canDie) {
         return {
           updates: [],

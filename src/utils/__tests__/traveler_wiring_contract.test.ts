@@ -33,14 +33,15 @@
  *   | `REGISTERED_ONLY` | 有能力文件且可查到，但**没有任何路径触达** |
  *   | `UNWIRED` | 连文件都没有 |
  */
-import { describe, expect, it } from "vitest";
+
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
 import { TRAVELER_ROLES } from "../../../app/data";
 import {
+  getAbilityForRole,
   initializeAbilityRegistry,
   isRoleAbilitiesRegistered,
-  getAbilityForRole,
 } from "../../roles/new_engine/abilityRegistry";
 import { TWILIGHT_TRAVELERS } from "../travelerDusk";
 
@@ -81,109 +82,85 @@ const HOOK_EVIDENCE: Record<
     宿主: "submitVotes",
     文件: "../../hooks/useExecutionHandlers.ts",
     判据: "twilightVoteTargets",
-    说明:
-      "官员：暮色选目标 ⇒ 明天白天该玩家投票算作三票（v += 2，2026-10-13 落地）",
+    说明: "官员：暮色选目标 ⇒ 明天白天该玩家投票算作三票（v += 2，2026-10-13 落地）",
   },
   thief: {
     宿主: "submitVotes",
     文件: "../../hooks/useExecutionHandlers.ts",
     判据: "twilightVoteTargets",
-    说明:
-      "窃贼：暮色选目标 ⇒ 明天白天该玩家投票算作负数（v -= 2，净 -1，2026-10-13 落地）",
+    说明: "窃贼：暮色选目标 ⇒ 明天白天该玩家投票算作负数（v -= 2，净 -1，2026-10-13 落地）",
   },
   scapegoat_traveler: {
     宿主: "executePlayer（处决结算，死亡落定前）",
     文件: "../../hooks/useExecutionHandlers.ts",
     判据: "travelerScapegoatCanSubstitute",
-    说明:
-      "替罪羊：同阵营玩家被处决时说书人可裁定代刑 —— 替罪羊死、原玩家免死（2026-10-16 落地）",
+    说明: "替罪羊：同阵营玩家被处决时说书人可裁定代刑 —— 替罪羊死、原玩家免死（2026-10-16 落地）",
   },
   gunslinger: {
     宿主: "submitVotes（首次投票结算后开窗）→ reducer FIRE_GUNSLINGER",
     文件: "../../contexts/GameContext.tsx",
     判据: "travelerGunslingerCanShoot",
-    说明:
-      "枪手：每天首次投票统计后，可射击一名刚投过票的玩家使其死亡（2026-10-16 落地）",
+    说明: "枪手：每天首次投票统计后，可射击一名刚投过票的玩家使其死亡（2026-10-16 落地）",
   },
   beggar: {
-    宿主:
-      "submitVotes（投票落定后消耗 1 枚标记）+ VoteInputModal（无标记置灰）+ GameContext 账本",
+    宿主: "submitVotes（投票落定后消耗 1 枚标记）+ VoteInputModal（无标记置灰）+ GameContext 账本",
     文件: "../../hooks/useExecutionHandlers.ts",
     判据: "travelerSlotId",
-    说明:
-      "乞丐：只能用投票标记投票 —— 死亡玩家赠标记（GIVE_BEGGAR_TOKEN，乞丐同时得知其阵营），投票时消耗（2026-10-16 落地）",
+    说明: "乞丐：只能用投票标记投票 —— 死亡玩家赠标记（GIVE_BEGGAR_TOKEN，乞丐同时得知其阵营），投票时消耗（2026-10-16 落地）",
   },
   voudon: {
-    宿主:
-      "submitVotes（幽灵票豁免 + 门槛降为 1）+ VoteInputModal（只有他本人与死亡玩家可举手）",
+    宿主: "submitVotes（幽灵票豁免 + 门槛降为 1）+ VoteInputModal（只有他本人与死亡玩家可举手）",
     文件: "../../hooks/useExecutionHandlers.ts",
     判据: "voudonSkipsGhostVote",
-    说明:
-      "巫毒师：只有他与死亡玩家可以投票、不需要投票标记、忽略过半要求（2026-10-16 落地）",
+    说明: "巫毒师：只有他与死亡玩家可以投票、不需要投票标记、忽略过半要求（2026-10-16 落地）",
   },
   judge: {
-    宿主:
-      "GameStage 提名后介入（弹窗）→ GameModals 裁决 → GameContext MARK_JUDGE_USED 整局闩锁",
+    宿主: "GameStage 提名后介入（弹窗）→ GameModals 裁决 → GameContext MARK_JUDGE_USED 整局闩锁",
     文件: "../../contexts/GameContext.tsx",
     判据: "hasTravelerRole",
-    说明:
-      "法官：每局限一次，提名后可直接执行处决或让投票无效（2026-10-16 落地）",
+    说明: "法官：每局限一次，提名后可直接执行处决或让投票无效（2026-10-16 落地）",
   },
   butcher: {
-    宿主:
-      "executeJudgment（首次处决后解除「今日已处决」门控 ⇒ 允许当日第二次处决）",
+    宿主: "executeJudgment（首次处决后解除「今日已处决」门控 ⇒ 允许当日第二次处决）",
     文件: "../../hooks/useExecutionHandlers.ts",
     判据: "hasTravelerRole",
-    说明:
-      "屠夫：每个白天首次处决后可以再次发起提名（当日第二次处决，每白天一次）（2026-10-16 落地）",
+    说明: "屠夫：每个白天首次处决后可以再次发起提名（当日第二次处决，每白天一次）（2026-10-16 落地）",
   },
   bishop: {
-    宿主:
-      "useDayActions.executeNomination（玩家提名被拒 / 说书人提名放行）+ GameStage 说书人提名交互",
+    宿主: "useDayActions.executeNomination（玩家提名被拒 / 说书人提名放行）+ GameStage 说书人提名交互",
     文件: "../../hooks/useDayActions.ts",
     判据: "hasTravelerRole",
-    说明:
-      "主教：只有说书人可以发起提名（提名者改用 STORYTELLER_NOMINATOR_ID）（2026-10-16 落地）",
+    说明: "主教：只有说书人可以发起提名（提名者改用 STORYTELLER_NOMINATOR_ID）（2026-10-16 落地）",
   },
   bone_collector: {
-    宿主:
-      "TwilightPanel 选死者 → GameContext BONE_COLLECTOR_BLESS 写入 hasAbilityEvenDead（useGameFlow 下个暮色撤销）",
+    宿主: "TwilightPanel 选死者 → GameContext BONE_COLLECTOR_BLESS 写入 hasAbilityEvenDead（useGameFlow 下个暮色撤销）",
     文件: "../../contexts/GameContext.tsx",
     判据: "hasTravelerRole",
-    说明:
-      "集骨者：每局限一次，暮色选一名已死亡玩家使其重新获得能力直到下个黄昏（2026-10-16 落地）",
+    说明: "集骨者：每局限一次，暮色选一名已死亡玩家使其重新获得能力直到下个黄昏（2026-10-16 落地）",
   },
   barista: {
-    宿主:
-      "TwilightPanel 二选一 → GameContext SET_BARISTA_EFFECT（clear 写 baristaCleared；useGameFlow 下个暮色撤销）",
+    宿主: "TwilightPanel 二选一 → GameContext SET_BARISTA_EFFECT（clear 写 baristaCleared；useGameFlow 下个暮色撤销）",
     文件: "../../utils/gameRules.ts",
     判据: "isBaristaCleared",
-    说明:
-      "咖啡师：解除并免疫中毒/醉酒（computeIsPoisoned 与 isActorDisabledByPoisonOrDrunk 双判据读取）/ 能力可生效两次（2026-10-16 落地）",
+    说明: "咖啡师：解除并免疫中毒/醉酒（computeIsPoisoned 与 isActorDisabledByPoisonOrDrunk 双判据读取）/ 能力可生效两次（2026-10-16 落地）",
   },
   harlot: {
-    宿主:
-      "TwilightPanel 选存活玩家 → SET_HARLOT_OUTCOME（同意则显示角色）→ killPlayer + EXECUTE_TRAVELER_SLOT 双死",
+    宿主: "TwilightPanel 选存活玩家 → SET_HARLOT_OUTCOME（同意则显示角色）→ killPlayer + EXECUTE_TRAVELER_SLOT 双死",
     文件: "../../components/game/TwilightPanel.tsx",
     判据: "killPlayer",
-    说明:
-      "流莺：选一名存活玩家，若对方同意则得知其角色，但两人可能同时死亡（说书人两次裁定）（2026-10-16 落地）",
+    说明: "流莺：选一名存活玩家，若对方同意则得知其角色，但两人可能同时死亡（说书人两次裁定）（2026-10-16 落地）",
   },
   apprentice: {
-    宿主:
-      "TwilightPanel 首夜按阵营列候选（镇民/爪牙）→ GameContext SET_APPRENTICE_ROLE 记录",
+    宿主: "TwilightPanel 首夜按阵营列候选（镇民/爪牙）→ GameContext SET_APPRENTICE_ROLE 记录",
     文件: "../../components/game/TwilightPanel.tsx",
     判据: "setApprenticeGrantedRole",
-    说明:
-      "学徒：首夜善良获镇民能力 / 邪恶获爪牙能力（说书人助手口径：面板记录 + 提示，引擎不自动挂载）（2026-10-16 落地）",
+    说明: "学徒：首夜善良获镇民能力 / 邪恶获爪牙能力（说书人助手口径：面板记录 + 提示，引擎不自动挂载）（2026-10-16 落地）",
   },
   matron: {
-    宿主:
-      "TableCenterHUD 换座面板（点两名玩家）→ GameContext MATRON_SWAP（内容互换保留 id，每白天至多 3 对）",
+    宿主: "TableCenterHUD 换座面板（点两名玩家）→ GameContext MATRON_SWAP（内容互换保留 id，每白天至多 3 对）",
     文件: "../../components/game/board/TableCenterHUD.tsx",
     判据: "matronSwap",
-    说明:
-      "女舍监：每个白天至多交换三对玩家座位（换座改变物理邻座关系；当轮已产生的投票记录不随之改写）（2026-10-16 落地）",
+    说明: "女舍监：每个白天至多交换三对玩家座位（换座改变物理邻座关系；当轮已产生的投票记录不随之改写）（2026-10-16 落地）",
   },
 };
 
@@ -203,12 +180,19 @@ const REGISTERED_ONLY: string[] = [
   //    将来出现新的"有文件但不触达"角色时直接往这里加。
 ];
 
-/** ④ 未接线：连能力文件都没有 —— 每项附缺口原因，实现后移出 */
-/** ④ 未接线：连能力文件都没有 —— **2026-10-16 起已清零**（15/15 全部落地） */
-const UNWIRED: Record<string, string> = {};
+/**
+ * ④ 未接线：连能力文件都没有 —— 每项附缺口原因，实现后移出。
+ * 2026-12-10 W0-5：新增 3 个官方实验旅行者。纯函数判据已落在
+ * `travelerHooks.ts`，但宿主 UI/击杀入口尚未接线 ⇒ 诚实登记为未接线。
+ */
+const UNWIRED: Record<string, string> = {
+  gangster: "纯函数判据已落地；白天裁定弹窗与 killPlayer 入口尚未接线",
+  cacklejack: "纯函数判据已落地；白天“不是我”选择与夜间换角入口尚未接线",
+  gnome: "纯函数判据已落地；入场同阵营公开与提名拦截弹窗尚未接线",
+};
 
-/** 棘轮基线：UNWIRED 只许变少（2026-10-13：9 → 5；2026-10-16：**清零**） */
-const UNWIRED_CEILING = 0;
+/** 棘轮基线：UNWIRED 只许变少（2026-10-13：9 → 5；2026-10-16：清零；W0-5：3） */
+const UNWIRED_CEILING = 3;
 
 const GAME_CONTEXT_SRC = readFileSync(
   resolve(__dirname, "../../contexts/GameContext.tsx"),
@@ -224,7 +208,7 @@ const GAME_STAGE_SRC = readFileSync(
 );
 
 describe("旅行者接线契约（Round 11 · 棘轮）", () => {
-  it("① 四档并集恰好覆盖全部 15 个官方旅行者，且无交集", () => {
+  it("① 四档并集恰好覆盖全部 18 个官方旅行者，且无交集", () => {
     const all = TRAVELER_ROLES.map((r) => r.id).sort();
     const union = [
       ...EFFECT_LANDED,
@@ -264,14 +248,14 @@ describe("旅行者接线契约（Round 11 · 棘轮）", () => {
     // 可达档必须是暮色名单的子集
     for (const id of reachable) {
       expect(
-        Object.prototype.hasOwnProperty.call(TWILIGHT_TRAVELERS, id),
+        Object.hasOwn(TWILIGHT_TRAVELERS, id),
         `${id} 应在暮色名单中`
       ).toBe(true);
     }
     // 差额 = 暮色名单里效果已落地的那几个（目前是官员/窃贼）
     const diff = allTwilight.filter((id) => !reachable.includes(id)).sort();
     const landedInTwilight = EFFECT_LANDED.filter((id) =>
-      Object.prototype.hasOwnProperty.call(TWILIGHT_TRAVELERS, id)
+      Object.hasOwn(TWILIGHT_TRAVELERS, id)
     ).sort();
     expect(diff).toEqual(landedInTwilight);
   });

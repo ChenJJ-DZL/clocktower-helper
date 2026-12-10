@@ -10,7 +10,12 @@
  * 本文件锁定重建后的数据契约，防漂移。
  */
 import { describe, expect, it } from "vitest";
-import { FABLED_ROLES, roles, scripts, TRAVELER_ROLES } from "../../../app/data";
+import {
+  FABLED_ROLES,
+  roles,
+  scripts,
+  TRAVELER_ROLES,
+} from "../../../app/data";
 
 /** 官方 15 个旅行者的英文名 → id 映射（三套剧本各 5）
  *  ⚠️ scapegoat 用 scapegoat_traveler（双宿主隔离，见 ⑥b） */
@@ -32,14 +37,16 @@ const OFFICIAL_15: Record<string, string> = {
   bishop: "bishop",
 };
 
-describe("TRAVELER_ROLES 数据契约（Round 10a）", () => {
-  it("① 恰好 15 个官方旅行者", () => {
-    expect(TRAVELER_ROLES.length).toBe(15);
+const EXPERIMENTAL_3 = ["gangster", "cacklejack", "gnome"] as const;
+
+describe("TRAVELER_ROLES 数据契约（Round 10a + W0-5）", () => {
+  it("① 恰好 18 个官方旅行者（15 基础 + 3 实验）", () => {
+    expect(TRAVELER_ROLES.length).toBe(18);
   });
 
   it("② id 全部唯一", () => {
     const ids = TRAVELER_ROLES.map((r) => r.id);
-    expect(new Set(ids).size).toBe(15);
+    expect(new Set(ids).size).toBe(18);
   });
 
   it("③ 全部 type === traveler 且 ability 非空（>10 字）", () => {
@@ -50,12 +57,17 @@ describe("TRAVELER_ROLES 数据契约（Round 10a）", () => {
     }
   });
 
-  it("④ script 三剧本各 5（暗流涌动/梦殒春宵/黯月初升）", () => {
+  it("④ script 三剧本各 5 + 实验性角色 3", () => {
     const dist: Record<string, number> = {};
     for (const r of TRAVELER_ROLES) {
       dist[r.script ?? "?"] = (dist[r.script ?? "?"] ?? 0) + 1;
     }
-    expect(dist).toEqual({ 暗流涌动: 5, 梦殒春宵: 5, 黯月初升: 5 });
+    expect(dist).toEqual({
+      暗流涌动: 5,
+      梦殒春宵: 5,
+      黯月初升: 5,
+      实验性角色: 3,
+    });
   });
 
   it("⑤ id 与官方英文名一一对应（15/15）", () => {
@@ -81,22 +93,27 @@ describe("TRAVELER_ROLES 数据契约（Round 10a）", () => {
     // 官方 Scapegoat 仅 traveler 一版（roles_index outsider 24 个无替罪羊）。
     // data.ts 另有一条 id="scapegoat" 的 outsider 历史误植（script 无名之墓）
     // ⇒ traveler 正身已改用 scapegoat_traveler 隔离；误植删除留待独立批次。
-    const travelerSide = TRAVELER_ROLES.find((r) => r.id === "scapegoat_traveler");
+    const travelerSide = TRAVELER_ROLES.find(
+      (r) => r.id === "scapegoat_traveler"
+    );
     expect(travelerSide, "traveler 正身应为 scapegoat_traveler").toBeTruthy();
     expect(travelerSide!.type).toBe("traveler");
     const outsiderSide = roles.find((r) => r.id === "scapegoat");
-    expect(outsiderSide, "无名之墓 outsider 误植条目应仍在（未删）").toBeTruthy();
+    expect(
+      outsiderSide,
+      "无名之墓 outsider 误植条目应仍在（未删）"
+    ).toBeTruthy();
     expect(outsiderSide!.type).toBe("outsider");
     // 两条 id 不得相同（撞车会导致 runtime 遮蔽）
     expect(travelerSide!.id).not.toBe(outsiderSide!.id);
   });
 
-  it("⑦ 官方额外旅行者（黑帮/笑匠/侏儒）不得进入 TRAVELER_ROLES", () => {
-    for (const id of ["gangster", "cacklejack", "gnome"]) {
-      expect(
-        TRAVELER_ROLES.some((r) => r.id === id),
-        `${id} 不属三套剧本，不得入表`
-      ).toBe(false);
+  it("⑦ 官方额外旅行者（黑帮/笑匠/侏儒）已正式入表且标记为实验性角色", () => {
+    for (const id of EXPERIMENTAL_3) {
+      const role = TRAVELER_ROLES.find((r) => r.id === id);
+      expect(role, `${id} 应已纳入 TRAVELER_ROLES`).toBeTruthy();
+      expect(role!.script, `${id} 应标记为「实验性角色」`).toBe("实验性角色");
+      expect(role!.type).toBe("traveler");
     }
   });
 
@@ -106,15 +123,19 @@ describe("TRAVELER_ROLES 数据契约（Round 10a）", () => {
     expect(overlap).toEqual([]);
   });
 
-  it("⑨ roles（runtime）中 traveler 类型恰好 = TRAVELER_ROLES 15 个（垃圾清零）", () => {
+  it("⑨ roles（runtime）中 traveler 类型恰好 = TRAVELER_ROLES 18 个（垃圾清零）", () => {
     const runtimeTravelers = roles.filter((r) => r.type === "traveler");
-    expect(runtimeTravelers.length).toBe(15);
+    expect(runtimeTravelers.length).toBe(18);
     const runtimeIds = new Set(runtimeTravelers.map((r) => r.id));
     for (const r of TRAVELER_ROLES) {
       expect(runtimeIds.has(r.id), `${r.id} 应已进入 roles`).toBe(true);
     }
     // 旧垃圾必须绝迹
-    for (const junk of ["traveler_official", "experimental_king", "experimental_general"]) {
+    for (const junk of [
+      "traveler_official",
+      "experimental_king",
+      "experimental_general",
+    ]) {
       expect(runtimeIds.has(junk), `垃圾 ${junk} 不得残留`).toBe(false);
     }
   });
@@ -132,8 +153,15 @@ describe("TRAVELER_ROLES 数据契约（Round 10a）", () => {
   });
 
   it("⑪ rolesData.json 前 5 个暗流涌动旅行者已补 ability（Round 10a 步骤 4）", async () => {
-    const rolesData = (await import("../../data/rolesData.json")).default as any[];
-    for (const id of ["bureaucrat", "beggar", "gunslinger", "thief", "scapegoat"]) {
+    const rolesData = (await import("../../data/rolesData.json"))
+      .default as any[];
+    for (const id of [
+      "bureaucrat",
+      "beggar",
+      "gunslinger",
+      "thief",
+      "scapegoat",
+    ]) {
       const entry = rolesData.find((x) => x.id === id);
       expect(entry, `rolesData 应有 ${id}`).toBeTruthy();
       expect(entry.ability, `${id} 应有 ability`).toBeTruthy();

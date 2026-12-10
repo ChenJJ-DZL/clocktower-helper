@@ -9,6 +9,7 @@
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
@@ -34,19 +35,32 @@ function calcDirection(seats: any[], selfId: number): string {
   return nearest.id < selfId ? "左方" : "右方";
 }
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
-};
+export function pickFakeDirection(realDirection: string): string {
+  if (realDirection === "左方") return "右方";
+  if (realDirection === "右方") return "左方";
+  return "左方";
+}
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const direction = calcDirection(ctx.snapshot.seats, ctx.actionNode.seatId);
-  return { ...ctx, meta: { ...ctx.meta, abilityResult: { direction } } };
+  const isCorrupted = ctx.meta.abilityEffective === false;
+  const realDirection = calcDirection(
+    ctx.snapshot.seats,
+    ctx.actionNode.seatId
+  );
+  const direction = isCorrupted
+    ? pickFakeDirection(realDirection)
+    : realDirection;
+  return {
+    ...ctx,
+    meta: {
+      ...ctx.meta,
+      isCorrupted,
+      playerInfoAlreadyMasked: isCorrupted,
+      abilityResult: { direction, isCorrupted },
+    },
+  };
 };
 
 const stateUpdate = async (
@@ -98,7 +112,7 @@ export const pilgrimAbility = createRoleAbility({
   firstNightOnly: true,
   wakePromptId: "role.pilgrim.wake",
   targetConfig: { min: 0, max: 0, allowSelf: false, allowDead: false },
-  preCheck: [preCheck],
+  preCheck: [commonPreCheckAlive],
   calculate: [calculate],
   stateUpdate: [stateUpdate],
   postProcess: [postProcess],

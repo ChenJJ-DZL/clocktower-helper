@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-10-23T02:51:06.796Z",
+  "generatedAt": "2026-12-10T07:43:49.949Z",
   "method": "roleIds ← app/data.ts scripts[].roleIds；seen ← temp/(terminal|full_sim|x05|scene)_<seed>.json 的 roleIds/lineup；scenes ← outputs/scenes.json 的 27 个逐角色场次；specRef ← e2e/<script>/role_scenarios.spec.ts",
   "totals": {
     "scripts": 9,
-    "games": 90,
-    "rolePairs": 191,
-    "coveredPairs": 191,
+    "games": 91,
+    "rolePairs": 186,
+    "coveredPairs": 186,
     "executedCoverage": 1,
-    "reachPairs": 191,
+    "reachPairs": 186,
     "reachCoverage": 1
   },
   "scripts": {
@@ -1433,125 +1433,87 @@
     },
     "无上愉悦": {
       "scriptId": "high_pleasure",
-      "roleCount": 16,
+      "roleCount": 11,
       "games": 9,
       "scenes": 2,
       "roles": [
         {
-          "id": "washerwoman",
-          "name": "洗衣妇",
-          "seen": 4,
+          "id": "clockmaker",
+          "name": "钟表匠",
+          "seen": 2,
           "scenes": 2,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
-            "scene_S16",
-            "scene_S17",
             "x05_94027"
           ]
         },
         {
           "id": "investigator",
           "name": "调查员",
-          "seen": 5,
-          "scenes": 2,
+          "seen": 8,
+          "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
             "scene_S16",
             "scene_S17",
-            "x05_94026",
-            "x05_94028"
-          ]
-        },
-        {
-          "id": "chef",
-          "name": "厨师",
-          "seen": 4,
-          "scenes": 2,
-          "specRef": true,
-          "evidence": [
-            "scene_S16",
-            "scene_S17",
             "terminal_91006",
-            "x05_94027"
-          ]
-        },
-        {
-          "id": "librarian",
-          "name": "图书管理员",
-          "seen": 4,
-          "scenes": 2,
-          "specRef": true,
-          "evidence": [
-            "scene_S16",
-            "scene_S17",
             "x05_94026",
-            "x05_94029"
+            "x05_94027",
+            "x05_94028",
+            "x05_94030"
           ]
         },
         {
           "id": "empath",
           "name": "共情者",
           "seen": 4,
-          "scenes": 2,
-          "specRef": true,
-          "evidence": [
-            "full_sim_90006",
-            "scene_S16",
-            "scene_S17",
-            "terminal_91006"
-          ]
-        },
-        {
-          "id": "fortune_teller",
-          "name": "占卜师",
-          "seen": 1,
           "scenes": 1,
           "specRef": true,
           "evidence": [
-            "scene_S16"
+            "scene_S16",
+            "scene_S17",
+            "x05_94029",
+            "x05_94030"
           ]
         },
         {
-          "id": "monk",
-          "name": "僧侣",
+          "id": "chambermaid",
+          "name": "侍女",
           "seen": 2,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
-            "scene_S16"
+            "x05_94026"
           ]
         },
         {
-          "id": "ravenkeeper",
-          "name": "守鸦人",
-          "seen": 6,
+          "id": "artist",
+          "name": "艺术家",
+          "seen": 5,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
-            "scene_S17",
-            "terminal_91006",
-            "x05_94026",
             "x05_94027",
+            "x05_94028",
+            "x05_94029",
             "x05_94030"
           ]
         },
         {
-          "id": "butler",
-          "name": "管家",
-          "seen": 6,
-          "scenes": 2,
+          "id": "sage",
+          "name": "贤者",
+          "seen": 4,
+          "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
-            "scene_S16",
-            "scene_S17",
+            "x05_94026",
             "x05_94028",
-            "x05_94029",
-            "x05_94030"
+            "x05_94029"
           ]
         },
         {
@@ -1564,66 +1526,51 @@
             "full_sim_90006",
             "scene_S16",
             "scene_S17",
-            "x05_94029"
+            "terminal_91006"
           ]
         },
         {
-          "id": "recluse",
-          "name": "陌客",
-          "seen": 4,
+          "id": "klutz",
+          "name": "呆瓜",
+          "seen": 1,
           "scenes": 1,
           "specRef": true,
           "evidence": [
-            "full_sim_90006",
-            "scene_S17",
-            "x05_94028",
-            "x05_94030"
-          ]
-        },
-        {
-          "id": "poisoner",
-          "name": "投毒者",
-          "seen": 4,
-          "scenes": 2,
-          "specRef": true,
-          "evidence": [
-            "scene_S16",
-            "scene_S17",
-            "x05_94026",
-            "x05_94027"
+            "terminal_91006"
           ]
         },
         {
           "id": "scarlet_woman",
           "name": "红唇女郎",
-          "seen": 3,
+          "seen": 7,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
             "scene_S16",
-            "terminal_91006"
-          ]
-        },
-        {
-          "id": "baron",
-          "name": "男爵",
-          "seen": 5,
-          "scenes": 1,
-          "specRef": true,
-          "evidence": [
-            "full_sim_90006",
-            "scene_S17",
+            "x05_94026",
+            "x05_94027",
             "x05_94028",
             "x05_94029",
             "x05_94030"
           ]
         },
         {
+          "id": "baron",
+          "name": "男爵",
+          "seen": 2,
+          "scenes": 1,
+          "specRef": true,
+          "evidence": [
+            "scene_S17",
+            "terminal_91006"
+          ]
+        },
+        {
           "id": "imp",
           "name": "小恶魔",
           "seen": 8,
-          "scenes": 1,
+          "scenes": 2,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
@@ -1634,16 +1581,6 @@
             "x05_94028",
             "x05_94029",
             "x05_94030"
-          ]
-        },
-        {
-          "id": "zombuul",
-          "name": "僵怖",
-          "seen": 1,
-          "scenes": 1,
-          "specRef": true,
-          "evidence": [
-            "scene_S17"
           ]
         }
       ]
@@ -2198,16 +2135,17 @@
     "罂粟花开": {
       "scriptId": "poppyganda",
       "roleCount": 24,
-      "games": 10,
+      "games": 11,
       "scenes": 3,
       "roles": [
         {
           "id": "librarian",
           "name": "图书管理员",
-          "seen": 3,
+          "seen": 4,
           "scenes": 2,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S25",
             "scene_S27",
             "x05_94044"
@@ -2227,11 +2165,12 @@
         {
           "id": "bounty_hunter",
           "name": "赏金猎人",
-          "seen": 4,
+          "seen": 5,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90009",
+            "full_sim_report",
             "scene_S25",
             "terminal_91009",
             "x05_94043"
@@ -2240,10 +2179,11 @@
         {
           "id": "pixie",
           "name": "小精灵",
-          "seen": 1,
+          "seen": 2,
           "scenes": 1,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S25"
           ]
         },
@@ -2286,10 +2226,11 @@
         {
           "id": "town_crier",
           "name": "城镇公告员",
-          "seen": 3,
+          "seen": 4,
           "scenes": 1,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S26",
             "x05_94043",
             "x05_94044"
@@ -2333,10 +2274,11 @@
         {
           "id": "mayor",
           "name": "镇长",
-          "seen": 1,
+          "seen": 2,
           "scenes": 1,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S26"
           ]
         },
@@ -2355,10 +2297,11 @@
         {
           "id": "drunk",
           "name": "酒鬼",
-          "seen": 3,
+          "seen": 4,
           "scenes": 3,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S25",
             "scene_S26",
             "scene_S27"
@@ -2378,21 +2321,23 @@
         {
           "id": "mutant",
           "name": "畸形秀演员",
-          "seen": 1,
+          "seen": 2,
           "scenes": 1,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S25"
           ]
         },
         {
           "id": "snitch",
           "name": "告密者",
-          "seen": 2,
+          "seen": 3,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90009",
+            "full_sim_report",
             "scene_S25"
           ]
         },
@@ -2411,10 +2356,11 @@
         {
           "id": "evil_twin",
           "name": "镜像双子",
-          "seen": 2,
+          "seen": 3,
           "scenes": 1,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S25",
             "x05_94043"
           ]
@@ -2422,10 +2368,11 @@
         {
           "id": "baron",
           "name": "男爵",
-          "seen": 1,
+          "seen": 2,
           "scenes": 1,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S25"
           ]
         },
@@ -2456,10 +2403,11 @@
         {
           "id": "vortox",
           "name": "涡流",
-          "seen": 4,
+          "seen": 5,
           "scenes": 1,
           "specRef": true,
           "evidence": [
+            "full_sim_report",
             "scene_S26",
             "terminal_91009",
             "x05_94042",

@@ -2,6 +2,13 @@
   "//": "规则一致性人审豁免台账：每条必须写明理由/裁定人/日期；新增偏差必须先修复或在此登记，不允许静默忽略。",
   "waivers": [
     {
+      "check": "spec.type.mismatch_unused",
+      "roleId": "acrobat",
+      "reason": "官方「杂技演员 Acrobat」为外来者；2026-12-10 已把 app/data.ts 与 rolesData.json 从 townsfolk 修正为 outsider。审计源 officialSpec 仍标 townsfolk，属源数据滞后；行为/类型以官方为准，登记该映射差异。",
+      "owner": "Lead",
+      "date": "2026-12-10"
+    },
+    {
       "check": "spec.type.mismatch",
       "roleId": "scapegoat",
       "reason": "官方「替罪羊 Scapegoat」是旅行者；项目为「无名之墓」剧本把它作为角色表成员（type=outsider）承载，能力行为已在 scapegoat.ability.ts 实现。改类型会影响该剧本人数配置/旅行者流程，属产品裁定项，先登记差异（行为已覆盖：处决代刑逻辑与测试）。",
@@ -100,11 +107,39 @@
       "date": "2026-11-01"
     },
     {
-      "check": "impl.ability.missing",
-      "roleId": "shaman",
-      "reason": "自定义角色（灵言师），不属于官方角色清单，能力由自定义流程承载。",
+      "check": "ability.atom.win.reason_code",
+      "roleId": "cult_leader",
+      "reason": "异教领袖的夜间邻座阵营跟随已实现；白天「全体善良同意入教」的专用 UI/判胜入口尚未接线，暂登记为已知缺口，避免无证据判胜。",
       "owner": "Lead",
-      "date": "2026-11-01"
+      "date": "2026-12-10"
+    },
+    {
+      "check": "ability.atom.setup.adjustment",
+      "roleId": "lil_monsta",
+      "reason": "小怪宝 [+1 爪牙] 已在 utils/setupComposition::computeSetupComposition 落地（inPlayRoleIds 含 lil_monsta ⇒ minion+1/townsfolk-1），审计器只读 setupMeta 元数据，故登记裁定。",
+      "owner": "Lead",
+      "date": "2026-12-10"
+    },
+    {
+      "check": "impl.ability.missing",
+      "roleId": "gangster",
+      "reason": "官方实验旅行者：纯函数判据已落在 utils/travelerHooks（邻座/同意分支/每日闩锁），宿主白天弹窗与 killPlayer 入口待接线。",
+      "owner": "Lead",
+      "date": "2026-12-10"
+    },
+    {
+      "check": "impl.ability.missing",
+      "roleId": "cacklejack",
+      "reason": "官方实验旅行者：纯函数判据已落在 utils/travelerHooks（首夜不换角/“不是我”免疫），宿主白天选择与夜间换角入口待接线。",
+      "owner": "Lead",
+      "date": "2026-12-10"
+    },
+    {
+      "check": "impl.ability.missing",
+      "roleId": "gnome",
+      "reason": "官方实验旅行者：纯函数判据已落在 utils/travelerHooks（同阵营同伴候选/提名拦截），宿主入场与提名弹窗待接线。",
+      "owner": "Lead",
+      "date": "2026-12-10"
     },
     {
       "check": "ability.atom.win.reason_code",

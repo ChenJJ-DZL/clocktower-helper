@@ -26,7 +26,15 @@ function collect(dir, out = []) {
   return out;
 }
 
-const files = collect(E2E).sort();
+/**
+ * ⚠️ Playwright 的位置参数是**按正则匹配测试文件路径**的：
+ *   Windows 的 `path.relative` 产出反斜杠（`e2e\a\role_scenarios.spec.ts`），
+ *   其中的 `\b` / `\r` 会被当作正则转义 ⇒ 匹配不到任何文件
+ *   （实测报 "No tests found"）。统一转成正斜杠再传。
+ */
+const files = collect(E2E)
+  .sort()
+  .map((f) => f.split(path.sep).join("/"));
 if (files.length === 0) {
   console.error("❌ 没找到任何 role_scenarios.spec.ts");
   process.exit(1);

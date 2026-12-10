@@ -76,18 +76,19 @@ describe("角色 id 唯一性", () => {
 
     expect(
       duplicated,
-      `以下角色 id 被多个文件声明：\n${duplicated.join("\n")}`,
+      `以下角色 id 被多个文件声明：\n${duplicated.join("\n")}`
     ).toEqual([]);
 
     // 提取器本身不能是空转：至少要覆盖到全部已注册角色，且 saint 只出现一次
     expect(idToFiles.get("saint")).toEqual([
-      path.relative(repoRoot, path.join(rolesDir, "outsider", "saint.ts")).replace(
-        /\\/g,
-        "/",
-      ),
+      path
+        .relative(repoRoot, path.join(rolesDir, "outsider", "saint.ts"))
+        .replace(/\\/g, "/"),
     ]);
+    // roleRegistry 里存在别名键（如 `["shaman", shaman]` 与 shaman.id=mezepheles
+    // 指向同一对象）⇒ 按**唯一角色 id** 比较，而不是 values().length。
     expect(idToFiles.size).toBeGreaterThanOrEqual(
-      getAllRoleDefinitions().length,
+      new Set(getAllRoleDefinitions().map((r) => r.id)).size
     );
   });
 

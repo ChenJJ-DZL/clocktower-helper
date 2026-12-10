@@ -28,11 +28,12 @@ function recordActionError(where: string, error: unknown) {
     };
   } catch {}
 }
+
+import { getLunaticNightHint } from "../../../utils/playerView";
 import {
   ensureRoleDocsLoaded,
   getRoleDocSummary,
 } from "../../../utils/roleDocLookup";
-import { getLunaticNightHint } from "../../../utils/playerView";
 import { StorytellerTuningPanel } from "../StorytellerTuningPanel";
 
 interface GameConsoleProps {
@@ -377,6 +378,25 @@ export const GameConsole = React.memo(function GameConsole({
           </div>
         )}
 
+        {/* 🩺 瘟疫医生：说书人已获得的爪牙能力（座位字段持久化，刷新不丢） */}
+        {(() => {
+          const granted = (seats as any[]).find(
+            (s) => s?.storytellerGrantedMinion
+          );
+          if (!granted) return null;
+          return (
+            <div className="rounded-xl border border-lime-500/60 bg-lime-950/30 p-3 shadow-lg flex items-center gap-2 text-lime-200 text-xs font-bold">
+              <span className="text-base">🩺</span>
+              <span>
+                已获瘟疫医生爪牙能力：【
+                {granted.storytellerGrantedMinionName ??
+                  granted.storytellerGrantedMinion}
+                】（{granted.id + 1}号 死亡时获得）
+              </span>
+            </div>
+          );
+        })()}
+
         {/* ⚔️ 军团全局与夜间行动提示 */}
         {seats.some((s) => s.role?.id === "legion") && (
           <div className="rounded-xl border border-red-500/60 bg-red-950/40 p-3 shadow-lg text-red-200 text-xs font-medium space-y-1">
@@ -448,7 +468,8 @@ export const GameConsole = React.memo(function GameConsole({
             <div className="text-sm text-amber-100/95 leading-relaxed font-medium bg-black/30 p-3 rounded-xl border border-amber-500/20">
               因罂粟种植者已死亡，今晚邪恶阵营（恶魔与爪牙）正式互相认识！请说书人根据下方提示依次唤醒恶魔与爪牙，告知同伴身份。
               <div className="mt-2 text-amber-200/90">
-                ※ 提线木偶不会被唤醒、也不会得知任何邪恶信息（官方相克：罂粟种植者死亡后，恶魔会知道谁是提线木偶，但提线木偶什么都不会知道）。
+                ※
+                提线木偶不会被唤醒、也不会得知任何邪恶信息（官方相克：罂粟种植者死亡后，恶魔会知道谁是提线木偶，但提线木偶什么都不会知道）。
               </div>
             </div>
           </div>
@@ -459,7 +480,9 @@ export const GameConsole = React.memo(function GameConsole({
         {isNightPhase && nightInfo?.storytellerNote && (
           <div className="rounded-xl border border-amber-500/60 bg-amber-950/40 p-3 text-amber-100 text-xs font-bold flex items-start gap-2">
             <span className="text-base">🎩</span>
-            <span className="whitespace-pre-line">{nightInfo.storytellerNote}</span>
+            <span className="whitespace-pre-line">
+              {nightInfo.storytellerNote}
+            </span>
           </div>
         )}
 
@@ -776,6 +799,16 @@ export const GameConsole = React.memo(function GameConsole({
         {gamePhase === "day" &&
           handleDayAbility &&
           (() => {
+            const DAY_ABILITY_MODAL_META: Record<
+              string,
+              { name: string; maxUses: number | "infinity" }
+            > = {
+              amnesiac: { name: "失忆者提问", maxUses: "infinity" },
+              engineer: { name: "工程师改造", maxUses: 1 },
+              fisherman: { name: "渔夫咨询", maxUses: 1 },
+              gossip: { name: "造谣者声明", maxUses: 1 },
+            };
+
             // 包含所有具备白天主动技能的座位（无论是否已使用）
             const dayAbilitySeats = seats.filter((s) => {
               if (!s.role) return false;
@@ -792,6 +825,14 @@ export const GameConsole = React.memo(function GameConsole({
                 ? getRoleDefinition(effectiveRole.id)
                 : undefined;
               if (def?.day) return true;
+
+              // Check DAY_ABILITY whitelist modal entries (amnesiac/engineer/etc.)
+              if (
+                effectiveRole?.id &&
+                DAY_ABILITY_MODAL_META[effectiveRole.id]
+              ) {
+                return true;
+              }
 
               return false;
             });
@@ -815,8 +856,12 @@ export const GameConsole = React.memo(function GameConsole({
                     const def = effectiveRole?.id
                       ? getRoleDefinition(effectiveRole.id)
                       : undefined;
+                    const modalMeta = effectiveRole?.id
+                      ? DAY_ABILITY_MODAL_META[effectiveRole.id]
+                      : undefined;
                     const abilityName =
                       def?.day?.name ||
+                      modalMeta?.name ||
                       effectiveRole?.dayMeta?.abilityName ||
                       "技能";
                     const displayRoleName =
@@ -824,12 +869,17 @@ export const GameConsole = React.memo(function GameConsole({
                         ? seat.charadeRole.name
                         : seat.role?.name || "";
 
-                    const isInfinite = def?.day?.maxUses === "infinity";
+                    const maxUses = def?.day?.maxUses ?? modalMeta?.maxUses;
+                    const isInfinite = maxUses === "infinity";
                     const isUsed =
                       !isInfinite &&
                       (seat.hasUsedDayAbility ||
                         (effectiveRole?.id === "slayer" &&
-                          seat.hasUsedSlayerAbility));
+                          seat.hasUsedSlayerAbility) ||
+                        (Boolean(effectiveRole?.id) &&
+                          (seat.statusDetails || []).includes(
+                            `${effectiveRole!.id} 一次性能力已用`
+                          )));
 
                     return (
                       <div
@@ -1222,7 +1272,7 @@ export const GameConsole = React.memo(function GameConsole({
                             "[GameConsole] Error in secondary action:",
                             error
                           );
-                    recordActionError("secondary", error);
+                          recordActionError("secondary", error);
                           showAlert(
                             `操作失败: ${error instanceof Error ? error.message : "未知错误"}`
                           );

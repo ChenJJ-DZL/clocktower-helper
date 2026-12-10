@@ -130,7 +130,12 @@ describe("神谕者 · 死亡玩家中邪恶的数量（官方 神谕者#1）", 
 });
 
 describe("心上人 · 死亡时使一名玩家醉酒（官方 心上人#0 / #1 / #2）", () => {
-  const cases: Array<{ id: string; mark: string; roleId: string; label: string }> = [
+  const cases: Array<{
+    id: string;
+    mark: string;
+    roleId: string;
+    label: string;
+  }> = [
     { id: "心上人#0", mark: "0", roleId: "mathematician", label: "数学家" },
     { id: "心上人#1", mark: "1", roleId: "mutant", label: "畸形秀演员" },
     { id: "心上人#2", mark: "2", roleId: "imp", label: "恶魔" },
@@ -170,7 +175,7 @@ describe("杂耍艺人 · 猜对数量（官方 杂耍艺人#0 / #1）", () => {
         storytellerInput: {
           guesses: [
             { targetSeatId: 1, roleName: "城镇公告员" },
-            { targetSeatId: 2, roleName: "诺-达" },
+            { targetSeatId: 2, roleName: "诺-达鲺" },
             { targetSeatId: 3, roleName: "女巫" },
           ],
         },
@@ -194,7 +199,7 @@ describe("杂耍艺人 · 猜对数量（官方 杂耍艺人#0 / #1）", () => {
         storytellerInput: {
           guesses: [
             { targetSeatId: 1, roleName: "女巫" },
-            { targetSeatId: 2, roleName: "诺-达" },
+            { targetSeatId: 2, roleName: "诺-达鲺" },
             { targetSeatId: 3, roleName: "麻脸巫婆" },
           ],
         },
@@ -291,16 +296,28 @@ describe("舞蛇人 · 只有选中恶魔才交换（官方 舞蛇人#0 / #1）"
     // 官方范例: 舞蛇人#0
     const minion = await run(
       "snake_charmer",
-      [seat(0, "snake_charmer"), seat(1, "pit_hag"), seat(2, "imp"), seat(3, "chef")],
+      [
+        seat(0, "snake_charmer"),
+        seat(1, "pit_hag"),
+        seat(2, "imp"),
+        seat(3, "chef"),
+      ],
       { targets: [1] }
     );
     expect(minion.info?.isDemon, "麻脸巫婆不是恶魔").toBe(false);
     expect(minion.info?.swapTriggered, "选中非恶魔不交换").toBe(false);
-    expect(byId(minion.seats, 0)?.role?.id, "舞蛇人角色不变").toBe("snake_charmer");
+    expect(byId(minion.seats, 0)?.role?.id, "舞蛇人角色不变").toBe(
+      "snake_charmer"
+    );
 
     const self = await run(
       "snake_charmer",
-      [seat(0, "snake_charmer"), seat(1, "pit_hag"), seat(2, "imp"), seat(3, "chef")],
+      [
+        seat(0, "snake_charmer"),
+        seat(1, "pit_hag"),
+        seat(2, "imp"),
+        seat(3, "chef"),
+      ],
       { targets: [0] }
     );
     expect(self.info?.swapTriggered, "选中自己（非恶魔）不交换").toBe(false);
@@ -310,13 +327,20 @@ describe("舞蛇人 · 只有选中恶魔才交换（官方 舞蛇人#0 / #1）"
     // 官方范例: 舞蛇人#1
     const { info, seats } = await run(
       "snake_charmer",
-      [seat(0, "snake_charmer"), seat(1, "zombuul"), seat(2, "chef"), seat(3, "soldier")],
+      [
+        seat(0, "snake_charmer"),
+        seat(1, "zombuul"),
+        seat(2, "chef"),
+        seat(3, "soldier"),
+      ],
       { targets: [1] }
     );
     expect(info?.swapTriggered, "选中恶魔必须交换").toBe(true);
     expect(byId(seats, 0)?.role?.id, "原舞蛇人变成亡骨魔").toBe("zombuul");
     expect(isSeatEvil(byId(seats, 0)), "原舞蛇人变成邪恶").toBe(true);
-    expect(byId(seats, 1)?.role?.id, "原亡骨魔变成舞蛇人").toBe("snake_charmer");
+    expect(byId(seats, 1)?.role?.id, "原亡骨魔变成舞蛇人").toBe(
+      "snake_charmer"
+    );
     expect(isSeatEvil(byId(seats, 1)), "原亡骨魔变成善良").toBe(false);
     expect(byId(seats, 1)?.isPoisoned, "原亡骨魔中毒").toBe(true);
   });
@@ -334,10 +358,13 @@ describe("麻脸巫婆 · 造出的角色类型正确但阵营不变（官方 �
     expect(info?.transformed, "角色必须真的变").toBe(true);
     const target = byId(seats, 1);
     expect(target?.role?.id, "变成诺-达鲺").toBe("no_dashii");
-    expect(target?.role?.type, "类型必须是恶魔（旧实现沿用了原类型）").toBe("demon");
-    expect(target?.role?.name, "角色名必须是中文名（旧实现写成了 roleId）").not.toBe(
-      "no_dashii"
+    expect(target?.role?.type, "类型必须是恶魔（旧实现沿用了原类型）").toBe(
+      "demon"
     );
+    expect(
+      target?.role?.name,
+      "角色名必须是中文名（旧实现写成了 roleId）"
+    ).not.toBe("no_dashii");
     expect(isSeatEvil(target), "玩家原本善良 ⇒ 变成恶魔后仍是善良").toBe(false);
   });
 
@@ -345,7 +372,12 @@ describe("麻脸巫婆 · 造出的角色类型正确但阵营不变（官方 �
     // 官方范例: 女裁缝#2（同一条规则的第二个例证：造出的女巫仍是善良）
     const { info, seats } = await run(
       "pit_hag",
-      [seat(0, "pit_hag"), seat(1, "mathematician"), seat(2, "imp"), seat(3, "chef")],
+      [
+        seat(0, "pit_hag"),
+        seat(1, "mathematician"),
+        seat(2, "imp"),
+        seat(3, "chef"),
+      ],
       { targets: [1], storytellerInput: { newRoleId: "witch" } }
     );
     expect(info?.transformed).toBe(true);

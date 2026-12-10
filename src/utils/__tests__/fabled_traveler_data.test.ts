@@ -14,8 +14,13 @@
  *
  * 本文件锁死以上事实，防数据漂移。修正数据必须同步本文件。
  */
-import { describe, it, expect } from "vitest";
-import { roles, FABLED_ROLES, TRAVELER_ROLES, scripts } from "../../../app/data";
+import { describe, expect, it } from "vitest";
+import {
+  FABLED_ROLES,
+  roles,
+  scripts,
+  TRAVELER_ROLES,
+} from "../../../app/data";
 import officialRoleDocs from "../../data/officialRoleDocs.json";
 
 const docs = officialRoleDocs as Record<string, string>;
@@ -37,7 +42,10 @@ describe("fabled / traveler 数据一致性契约", () => {
   it("FABLED_ROLES 经 push 全部并入 roles（图鉴可查），但同 id 至多一个非 hidden 条目", () => {
     const roleIds = roles.map((r) => r.id);
     for (const f of FABLED_ROLES) {
-      expect(roleIds, `FABLED_ROLES.${f.id} 应并入 roles（RoleCodexModal 图鉴展示）`).toContain(f.id);
+      expect(
+        roleIds,
+        `FABLED_ROLES.${f.id} 应并入 roles（RoleCodexModal 图鉴展示）`
+      ).toContain(f.id);
     }
     // 防双条目：sentinel/spirit_of_ivory 有字面量(hidden:true) + push(hidden:false) 两份
     for (const id of ["sentinel", "spirit_of_ivory"]) {
@@ -46,12 +54,18 @@ describe("fabled / traveler 数据一致性契约", () => {
     }
   });
 
-  it("双宿主条目在 roles 侧必须 hidden + type=fabled（防作为座位角色候选）", () => {
-    for (const id of ["sentinel", "spirit_of_ivory"]) {
-      const r = roles.find((x) => x.id === id);
-      expect(r, `roles 中应存在 ${id}`).toBeTruthy();
-      expect(r!.hidden, `${id} 在 roles 侧应 hidden（正牌入口是 FABLED_ROLES）`).toBe(true);
-      expect(r!.type, `${id} 官方类型为传奇角色`).toBe("fabled");
+  it("FABLED_ROLES 每项在 roles 中严格出现 1 次且 hidden === false、type=fabled", () => {
+    // 2026-12-10 W0-1：此前 sentinel / spirit_of_ivory 在 roles 数组里
+    // 还有一份 hidden:true 的重复字面量（双宿主）。已删除，唯一正牌定义在
+    // FABLED_ROLES；本契约防止重复声明再次出现。
+    for (const f of FABLED_ROLES) {
+      const matches = roles.filter((r) => r.id === f.id);
+      expect(
+        matches.length,
+        `${f.id} 在 roles 中出现 ${matches.length} 次（应为 1）`
+      ).toBe(1);
+      expect(matches[0].hidden, `${f.id} 不应再是 hidden 占位`).toBe(false);
+      expect(matches[0].type, `${f.id} 官方类型为传奇角色`).toBe("fabled");
     }
   });
 
@@ -61,7 +75,10 @@ describe("fabled / traveler 数据一致性契约", () => {
     expect(fabledSide!.name).toBe("圣洁之魂");
     expect(rolesSide!.name).toBe("圣洁之魂");
     // 官方原文键必须存在且能力语义同源
-    expect(docs["圣洁之魂"], "officialRoleDocs.json 应有「圣洁之魂」条目").toBeTruthy();
+    expect(
+      docs["圣洁之魂"],
+      "officialRoleDocs.json 应有「圣洁之魂」条目"
+    ).toBeTruthy();
     expect(docs["圣洁之魂"]).toContain("邪恶玩家的总数最多");
   });
 
@@ -94,10 +111,10 @@ describe("fabled / traveler 数据一致性契约", () => {
     }
   });
 
-  it("TRAVELER_ROLES 恰好 15 个，且全部 type===\"traveler\"、id 唯一、script 三剧本各 5", () => {
-    expect(TRAVELER_ROLES.length).toBe(15);
+  it('TRAVELER_ROLES 恰好 18 个，且全部 type==="traveler"、id 唯一、三剧本各 5 + 实验 3', () => {
+    expect(TRAVELER_ROLES.length).toBe(18);
     const ids = TRAVELER_ROLES.map((r) => r.id);
-    expect(new Set(ids).size).toBe(15);
+    expect(new Set(ids).size).toBe(18);
     for (const r of TRAVELER_ROLES) {
       expect(r.type, `${r.id} 的 type 应为 traveler`).toBe("traveler");
       expect(r.ability, `${r.id} 的 ability 应非空`).toBeTruthy();
@@ -107,7 +124,12 @@ describe("fabled / traveler 数据一致性契约", () => {
       const key = r.script ?? "?";
       scriptCount[key] = (scriptCount[key] ?? 0) + 1;
     }
-    expect(scriptCount).toEqual({ 暗流涌动: 5, 梦殒春宵: 5, 黯月初升: 5 });
+    expect(scriptCount).toEqual({
+      暗流涌动: 5,
+      梦殒春宵: 5,
+      黯月初升: 5,
+      实验性角色: 3,
+    });
   });
 
   it("FABLED_ROLES 名称翻译差异登记册（不强制统一，防静默漂移）", () => {

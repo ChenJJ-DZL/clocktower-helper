@@ -10,10 +10,13 @@
  * 在选择后由新引擎结算弹窗给出，此处仅生成引导文案。
  */
 import type { Seat } from "../../app/data";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../roles/core/deterministicRandom";
+import { pickFakeDeadEvilCount } from "../roles/new_engine/oracle.ability";
 import type { NightActionContext } from "../types/roleDefinition";
 import { computeIsPoisoned } from "./gameRules";
-import { createDeterministicRandom, nightInfoSeed } from "../roles/core/deterministicRandom";
-import { pickFakeDeadEvilCount } from "../roles/new_engine/oracle.ability";
 
 /** 判定座位是否邪恶（与 gameRules.isEvil 语义一致） */
 function seatIsEvil(seat: Seat | undefined): boolean {
@@ -78,8 +81,10 @@ export function buildInfoMessage(
   const selfSeat = seats.find((s) => s.id === ctx.selfId);
   const isTownsfolk =
     selfSeat?.role?.type === "townsfolk" ||
-    (selfSeat?.role?.id === "drunk" && selfSeat?.charadeRole?.type === "townsfolk") ||
-    (selfSeat?.role?.id === "marionette" && selfSeat?.charadeRole?.type === "townsfolk");
+    (selfSeat?.role?.id === "drunk" &&
+      selfSeat?.charadeRole?.type === "townsfolk") ||
+    (selfSeat?.role?.id === "marionette" &&
+      selfSeat?.charadeRole?.type === "townsfolk");
   const hasAliveVortox =
     Boolean(ctx.vortoxWorld) ||
     Boolean(ctx.isVortoxWorld) ||
@@ -113,9 +118,8 @@ export function buildInfoMessage(
    *   ⇒ 与提线木偶同款判定补上，二者语义完全对称（都"视同醉酒"）。
    */
   const isDrunkStatusEffect =
-    (selfSeat as any)?.statusEffects?.some(
-      (e: any) => e?.type === "drunk"
-    ) === true;
+    (selfSeat as any)?.statusEffects?.some((e: any) => e?.type === "drunk") ===
+    true;
   const isDrunkDisguisedTownsfolk =
     (selfSeat?.role?.id === "drunk" &&
       selfSeat?.charadeRole?.type === "townsfolk") ||
@@ -135,13 +139,13 @@ export function buildInfoMessage(
 
   const isCorrupted = Boolean(
     ctx.shouldShowFake ||
-    ctx.isPoisoned ||
-    isPoisonedBySources ||
-    selfSeat?.isPoisoned ||
-    selfSeat?.isDrunk ||
-    isDrunkDisguisedTownsfolk ||
-    isMarionetteDisguisedTownsfolk ||
-    (isTownsfolk && hasAliveVortox)
+      ctx.isPoisoned ||
+      isPoisonedBySources ||
+      selfSeat?.isPoisoned ||
+      selfSeat?.isDrunk ||
+      isDrunkDisguisedTownsfolk ||
+      isMarionetteDisguisedTownsfolk ||
+      (isTownsfolk && hasAliveVortox)
   );
 
   switch (roleId) {
@@ -192,14 +196,45 @@ export function buildInfoMessage(
         const fakeCandidates = [1, 2, 3, 4, 5].filter((d) => d !== dist);
         displayDist =
           fakeCandidates[Math.floor(rng() * fakeCandidates.length)] ??
-          ((dist % 5) + 1);
+          (dist % 5) + 1;
       }
       return `告诉他：恶魔与最近爪牙的距离是 ${displayDist}。`;
     }
     case "sage": {
-      const realHasDead = (ctx.deadThisNight ?? []).length > 0;
-      const displayHasDead = isCorrupted ? !realHasDead : realHasDead;
-      return `告诉他：今晚${displayHasDead ? "有恶魔死亡" : "没有恶魔死亡"}。`;
+      let targetIds: number[] = [];
+      if (isCorrupted) {
+        const nonDemons = seats.filter(
+          (s) => s.role?.type !== "demon" && s.id !== ctx.selfId
+        );
+        const deadNonDemon = nonDemons.filter((s) => s.isDead);
+        const aliveNonDemon = nonDemons.filter((s) => !s.isDead);
+        const ordered = [
+          deadNonDemon[0],
+          aliveNonDemon[0],
+          ...deadNonDemon.slice(1),
+          ...aliveNonDemon.slice(1),
+        ]
+          .map((s) => s?.id)
+          .filter((id): id is number => id !== undefined);
+        targetIds = [...new Set(ordered)].slice(0, 2);
+      } else {
+        const demons = seats.filter((s) => s.role?.type === "demon");
+        const others = seats.filter(
+          (s) => s.role?.type !== "demon" && s.id !== ctx.selfId
+        );
+        const chosenDemon = demons[0]?.id;
+        const chosenOther =
+          others[0]?.id ?? seats.find((s) => s.role?.type !== "demon")?.id;
+        if (chosenDemon !== undefined && chosenOther !== undefined) {
+          targetIds = [chosenDemon, chosenOther];
+        }
+      }
+      if (targetIds.length >= 2) {
+        return `告诉他：以下两名玩家之一是杀死他的恶魔：${targetIds
+          .map((id) => `${id + 1}号`)
+          .join("、")}。`;
+      }
+      return "如果昨晚被恶魔杀死，向他指出包括恶魔在内的两名玩家。";
     }
     case "banshee": {
       const realHasDead = (ctx.deadThisNight ?? []).length > 0;

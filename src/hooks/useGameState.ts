@@ -279,6 +279,13 @@ export function useGameState() {
                 winResultRef.current
               )
             : val;
+        /**
+         * 🔴 2026-12-10 实测：ref 只在 effect 里同步 ⇒ `setWinResult(evil)` 后
+         *   紧接 `setWinReason(...)` 时，第二次 dispatch 读到的仍是旧 ref（null），
+         *   把刚写入的胜方覆盖掉（圣徒/善良双子终局表现为 HUD「游戏结束」）。
+         *   ⇒ 必须在 dispatch 前**同步**更新 ref。
+         */
+        winResultRef.current = next;
         dispatch(gameActions.setWinResult(next, winReasonRef.current));
       },
       [dispatch]
@@ -290,6 +297,7 @@ export function useGameState() {
           typeof val === "function"
             ? (val as (p: string | null) => string | null)(winReasonRef.current)
             : val;
+        winReasonRef.current = next;
         dispatch(gameActions.setWinResult(winResultRef.current, next));
       },
       [dispatch]

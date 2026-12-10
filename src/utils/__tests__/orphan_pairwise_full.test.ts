@@ -36,12 +36,25 @@ const POOL_MAP = new Map(POOL.map((r) => [r.id, r]));
 
 /** 15 人局标准配比 */
 const NEED: Record<string, number> = {
-  townsfolk: 9, outsider: 3, minion: 2, demon: 1,
+  townsfolk: 9,
+  outsider: 3,
+  minion: 2,
+  demon: 1,
 };
 
 /** 中性填充（TB 标准角色，测试最充分、零设置修正） */
 const FILL: Record<string, string[]> = {
-  townsfolk: ["washerwoman", "chef", "empath", "mayor", "soldier", "virgin", "slayer", "librarian", "investigator"],
+  townsfolk: [
+    "washerwoman",
+    "chef",
+    "empath",
+    "mayor",
+    "soldier",
+    "virgin",
+    "slayer",
+    "librarian",
+    "investigator",
+  ],
   outsider: ["butler", "recluse", "saint"],
   minion: ["poisoner", "spy"],
   demon: ["imp"],
@@ -51,9 +64,17 @@ const FILL: Record<string, string[]> = {
 function buildPairRoster(a: string, b: string): string[] | null {
   const ta = POOL_MAP.get(a)!.type;
   const tb = POOL_MAP.get(b)!.type;
-  const used: Record<string, number> = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
+  const used: Record<string, number> = {
+    townsfolk: 0,
+    outsider: 0,
+    minion: 0,
+    demon: 0,
+  };
   const comp: string[] = [];
-  for (const [rid, t] of [[a, ta], [b, tb]] as const) {
+  for (const [rid, t] of [
+    [a, ta],
+    [b, tb],
+  ] as const) {
     if (used[t] >= NEED[t]) return null;
     comp.push(rid);
     used[t]++;
@@ -147,7 +168,13 @@ async function runPairBatch(pairs: Array<[string, string]>): Promise<PairRun> {
           lastDuskExecution: null,
         };
       }
-      const result = await simulateSafe(snapshot, night, fullNightOrder, abilityMap, seed);
+      const result = await simulateSafe(
+        snapshot,
+        night,
+        fullNightOrder,
+        abilityMap,
+        seed
+      );
       const inv = await runAllInvariants(result, abilityMap);
       for (const [name, errs] of inv) {
         for (const e of errs) {
@@ -171,20 +198,27 @@ async function simulateSafe(
   seed: number
 ): Promise<any> {
   try {
-    return await simulateNightInner(snapshot, night, fullNightOrder, abilityMap, seed);
+    return await simulateNightInner(
+      snapshot,
+      night,
+      fullNightOrder,
+      abilityMap,
+      seed
+    );
   } catch (e: any) {
     return {
       actions: [],
       snapshot,
       invariantErrors: [`[HARD_ERROR] 管道抛异常: ${e?.message ?? e}`],
       [Symbol.iterator]: undefined,
-      ...({}),
+      ...{},
     } as any;
   }
 }
 
 // 直接引用（保持 import 树简单）
 import { simulateNight } from "../../utils/invariantTesting/index";
+
 async function simulateNightInner(
   snapshot: GameStateSnapshot,
   night: number,
@@ -233,7 +267,12 @@ function assertBatch(batchName: string, run: PairRun) {
   fs.writeFileSync(
     file,
     JSON.stringify(
-      { batch: batchName, pairs: run.pairs, skipped: run.skipped, violations: run.violations },
+      {
+        batch: batchName,
+        pairs: run.pairs,
+        skipped: run.skipped,
+        violations: run.violations,
+      },
       null,
       2
     ),
@@ -250,10 +289,10 @@ function assertBatch(batchName: string, run: PairRun) {
 describe("全量 Pairwise 组合穷尽（15 人局 × 3 夜 × I1-I11）", () => {
   // 大批次（③④ 各 4~5 千对）需要放宽 vitest 默认 5s 超时
   vi.setConfig({ testTimeout: 300_000 });
-  it("⓪ 池自检：143 常规角色 / 9 剧本池 / 孤儿 59（含 king）", () => {
-    expect(POOL.length).toBe(143);
+  it("⓪ 池自检：150 常规角色 / 9 剧本池 / 孤儿 66（含 king + W0-5 P3 7 角色）", () => {
+    expect(POOL.length).toBe(150);
     expect(SCRIPT_POOLS.length).toBe(9);
-    expect(ORPHANS.length).toBe(59); // 59 孤儿含 king（pairwise 模拟层允许，唱诗男孩注入语义）
+    expect(ORPHANS.length).toBe(66); // 66 孤儿含 king + W0-5 P3 7 角色
   });
 
   // ── ① 按剧本分批（9 剧本内 pairwise）──

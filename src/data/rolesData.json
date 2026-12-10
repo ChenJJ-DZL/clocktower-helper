@@ -2,7 +2,7 @@
   {
     "id": "acrobat",
     "name": "acrobat",
-    "type": "townsfolk",
+    "type": "outsider",
     "firstNightMeta": {
       "script": "杂技演员请睁眼...",
       "instruction": "选择一名玩家，今晚若其因能力死亡，你也会死亡",

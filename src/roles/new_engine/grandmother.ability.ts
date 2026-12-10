@@ -9,16 +9,16 @@
  */
 
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
-import {
-  AbilityTriggerTiming,
-  createRoleAbility,
-} from "../core/roleAbility.types";
+import { isSeatGood } from "../../utils/seatAlignment";
 import {
   createDeterministicRandom,
   type DeterministicRandom,
   nightInfoSeed,
 } from "../core/deterministicRandom";
-import { isSeatGood } from "../../utils/seatAlignment";
+import {
+  AbilityTriggerTiming,
+  createRoleAbility,
+} from "../core/roleAbility.types";
 
 // 前置校验：检查是否存活、是否醉酒/中毒
 const preCheckAliveAndStatus = async (
@@ -27,17 +27,19 @@ const preCheckAliveAndStatus = async (
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
 
-  const actorAlive = seat ? !(seat as any).isDead : false;
+  const actorAlive = seat
+    ? !(seat as any).isDead || (seat as any).hasAbilityEvenDead === true
+    : false;
   if (!actorAlive) {
     return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
   }
 
-  const isDrunk = (seat.statusEffects ?? []).some(
-    (e: any) => e.type === "drunk"
-  );
-  const isPoisoned = (seat.statusEffects ?? []).some(
-    (e: any) => e.type === "poisoned"
-  );
+  const isDrunk =
+    Boolean((seat as any).isDrunk) ||
+    (seat.statusEffects ?? []).some((e: any) => e.type === "drunk");
+  const isPoisoned =
+    Boolean((seat as any).isPoisoned) ||
+    (seat.statusEffects ?? []).some((e: any) => e.type === "poisoned");
 
   return {
     ...context,
@@ -69,16 +71,26 @@ const calculateResult = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const { snapshot, meta, actionNode } = context;
-  const isAbilityActive = meta.isAbilityActive ?? true;
   const selfSeat = snapshot.seats.find((s) => s.id === actionNode.seatId);
+  /**
+   * 🔴 以**座位当前状态**为准判定醉酒/中毒：
+   *   `meta.abilityEffective` 可能来自预演快照，而水手/旅店老板在同一夜更早
+   *   施加的醉酒可能只存在于实时座位里 ⇒ 只看 meta 会把醉酒的祖母当成清醒，
+   *   显示假信息的同时又把「真孙子」落库（实测 S03：显示 10号/镇民，库里 5号）。
+   */
+  const selfEffects = (selfSeat as any)?.statusEffects ?? [];
+  const selfImpaired =
+    Boolean((selfSeat as any)?.isDrunk) ||
+    Boolean((selfSeat as any)?.isPoisoned) ||
+    selfEffects.some(
+      (e: any) => e?.type === "drunk" || e?.type === "poisoned"
+    );
+  const isAbilityActive =
+    !selfImpaired && (meta.abilityEffective ?? meta.isAbilityActive ?? true);
 
   // 🎲 确定性随机：同一夜、同一祖母的重复计算必须得到同一名孙子
   const rng = createDeterministicRandom(
-    nightInfoSeed(
-      "grandmother",
-      actionNode.seatId,
-      snapshot.nightCount ?? 1
-    )
+    nightInfoSeed("grandmother", actionNode.seatId, snapshot.nightCount ?? 1)
   );
 
   let result: {
@@ -143,7 +155,14 @@ const calculateResult = async (
     }
   }
 
-  return { ...context, meta: { ...context.meta, abilityResult: result } };
+  return {
+    ...context,
+    meta: {
+      ...context.meta,
+      isCorrupted: !isAbilityActive,
+      abilityResult: result,
+    },
+  };
 };
 
 export const grandmotherAbility = createRoleAbility({
@@ -173,7 +192,19 @@ export const grandmotherAbility = createRoleAbility({
   stateUpdate: [
     async (context) => {
       const r = context.meta.abilityResult as any;
-      const active = context.meta.isAbilityActive ?? true;
+      const selfSeat = context.snapshot.seats.find(
+        (s: any) => s.id === context.actionNode.seatId
+      );
+      const selfEffects = (selfSeat as any)?.statusEffects ?? [];
+      const selfImpaired =
+        Boolean((selfSeat as any)?.isDrunk) ||
+        Boolean((selfSeat as any)?.isPoisoned) ||
+        selfEffects.some(
+          (e: any) => e?.type === "drunk" || e?.type === "poisoned"
+        );
+      const active =
+        !selfImpaired &&
+        (context.meta.abilityEffective ?? context.meta.isAbilityActive ?? true);
       if (!active || !r || r.grandchildId == null || r.grandchildId < 0) {
         return context;
       }

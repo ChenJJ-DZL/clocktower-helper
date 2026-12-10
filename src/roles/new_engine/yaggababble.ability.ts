@@ -171,7 +171,10 @@ export const yaggababbleAbility = createRoleAbility({
   abilityName: "诅咒咒杀",
 
   /** 触发时机：每晚 */
-  triggerTiming: [AbilityTriggerTiming.EVERY_NIGHT],
+  triggerTiming: [
+    AbilityTriggerTiming.FIRST_NIGHT,
+    AbilityTriggerTiming.EVERY_NIGHT,
+  ],
   /** 唤醒优先级（恶魔级别） */
   firstNightPriority: 46,
   otherNightPriority: 59,

@@ -9,6 +9,28 @@ export const goblin: RoleDefinition = {
   id: "goblin",
   name: "哥布林",
   type: "minion",
+  /**
+   * 官方：哥布林必须在**被提名后、投票开始前**公开宣称；
+   * 仅当“已宣称”标记存在时被处决才判邪恶胜。
+   * 这里提供说书人控制台入口，写入 `goblinClaimedToday`；
+   * 判胜在 app/gameLogic.ts 读取同一字段。
+   */
+  day: {
+    name: "公开宣称哥布林（今日）",
+    maxUses: "infinity",
+    target: { min: 0, max: 0 },
+    handler: (context) => ({
+      updates: [
+        {
+          id: context.selfId,
+          ...({ goblinClaimedToday: true } as any),
+        },
+      ],
+      logs: {
+        privateLog: `👺 说书人记录：${context.selfId + 1}号哥布林已公开宣称（今日被处决则邪恶获胜）`,
+      },
+    }),
+  },
   detailedDescription: `【背景故事】
 “你不会想要侮辱哥布林的。你真的，真的不会。让我们换个话题……我能再吃一块蛋糕吗？”
 【角色能力】

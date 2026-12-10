@@ -1,5 +1,6 @@
 import type { Seat } from "../../types/game";
 import type { RoleDefinition } from "../../types/roleDefinition";
+import { isMarionetteSeat } from "../../utils/roleFlags";
 
 /**
  * 投毒者 (Poisoner)
@@ -41,10 +42,22 @@ export const poisoner: RoleDefinition = {
           .map((s: any) => `${s.id + 1}号`);
         const minionNos = sorted
           .filter(
-            (s: any) => s.role?.type === "minion" && s.id !== playerSeatId
+            (s: any) =>
+              s.role?.type === "minion" &&
+              s.id !== playerSeatId &&
+              !isMarionetteSeat(s)
           )
           .map((s: any) => `${s.id + 1}号`);
-        demonInfo = `，告知恶魔及爪牙座位号：恶魔 ${demonNos.join("、")}，爪牙 ${minionNos.join("、")}`;
+        const demonPart =
+          demonNos.length > 0 ? `恶魔 ${demonNos.join("、")}` : "";
+        const minionPart =
+          minionNos.length > 0 ? `爪牙 ${minionNos.join("、")}` : "";
+        const parts = [demonPart, minionPart].filter(Boolean);
+        if (parts.length > 0) {
+          demonInfo = `，告知${
+            parts.length > 1 ? "恶魔及爪牙" : demonPart ? "恶魔" : "爪牙"
+          }座位号：${parts.join("，")}`;
+        }
       }
       return {
         wake: `唤醒${seatNo}号【投毒者】${demonInfo}。让他选择一名玩家进行下毒。`,

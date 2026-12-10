@@ -39,7 +39,7 @@ function seat(
   };
 }
 
-/** 手工角色（goblin 不在 app/data 的角色注册表内，但 checkGameEnd 按 role.id 判定） */
+/** 手工角色（W0-5 已进入 app/data；此处仍用最小对象，checkGameEnd 只按 role.id 判定） */
 const GOBLIN = { id: "goblin", name: "地精", type: "minion" } as any;
 function goblinSeat(id: number, over: Record<string, unknown> = {}): any {
   return { ...seat(id, "chef"), ...over, role: GOBLIN };
@@ -204,7 +204,7 @@ const CASES: Record<WinReasonCode, CodeCase> = {
       checkGameEnd(
         [
           seat(0, "imp"),
-          dead(goblinSeat(1)),
+          dead(goblinSeat(1, { goblinClaimedToday: true })),
           seat(2, "chef"),
           seat(3, "soldier"),
           seat(4, "pixie"),

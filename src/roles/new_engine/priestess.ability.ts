@@ -14,6 +14,7 @@ import {
 } from "../core/deterministicRandom";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
@@ -31,13 +32,17 @@ export function pickPriestessTarget(
   return candidates[Math.floor(rng() * candidates.length)];
 }
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
-};
+/** 受干扰（醉酒/中毒/涡流）时从非正常目标的其它候选中选出误导玩家。 */
+export function pickFakePriestessTarget(
+  candidates: any[],
+  realTargetId: number | undefined,
+  rng: DeterministicRandom = Math.random
+): any | undefined {
+  if (candidates.length === 0) return undefined;
+  const alt = candidates.filter((s: any) => s.id !== realTargetId);
+  const pool = alt.length > 0 ? alt : candidates;
+  return pool[Math.floor(rng() * pool.length)];
+}
 
 const calculate = async (
   ctx: MiddlewareContext
@@ -53,15 +58,25 @@ const calculate = async (
       ctx.snapshot.nightCount ?? 1
     )
   );
-  // prefer storyteller input, fallback to deterministic random
-  const target = ctx.storytellerInput?.targetId
-    ? candidates.find((s: any) => s.id === ctx.storytellerInput.targetId)
-    : pickPriestessTarget(candidates, rng);
+  const isCorrupted = ctx.meta.abilityEffective === false;
+  const realTarget = pickPriestessTarget(candidates, rng);
+  // prefer storyteller input, fallback to deterministic random (or corrupted alternate)
+  const target =
+    ctx.storytellerInput?.targetId != null
+      ? candidates.find((s: any) => s.id === ctx.storytellerInput.targetId)
+      : isCorrupted
+        ? pickFakePriestessTarget(candidates, realTarget?.id, rng)
+        : realTarget;
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
-      abilityResult: { targetId: target?.id ?? candidates[0]?.id ?? 0 },
+      isCorrupted,
+      playerInfoAlreadyMasked: isCorrupted,
+      abilityResult: {
+        targetId: target?.id ?? candidates[0]?.id ?? 0,
+        isCorrupted,
+      },
     },
   };
 };
@@ -112,7 +127,7 @@ export const priestessAbility = createRoleAbility({
   firstNightOnly: false,
   wakePromptId: "role.priestess.wake",
   targetConfig: { min: 0, max: 0, allowSelf: false, allowDead: true },
-  preCheck: [preCheck],
+  preCheck: [commonPreCheckAlive],
   calculate: [calculate],
   stateUpdate: [stateUpdate],
   postProcess: [postProcess],

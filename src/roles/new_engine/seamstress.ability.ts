@@ -70,7 +70,9 @@ const preCheckTargets = async (
 ): Promise<MiddlewareContext> => {
   const { targetIds, actionNode } = context;
 
-  const provided = Array.isArray(targetIds) ? targetIds.filter((x) => typeof x === "number") : [];
+  const provided = Array.isArray(targetIds)
+    ? targetIds.filter((x) => typeof x === "number")
+    : [];
   if (provided.length === 0) {
     /**
      * 分两种「空手」，语义完全不同，必须分开：
@@ -223,7 +225,7 @@ export const seamstressAbility = createRoleAbility({
       const result = meta.abilityResult;
       const isCorrupted = meta.isCorrupted ?? result?.isCorrupted ?? false;
       if (result) {
-        const answer = result.finalSameAlignment ? "是" : "否";
+        const answer = result.finalSameAlignment ? "是" : "不是";
         const tag = isCorrupted ? "【受干扰】" : "";
         const log = `女裁缝得知${tag}：${result.targetId1 + 1}号和${result.targetId2 + 1}号玩家${answer}同一阵营`;
         console.log(log);

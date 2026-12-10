@@ -1,5 +1,5 @@
 /**
- * L1 + L2 · 凶宅魅影（21）+ 无上愉悦（16）**并集 37 个唯一角色**
+ * L1 + L2 · 凶宅魅影（21）+ 无上愉悦（官方 11）**并集 30 个唯一角色**
  * =================================================================
  * 本文件回答两个问题：
  *   L1（静态事实）：`roleId` 注册进注册表了吗？type / 中文名 / 剧本归属对吗？
@@ -19,58 +19,52 @@
  *
  * ⚠️ 只加测试不改生产：本文件发现的任何实现疑虑，只写入
  *   `outputs/凶宅魅影与无上愉悦37角色待修点清单.md`，不动生产代码。
+ *   （2026-12-10 W0-4：无上愉悦 16 → 官方 11，本文件并集随之 37 → 30。）
  */
 import { describe, expect, it } from "vitest";
-import rolesData from "../../../data/rolesData.json";
-import officialRoleDocs from "../../../data/officialRoleDocs.json";
 import { roles, scripts } from "../../../../app/data";
+import officialRoleDocs from "../../../data/officialRoleDocs.json";
+import rolesData from "../../../data/rolesData.json";
 import { isRoleMigrated } from "../../../utils/nightInfoAdapter";
-import { board, runRole } from "../_tbHarness";
-
 // ── 凶宅魅影 21 角色 ────────────────────────────────────────────────
 import { artistAbility } from "../../new_engine/artist.ability";
 import { assassinAbility } from "../../new_engine/assassin.ability";
 import { balloonistAbility } from "../../new_engine/balloonist.ability";
 import { barberAbility } from "../../new_engine/barber.ability";
+// ── 无上愉悦 11 角色（官方 Teensyville）────────────────────────────────
+import { baronAbility } from "../../new_engine/baron.ability";
+import { chambermaidAbility } from "../../new_engine/chambermaid.ability";
 import { choirBoyAbility } from "../../new_engine/choir_boy.ability";
 import { clockmakerAbility } from "../../new_engine/clockmaker.ability";
 import { courtierAbility } from "../../new_engine/courtier.ability";
 import { devils_advocateAbility } from "../../new_engine/devils_advocate.ability";
+import { drunkAbility } from "../../new_engine/drunk.ability";
+import { empathAbility } from "../../new_engine/empath.ability";
 import { fang_guAbility } from "../../new_engine/fang_gu.ability";
 import { foolAbility } from "../../new_engine/fool.ability";
 import { godfatherAbility } from "../../new_engine/godfather.ability";
+import { impAbility } from "../../new_engine/imp.ability";
+import { investigatorAbility } from "../../new_engine/investigator.ability";
 import { jugglerAbility } from "../../new_engine/juggler.ability";
+import { klutzAbility } from "../../new_engine/klutz.ability";
 import { mathematicianAbility } from "../../new_engine/mathematician.ability";
 import { mutantAbility } from "../../new_engine/mutant.ability";
 import { no_dashiiAbility } from "../../new_engine/no_dashii.ability";
 import { philosopherAbility } from "../../new_engine/philosopher.ability";
 import { pukkaAbility } from "../../new_engine/pukka.ability";
+import { sageAbility } from "../../new_engine/sage.ability";
 import { saintAbility } from "../../new_engine/saint.ability";
+import { scarletWomanAbility } from "../../new_engine/scarlet_woman.ability";
 import { seamstressAbility } from "../../new_engine/seamstress.ability";
 import { town_crierAbility } from "../../new_engine/town_crier.ability";
 import { witchAbility } from "../../new_engine/witch.ability";
-// ── 无上愉悦 16 角色 ────────────────────────────────────────────────
-import { baronAbility } from "../../new_engine/baron.ability";
-import { butlerAbility } from "../../new_engine/butler.ability";
-import { chefAbility } from "../../new_engine/chef.ability";
-import { drunkAbility } from "../../new_engine/drunk.ability";
-import { empathAbility } from "../../new_engine/empath.ability";
-import { fortuneTellerAbility } from "../../new_engine/fortune_teller.ability";
-import { impAbility } from "../../new_engine/imp.ability";
-import { investigatorAbility } from "../../new_engine/investigator.ability";
-import { librarianAbility } from "../../new_engine/librarian.ability";
-import { monkAbility } from "../../new_engine/monk.ability";
-import { poisonerAbility } from "../../new_engine/poisoner.ability";
-import { ravenkeeperAbility } from "../../new_engine/ravenkeeper.ability";
-import { recluseAbility } from "../../new_engine/recluse.ability";
-import { scarletWomanAbility } from "../../new_engine/scarlet_woman.ability";
-import { washerwomanAbility } from "../../new_engine/washerwoman.ability";
-import { zombuulAbility } from "../../new_engine/zombuul.ability";
+import { board, runRole } from "../_tbHarness";
 
 const r = (id: string) => roles.find((x) => x.id === id)!;
 const HM = scripts.find((s) => s.id === "haunted_manor")!;
 const HP = scripts.find((s) => s.id === "high_pleasure")!;
-const rdata = (id: string): any => (rolesData as any[]).find((x) => x.id === id);
+const rdata = (id: string): any =>
+  (rolesData as any[]).find((x) => x.id === id);
 const SAFE = ["chambermaid", "chef", "gossip", "tinker"] as const;
 
 /** 座位级「硬状态」字段（差分判据用） */
@@ -211,7 +205,7 @@ const SPEC: Spec[] = [
     ability: clockmakerAbility,
     type: "townsfolk",
     docsName: "钟表匠",
-    scripts: ["haunted_manor"],
+    scripts: ["haunted_manor", "high_pleasure"],
     // 官方：「在你的首个夜晚，你会得知恶魔与爪牙之间最近的距离」——无目标
     target: { min: 0, max: 0, allowSelf: false, allowDead: false },
     timing: ["first_night"],
@@ -256,7 +250,7 @@ const SPEC: Spec[] = [
     ability: artistAbility,
     type: "townsfolk",
     docsName: "艺术家",
-    scripts: ["haunted_manor"],
+    scripts: ["haunted_manor", "high_pleasure"],
     // 官方：「你可以私下询问说书人一个是非问题」——无目标
     target: { min: 0, max: 0, allowSelf: false, allowDead: false },
     timing: ["day"],
@@ -432,19 +426,8 @@ const SPEC: Spec[] = [
     gate: "gated",
   },
   // ══════════════════════════════════════════════════════════════════
-  //  无上愉悦 16
+  //  无上愉悦 官方 11 角色（W0-4 Teensyville 收敛）
   // ══════════════════════════════════════════════════════════════════
-  {
-    id: "washerwoman",
-    ability: washerwomanAbility,
-    type: "townsfolk",
-    docsName: "洗衣妇",
-    scripts: ["high_pleasure"],
-    // 官方：「你会得知两名玩家和一个镇民角色」——由说书人展示，玩家不选目标
-    target: { min: 0, max: 0, allowSelf: false, allowDead: false },
-    timing: ["first_night"],
-    neg: "deadActor",
-  },
   {
     id: "investigator",
     ability: investigatorAbility,
@@ -452,28 +435,6 @@ const SPEC: Spec[] = [
     docsName: "调查员",
     scripts: ["high_pleasure"],
     // 官方：「你会得知两名玩家和一个爪牙角色」——无目标
-    target: { min: 0, max: 0, allowSelf: false, allowDead: false },
-    timing: ["first_night"],
-    neg: "deadActor",
-  },
-  {
-    id: "chef",
-    ability: chefAbility,
-    type: "townsfolk",
-    docsName: "厨师",
-    scripts: ["high_pleasure"],
-    // 官方：「你会得知场上邻座的邪恶玩家有多少对」——无目标
-    target: { min: 0, max: 0, allowSelf: false, allowDead: false },
-    timing: ["first_night"],
-    neg: "deadActor",
-  },
-  {
-    id: "librarian",
-    ability: librarianAbility,
-    type: "townsfolk",
-    docsName: "图书管理员",
-    scripts: ["high_pleasure"],
-    // 官方：「你会得知两名玩家和一个外来者角色」——无目标
     target: { min: 0, max: 0, allowSelf: false, allowDead: false },
     timing: ["first_night"],
     neg: "deadActor",
@@ -490,53 +451,27 @@ const SPEC: Spec[] = [
     neg: "deadActor",
   },
   {
-    id: "fortune_teller",
-    ability: fortuneTellerAbility,
+    id: "chambermaid",
+    ability: chambermaidAbility,
     type: "townsfolk",
-    docsName: "占卜师",
+    docsName: "侍女",
     scripts: ["high_pleasure"],
-    // 官方：「你要选择两名玩家：你会得知他们之中是否有恶魔」；
-    // 「无论他们存活与否，甚至可以选择自己」⇒ allowSelf=true / allowDead=true
-    target: { min: 2, max: 2, allowSelf: true, allowDead: true },
+    // 官方：「每个夜晚，你要选择两名存活的玩家（不含自己）：
+    // 你会得知他们中有多少人因自身能力被唤醒」⇒ min=2/max=2、allowSelf=false
+    target: { min: 2, max: 2, allowSelf: false, allowDead: false },
     timing: ["every_night"],
     neg: "deadActor",
   },
   {
-    id: "monk",
-    ability: monkAbility,
+    id: "sage",
+    ability: sageAbility,
     type: "townsfolk",
-    docsName: "僧侣",
+    docsName: "贤者",
     scripts: ["high_pleasure"],
-    // 官方：「你要选择除你以外的一名玩家：当晚恶魔的负面能力对他无效」
-    // 「除你以外」⇒ allowSelf=false；保护语义要求存活 ⇒ allowDead=false
-    target: { min: 1, max: 1, allowSelf: false, allowDead: false },
-    timing: ["every_night"],
-    neg: "deadActor",
-    gate: "gated",
-  },
-  {
-    id: "ravenkeeper",
-    ability: ravenkeeperAbility,
-    type: "townsfolk",
-    docsName: "守鸦人",
-    scripts: ["high_pleasure"],
-    // 官方：「你要选择一名玩家：你会得知他的角色」；「可以选择一名已死亡的玩家」
-    target: { min: 1, max: 1, allowSelf: false, allowDead: true },
+    // 官方：「如果你在夜晚被恶魔杀死，你会得知两名玩家，其中一名是恶魔」
+    target: { min: 0, max: 0, allowSelf: false, allowDead: false },
     timing: ["on_death"],
-    neg: "deadActor",
-  },
-  {
-    id: "butler",
-    ability: butlerAbility,
-    type: "outsider",
-    docsName: "管家",
-    scripts: ["high_pleasure"],
-    // 官方：「你要选择除你以外的一名玩家」；
-    // 官方运作方式含「如果管家选择了一名已死亡玩家作为主人，这种情况仍然适用」⇒ allowDead=true
-    target: { min: 1, max: 1, allowSelf: false, allowDead: true },
-    timing: ["every_night"],
-    neg: "deadActor",
-    gate: "gated",
+    neg: "passiveNoChange",
   },
   {
     id: "drunk",
@@ -551,28 +486,16 @@ const SPEC: Spec[] = [
     gate: "exempt",
   },
   {
-    id: "recluse",
-    ability: recluseAbility,
+    id: "klutz",
+    ability: klutzAbility,
     type: "outsider",
-    docsName: "陌客",
+    docsName: "呆瓜",
     scripts: ["high_pleasure"],
-    // 官方：「你可能会被当作邪恶阵营、爪牙角色或恶魔角色，即使你已死亡」
+    // 官方：「当你得知你死亡时，你要公开选择一名存活玩家：如果他是邪恶的，你的阵营落败」
+    // 选人由 `KLUTZ_CHOICE` 弹窗承载，不走夜间 targetConfig
     target: { min: 0, max: 0, allowSelf: false, allowDead: false },
     timing: ["passive"],
     neg: "passiveNoChange",
-    gate: "exempt",
-  },
-  {
-    id: "poisoner",
-    ability: poisonerAbility,
-    type: "minion",
-    docsName: "投毒者",
-    scripts: ["high_pleasure"],
-    // 官方：「你要选择一名玩家：他在当晚和明天白天中毒」（未提可自毒、可毒死者）
-    target: { min: 1, max: 1, allowSelf: false, allowDead: false },
-    timing: ["every_night"],
-    neg: "deadActor",
-    gate: "gated",
   },
   {
     id: "scarlet_woman",
@@ -611,19 +534,6 @@ const SPEC: Spec[] = [
     neg: "deadActor",
     gate: "gated",
   },
-  {
-    id: "zombuul",
-    ability: zombuulAbility,
-    type: "demon",
-    docsName: "僵怖",
-    scripts: ["high_pleasure"],
-    // 官方：「如果今天白天没有人死亡，你会被唤醒并**要**选择一名玩家：他死亡」
-    // ⇒ 官方 min 应为 1；实现 min=0（允许空刀）→ 登记偏差。
-    target: { min: 1, max: 1, allowSelf: false, allowDead: false },
-    timing: ["every_night"],
-    neg: "trulyDeadActor",
-    gate: "ungated",
-  },
 ];
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -641,9 +551,11 @@ const ROLESDATA_NAME_DEVIATION: Record<string, string> = {
   recluse: "隐士",
   scarlet_woman: "红罗刹",
   no_dashii: "诺-达", // 官方「诺-达鲺」，rolesData.json 少写最后一个「鲺」字
+  sage: "哲人", // 官方「贤者」
+  klutz: "笨蛋", // 官方「呆瓜」
 };
 const APPDATA_NAME_DEVIATION: Record<string, string> = {
-  no_dashii: "诺-达", // app/data 名称缺最后一个「鲺」字（officialRoleDocs / rolesData 均为「诺-达鲺」）
+  // 2026-12-10 W0-2：`no_dashii` 已正名为「诺-达鲺」，与官方一致，偏差清零。
 };
 /**
  * `officialRoleDocs.json` 缺条目登记表（键为中文名）。
@@ -697,7 +609,12 @@ const ORDER_DEVIATION: Record<
 const TARGET_DEVIATION: Record<
   string,
   {
- min: number; max: number; allowSelf: boolean; allowDead: boolean; why: string }
+    min: number;
+    max: number;
+    allowSelf: boolean;
+    allowDead: boolean;
+    why: string;
+  }
 > = {
   balloonist: {
     min: 0,
@@ -747,22 +664,19 @@ const CALCULATE_EMPTY_GAP: Record<string, string> = {
 };
 
 /** 期望 triggerTiming 与实际断言用的夜序限定标志 */
-const FIRST_NIGHT_ONLY = new Set([
-  "clockmaker",
-  "washerwoman",
-  "investigator",
-  "chef",
-  "librarian",
-]);
-const OTHER_NIGHT_ONLY = new Set(["monk", "ravenkeeper"]);
+const FIRST_NIGHT_ONLY = new Set(["clockmaker", "investigator"]);
+// 2026-12-10 W0-4：无上愉悦 11 角后，原 monk / ravenkeeper 已不在并集内；
+// 当前 30 角色并集里没有显式声明 otherNightOnly 的角色（首夜 null + 其他夜
+// 数字的角色并不等于 otherNightOnly，例如 town_crier / sage）⇒ 空集。
+const OTHER_NIGHT_ONLY = new Set<string>();
 
 // ══════════════════════════════════════════════════════════════════════════
 //  L1 · 静态数据层
 // ══════════════════════════════════════════════════════════════════════════
-describe("L1 · 凶宅魅影/无上愉悦 · 静态数据层（37 唯一角色）", () => {
-  it("0) 清单自身自洽：37 个唯一 id、无重复、与两剧本 roleIds 并集一致、两剧本零重叠", () => {
-    expect(SPEC.length, "唯一角色数应为 37").toBe(37);
-    expect(new Set(SPEC.map((s) => s.id)).size, "SPEC 存在重复 id").toBe(37);
+describe("L1 · 凶宅魅影/无上愉悦 · 静态数据层（30 唯一角色）", () => {
+  it("0) 清单自身自洽：30 个唯一 id、无重复、与两剧本 roleIds 并集一致、重叠仅 clockmaker/artist", () => {
+    expect(SPEC.length, "唯一角色数应为 30").toBe(30);
+    expect(new Set(SPEC.map((s) => s.id)).size, "SPEC 存在重复 id").toBe(30);
 
     const union = [
       ...new Set([...(HM.roleIds ?? []), ...(HP.roleIds ?? [])]),
@@ -771,15 +685,15 @@ describe("L1 · 凶宅魅影/无上愉悦 · 静态数据层（37 唯一角色�
       SPEC.map((s) => s.id).sort(),
       "SPEC 与「凶宅魅影 ∪ 无上愉悦」的 roleIds 并集不一致"
     ).toEqual(union);
-    expect(union.length, "并集应恰为 37 个唯一角色").toBe(37);
+    expect(union.length, "并集应恰为 30 个唯一角色").toBe(30);
 
     const overlap = (HM.roleIds ?? []).filter((x: string) =>
       (HP.roleIds ?? []).includes(x)
     );
     expect(
-      overlap,
-      "两剧本按任务定义不得重叠（重叠角色只需测一次并标注同属两剧本）"
-    ).toEqual([]);
+      overlap.sort(),
+      "两剧本重叠角色应仅 clockmaker/artist（同属两剧本，只测一次）"
+    ).toEqual(["artist", "clockmaker"]);
   });
 
   describe.each(SPEC.map((s) => [s.id, s] as const))("L1 · %s", (_id, spec) => {
@@ -816,12 +730,12 @@ describe("L1 · 凶宅魅影/无上愉悦 · 静态数据层（37 唯一角色�
       // ④ officialRoleDocs.json 有对应中文名条目（键为中文名）
       if (DOCS_MISSING_ENTRY[spec.id]) {
         expect(
-          Object.prototype.hasOwnProperty.call(officialRoleDocs, spec.docsName),
+          Object.hasOwn(officialRoleDocs, spec.docsName),
           `❌ ${spec.id} 的官方条目已被补上 —— 请从 DOCS_MISSING_ENTRY 移除`
         ).toBe(false);
       } else {
         expect(
-          Object.prototype.hasOwnProperty.call(officialRoleDocs, spec.docsName),
+          Object.hasOwn(officialRoleDocs, spec.docsName),
           `❌ officialRoleDocs.json 缺少「${spec.docsName}」条目（${spec.id}）`
         ).toBe(true);
       }
@@ -864,12 +778,15 @@ describe("L1 · 凶宅魅影/无上愉悦 · 静态数据层（37 唯一角色�
         inHP,
         `❌ ${spec.id} 在无上愉悦 roleIds 中${inHP ? "存在" : "缺失"}，期望 ${spec.scripts.includes("high_pleasure")}`
       ).toBe(spec.scripts.includes("high_pleasure"));
-      // 每个角色至少要出现在一个剧本里，且不得同属两剧本（两剧本零重叠）
+      // 每个角色至少要出现在一个剧本里；仅 clockmaker/artist 允许同属两剧本
       expect(inHM || inHP, `❌ ${spec.id} 不在任何被测剧本中`).toBe(true);
+      const overlapAllowed = spec.id === "clockmaker" || spec.id === "artist";
       expect(
         inHM && inHP,
-        `❌ ${spec.id} 同时出现在两个剧本里 —— 与「两剧本零重叠」前提矛盾`
-      ).toBe(false);
+        overlapAllowed
+          ? `❌ ${spec.id} 应同时出现在两剧本（官方 Teensyville 共享角色）`
+          : `❌ ${spec.id} 同时出现在两个剧本里 —— 与「两剧本零重叠」前提矛盾`
+      ).toBe(overlapAllowed);
       // 同理 rolesData 必须能给该角色一个阵营
       expect(
         rdata(spec.id)?.type,
@@ -882,7 +799,7 @@ describe("L1 · 凶宅魅影/无上愉悦 · 静态数据层（37 唯一角色�
 // ══════════════════════════════════════════════════════════════════════════
 //  L2 · 引擎不变量层
 // ══════════════════════════════════════════════════════════════════════════
-describe("L2 · 凶宅魅影/无上愉悦 · 引擎不变量层（37 唯一角色）", () => {
+describe("L2 · 凶宅魅影/无上愉悦 · 引擎不变量层（30 唯一角色）", () => {
   describe.each(SPEC.map((s) => [s.id, s] as const))("L2 · %s", (_id, spec) => {
     it("③ targetConfig / triggerTiming / 夜序优先级 与官方规格一致（偏差走登记表）", () => {
       const tc = spec.ability?.targetConfig ?? {};
@@ -995,9 +912,7 @@ describe("L2 · 凶宅魅影/无上愉悦 · 引擎不变量层（37 唯一角�
         seats[0] = {
           ...seats[0],
           isDead: true,
-          ...(spec.neg === "trulyDeadActor"
-            ? { zombuulTrulyDead: true }
-            : {}),
+          ...(spec.neg === "trulyDeadActor" ? { zombuulTrulyDead: true } : {}),
         };
         const before = JSON.parse(JSON.stringify(seats));
         const res = await runRole(spec.ability, seats, 0, {
@@ -1033,9 +948,9 @@ describe("L2 · 凶宅魅影/无上愉悦 · 引擎不变量层（37 唯一角�
           `❌ ${spec.id} 是纯被动能力，不得产生任何座位级状态变化`
         ).toEqual([]);
         expect(
-          (res?.snapshot?.seats ?? []).every((s: any) => s.isDead === true && s.id === 0
-            ? true
-            : s.isDead !== undefined),
+          (res?.snapshot?.seats ?? []).every((s: any) =>
+            s.isDead === true && s.id === 0 ? true : s.isDead !== undefined
+          ),
           `❌ ${spec.id} 不得消除既有的 isDead 字段`
         ).toBe(true);
       } else {
@@ -1049,15 +964,15 @@ describe("L2 · 凶宅魅影/无上愉悦 · 引擎不变量层（37 唯一角�
         });
         expect(
           changedSeats(before, res?.snapshot?.seats ?? []),
-          `❌ 理发师未指定交换对象时不得改动任何角色`
+          "❌ 理发师未指定交换对象时不得改动任何角色"
         ).toEqual([]);
         expect(
           res?.snapshot?.barberSwap,
-          `❌ 未交换时不得记账 barberSwap`
+          "❌ 未交换时不得记账 barberSwap"
         ).toBeUndefined();
         expect(
           before.map((s: any) => s.role.id),
-          `❌ 角色数组不得被就地修改`
+          "❌ 角色数组不得被就地修改"
         ).toEqual((res?.snapshot?.seats ?? []).map((s: any) => s.role.id));
       }
     });
@@ -1083,10 +998,7 @@ const GATED_EFFECT: Record<string, string> = {
   assassin: "isDead",
   devils_advocate: "isExecutionProtected",
   pukka: "isPoisoned",
-  monk: "isProtected",
-  butler: "masterId",
-  poisoner: "isPoisoned",
- imp: "markedForDeath",
+  imp: "markedForDeath",
   scarlet_woman: "role",
   // ── ✅ 2026-09-21 从 UNGATED_EFFECT 迁入（P0-B 已修：stateUpdate 已消费 abilityEffective）──
   philosopher: "isDrunk",
@@ -1095,7 +1007,6 @@ const GATED_EFFECT: Record<string, string> = {
   godfather: "isDead",
   no_dashii: "isDead",
   fang_gu: "isDead",
-  zombuul: "isDead",
 };
 /**
  * ⚠️ 2026-09-21：**本表已清空** —— 原 7 项（philosopher / barber / witch /
@@ -1110,9 +1021,6 @@ const EXEMPT_EFFECT: Record<string, string> = {
   drunk:
     "官方「酒鬼没有任何能力」+ 永久 drunk 是**设置期写入的固有身份**，" +
     "不是受干扰后「失效的能力效果」",
-  recluse:
-    "官方明写「你可能会被当作邪恶阵营、爪牙角色或恶魔角色，**即使你已死亡**」" +
-    "——被动登记不因中毒/醉酒失效",
   baron:
     "官方「会有额外的外来者在场。[+2 外来者]」在**初始设置时**生效并「不会因为男爵死亡而恢复」，" +
     "不是游戏过程中的能力效果",
@@ -1132,9 +1040,6 @@ const GATE_INPUT: Record<string, { opts: any; layout?: string[] }> = {
   assassin: { opts: { night: 2, phase: "night", targets: [1] } },
   devils_advocate: { opts: { night: 2, phase: "night", targets: [1] } },
   pukka: { opts: { night: 2, phase: "night", targets: [1] } },
-  monk: { opts: { night: 2, phase: "night", targets: [1] } },
-  butler: { opts: { night: 2, phase: "night", targets: [1] } },
-  poisoner: { opts: { night: 1, phase: "firstNight", targets: [1] } },
   imp: { opts: { night: 2, phase: "night", targets: [1] } },
   scarlet_woman: {
     layout: ["scarlet_woman", "chambermaid", "chef", "gossip", "tinker", "imp"],
@@ -1162,14 +1067,6 @@ const GATE_INPUT: Record<string, { opts: any; layout?: string[] }> = {
   },
   no_dashii: { opts: { night: 2, phase: "night", targets: [1] } },
   fang_gu: { opts: { night: 2, phase: "night", targets: [1] } },
-  zombuul: {
-    opts: {
-      night: 2,
-      phase: "night",
-      targets: [1],
-      snapshot: { lastDuskExecution: null },
-    },
-  },
   saint: { opts: { phase: "day" } },
   drunk: {
     opts: {
@@ -1180,7 +1077,6 @@ const GATE_INPUT: Record<string, { opts: any; layout?: string[] }> = {
       },
     },
   },
-  recluse: { opts: { night: 2, phase: "night" } },
   baron: {
     opts: {
       night: 2,
@@ -1341,12 +1237,12 @@ describe("L2b · 效果类角色必须受 abilityEffective 门控", () => {
 //  L2c · 夜序边界（被动 ≠ 无夜序；死亡触发必须有夜序定位）
 // ══════════════════════════════════════════════════════════════════════════
 describe("L2c · 夜序边界", () => {
-  it("纯被动且无夜序：mutant / fool / saint / recluse / baron / scarlet_woman / drunk", () => {
+  it("纯被动且无夜序：mutant / fool / saint / klutz / baron / scarlet_woman / drunk", () => {
     for (const id of [
       "mutant",
       "fool",
       "saint",
-      "recluse",
+      "klutz",
       "baron",
       "scarlet_woman",
       "drunk",
@@ -1367,10 +1263,12 @@ describe("L2c · 夜序边界", () => {
     }
   });
 
-  it("首夜限定角色：clockmaker / washerwoman / investigator / chef / librarian", () => {
+  it("首夜限定角色：clockmaker / investigator", () => {
     for (const id of [...FIRST_NIGHT_ONLY]) {
       const s = SPEC.find((x) => x.id === id)!;
-      expect(s.ability.firstNightOnly, `${id} firstNightOnly 应为 true`).toBe(true);
+      expect(s.ability.firstNightOnly, `${id} firstNightOnly 应为 true`).toBe(
+        true
+      );
       expect(
         s.ability.otherNightPriority,
         `${id} 仅首夜唤醒 ⇒ 其他夜优先级应为 null`
@@ -1382,10 +1280,12 @@ describe("L2c · 夜序边界", () => {
     }
   });
 
-  it("非首夜限定角色：monk / ravenkeeper（首夜不唤醒）", () => {
+  it("非首夜限定角色：当前并集内为空（无 otherNightOnly 角色）", () => {
     for (const id of [...OTHER_NIGHT_ONLY]) {
       const s = SPEC.find((x) => x.id === id)!;
-      expect(s.ability.otherNightOnly, `${id} otherNightOnly 应为 true`).toBe(true);
+      expect(s.ability.otherNightOnly, `${id} otherNightOnly 应为 true`).toBe(
+        true
+      );
       expect(
         s.ability.firstNightPriority,
         `${id} 首夜不唤醒 ⇒ 首夜优先级应为 null`
@@ -1397,14 +1297,19 @@ describe("L2c · 夜序边界", () => {
     }
   });
 
-  it("死亡触发（ON_DEATH）必须有夜序定位：ravenkeeper", () => {
-    const rk = SPEC.find((x) => x.id === "ravenkeeper")!;
-    expect(rk.ability.triggerTiming, "守鸦人应为死亡触发").toEqual(["on_death"]);
+  it("死亡触发（ON_DEATH）必须有夜序定位：sage", () => {
+    const sage = SPEC.find((x) => x.id === "sage")!;
+    expect(sage.ability.triggerTiming, "贤者应为死亡触发").toEqual([
+      "on_death",
+    ]);
     expect(
-      typeof rk.ability.otherNightPriority,
+      typeof sage.ability.otherNightPriority,
       "死亡触发需要夜序定位（否则死亡当晚无法唤醒）"
     ).toBe("number");
-    expect(rk.ability.firstNightPriority, "首夜不会死亡 ⇒ 首夜优先级 null").toBeNull();
+    expect(
+      sage.ability.firstNightPriority,
+      "首夜不会死亡 ⇒ 首夜优先级 null"
+    ).toBeNull();
   });
 
   it("✅ 已修（2026-09-21）：barber 已由 PASSIVE 改为 ON_DEATH（choir_boy 属实验性剧本，另行处理）", () => {

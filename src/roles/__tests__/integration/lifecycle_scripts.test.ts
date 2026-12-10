@@ -234,12 +234,20 @@ const SCRIPTS: Record<string, ScriptDef> = {
   },
   high_pleasure: {
     name: "无上愉悦",
-    demons: ["imp", "zombuul"],
+    // 2026-12-10 W0-4：收敛官方《No Greater Joy》11 角色 Teensyville 版
+    demons: ["imp"],
     setup: {
       demon: "imp",
-      minions: ["poisoner"],
-      outsiders: ["butler"],
-      townsfolk: ["washerwoman", "investigator", "chef", "empath"],
+      minions: ["scarlet_woman", "baron"],
+      outsiders: ["drunk", "klutz"],
+      townsfolk: [
+        "clockmaker",
+        "investigator",
+        "empath",
+        "chambermaid",
+        "artist",
+        "sage",
+      ],
     },
   },
   haunted_manor: {
@@ -537,11 +545,11 @@ describe("八大经典剧本 - 完整生命周期测试", () => {
 
     it("镇长和平胜利条件：恶魔死亡 + 镇长存活", async () => {
       const seats = [
-        mkSeat(0, "imp", "demon", { isDead: true, }),
+        mkSeat(0, "imp", "demon", { isDead: true }),
         mkSeat(1, "mayor", "townsfolk"),
-        mkSeat(2, "poisoner", "minion", { isDead: true, }),
-        mkSeat(3, "butler", "outsider", { isDead: true, }),
-        mkSeat(4, "washerwoman", "townsfolk", { isDead: true, }),
+        mkSeat(2, "poisoner", "minion", { isDead: true }),
+        mkSeat(3, "butler", "outsider", { isDead: true }),
+        mkSeat(4, "washerwoman", "townsfolk", { isDead: true }),
       ];
       expect(
         seats.filter((s: any) => !s.isDead && s.role?.type === "demon").length
@@ -657,9 +665,8 @@ describe("八大经典剧本 - 完整生命周期测试", () => {
         { nightCount: 1, fullNightOrder, abilityMap, seed: 600 }
       );
       const roles = result.actions.map((a: any) => a.node.roleId);
-      expect(roles).toContain("washerwoman");
+      expect(roles).toContain("clockmaker");
       expect(roles).toContain("investigator");
-      expect(roles).toContain("chef");
       expect(roles).toContain("empath");
       expect(roles).not.toContain("imp");
       expect(
@@ -699,7 +706,10 @@ describe("八大经典剧本 - 完整生命周期测试", () => {
       );
       const invMap = await runAllInvariants(result, abilityMap);
       if (invMap.size > 0) {
-        console.log("Haunted Manor failing invariants:", JSON.stringify(Array.from(invMap.entries())));
+        console.log(
+          "Haunted Manor failing invariants:",
+          JSON.stringify(Array.from(invMap.entries()))
+        );
       }
       expect(invMap.size).toBe(0);
     });

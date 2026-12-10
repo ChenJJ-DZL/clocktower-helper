@@ -141,6 +141,13 @@ const postProcess = async (
     ? `[哲人] 被恶魔杀，得知: ${r.targetIds.map((id: number) => `${id + 1}号`).join("、")}`
     : "[哲人] 被恶魔杀死，无线索";
   console.log(log);
+  const targetText = (r?.targetIds ?? [])
+    .map((id: number) => `${id + 1}号`)
+    .join("、");
+  const displayLog = r?.found
+    ? `以下两名玩家之一是杀死你的恶魔：${targetText}。`
+    : "你被恶魔杀死，但无线索。";
+
   return {
     ...ctx,
     meta: {
@@ -148,8 +155,16 @@ const postProcess = async (
       // X03 矩阵（2026-10-22）：顶层契约字段；本角色原先完全没有 displayInfo，
       // 只把 isCorrupted 塞在 abilityResult 里 ⇒ 消费方读顶层时漏判。
       isCorrupted: r?.isCorrupted ?? false,
-      prompt: "哲人在夜晚被恶魔杀死，告知其2名邪恶玩家。",
+      prompt: r?.found
+        ? `哲人在夜晚被恶魔杀死，告知其两名玩家：${targetText}（其中一名是恶魔）。`
+        : "哲人在夜晚被恶魔杀死，但没有线索。",
       abilityLog: log,
+      displayInfo: {
+        type: "sage_info",
+        targetIds: r?.targetIds ?? [],
+        isCorrupted: r?.isCorrupted ?? false,
+        log: displayLog,
+      },
     },
   };
 };

@@ -60,9 +60,13 @@ export function InfoResultModal({
 
   // 🧹 冗余前缀过滤：若 prefix 仅为 "XX获得信息" / "XX得知" 等重复角色名的模板话术，
   // 弹窗标题已有 `${roleName} - 结果`，正文无需重复展示这行多余文字（以厨师案例为准，信息简洁不分等级）
+  // ⚠️ 「筑梦师选择了N号位，得知」这类前缀承载**目标座位**的真值，不是模板话术，
+  //    必须保留（否则玩家侧结果页会丢失"看的是几号"这一关键信息）。
+  const prefixCarriesTargetSeat = /选择了\s*\d+\s*号位/.test(prefix.trim());
   const isRedundantPrefix =
     Boolean(prefix) &&
-    /^(?:(?:\d+号[-_])?.+?(?:获得信息|得知信息|得知结果|得知|在死亡前夜得知|在死亡当夜得知))\s*$/.test(
+    !prefixCarriesTargetSeat &&
+    /^(?:(?:\d+号[-_])?.+?(?:获得信息|得知信息|得知结果|得知))\s*$/.test(
       prefix.trim()
     );
   const displayPrefix = isRedundantPrefix ? "" : prefix;

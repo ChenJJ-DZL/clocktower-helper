@@ -20,7 +20,9 @@ export const commonPreCheckAlive = async (
 ): Promise<MiddlewareContext> => {
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
-  const actorAlive = seat ? !seat.isDead : false;
+  const actorAlive = seat
+    ? !seat.isDead || (seat as any).hasAbilityEvenDead === true
+    : false;
   if (!actorAlive) {
     return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
   }

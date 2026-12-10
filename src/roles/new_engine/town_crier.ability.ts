@@ -75,7 +75,9 @@ const postProcess = async (
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
   const tag = ctx.meta.isCorrupted ? "【受干扰】" : "";
-  const status = r?.minionNominated ? "有爪牙提名" : "无爪牙提名";
+  const status = r?.minionNominated
+    ? "今天有爪牙发起过提名"
+    : "今天没有爪牙发起过提名";
   const log = `[TownCrier]${tag} ${status}`;
   console.log(log);
   return {

@@ -410,7 +410,9 @@ test.describe("梦殒春宵 · G3b 第 2 夜信息 + 被动角色", () => {
     // 城镇公告员：今天没人提名 ⇒ 没有爪牙提名
     const tc = resultStep(n2, "town_crier", /提名/);
     expect(tc, "城镇公告员第 2 夜必须被唤醒").toBeTruthy();
-    expect.soft(tc!.dialog, "今天无人提名 ⇒ 必须答「无爪牙提名」").toContain("无爪牙提名");
+    expect.soft(tc!.dialog, "今天无人提名 ⇒ 必须答「没有爪牙发起过提名」").toContain(
+      "没有爪牙"
+    );
 
     // 神谕者：死亡邪恶数必须等于独立复算
     const or = resultStep(n2, "oracle", /死亡玩家/);
@@ -544,6 +546,13 @@ test.describe("梦殒春宵 · G5 诅咒与转化", () => {
     const dusk = await driveDusk(page, {
       nominator: target + 1,
       nominee: witchSeat + 1,
+      /**
+       * 官方 Wiki（json/wiki_crawl/pages/女巫.wiki）：
+       *   「那名玩家如果提名了任何玩家，就会死亡。**尽管如此，他的提名仍然生效**。」
+       * ⇒ 本题只验「诅咒当场杀人」；不投任何票（0 票）以避免被提名者（女巫）
+       *   因执行处决而死亡，污染「女巫本人不得因自己的诅咒死亡」这条反证。
+       */
+      voters: [],
     });
     expect.soft(dusk.nominated, "被诅咒者应能正常发起提名").toBe(true);
 
@@ -616,7 +625,8 @@ test.describe("梦殒春宵 · G5 诅咒与转化", () => {
      *   再与它给的「是/否」比对 —— 这才是在验产品，而不是在验驱动器。
      */
     const dialog = ssSteps.map((x) => x.dialog).join(" | ");
-    const m = dialog.match(/(\d+)号和(\d+)号玩家([是否])同一阵营/);
+    // 结果窗既有「是同一阵营」，也有「不是同一阵营」；两种都要解析。
+    const m = dialog.match(/(\d+)号和(\d+)号玩家(不是|是|否)同一阵营/);
     expect
       .soft(m != null, `应给出「X号和Y号玩家是否同一阵营」的结果（实测：${dialog.slice(0, 180)}）`)
       .toBe(true);

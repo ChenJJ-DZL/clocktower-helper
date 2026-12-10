@@ -16,9 +16,8 @@ import {
   type Script,
   type Seat,
 } from "../../app/data";
-import { getRoleDefinition } from "../roles";
-import { roleHasNightAction } from "./dynamicQueueGenerator";
 import { generatedRoleWakeTemplates } from "../data/generatedRoleWakeTemplates";
+import { getRoleDefinition } from "../roles";
 import {
   createDeterministicRandom,
   nightInfoSeed,
@@ -26,6 +25,7 @@ import {
 import type { NightInfoResult } from "../types/game";
 import type { RegistrationResult } from "../types/registration";
 import type { NightActionContext } from "../types/roleDefinition";
+import { roleHasNightAction } from "./dynamicQueueGenerator";
 import { computeIsPoisoned, getPoisonSources } from "./gameRules";
 
 /** 唤醒词表快查表（模块级一次构建；id 形如 role.<roleId>.wake） */
@@ -232,7 +232,7 @@ export function generateNightInfo(
   //    「生成提示文案」与「真正结算/魔典标记」两处各算一次，若各调一次真随机
   //    就会分叉（说书人念的 ≠ 实际落地的）。
   const dialogRng = createDeterministicRandom(
-    nightInfoSeed(targetSeat.role.id, currentSeatId, nightCount)
+    nightInfoSeed(effectiveRole.id, currentSeatId, nightCount)
   );
 
   const context: NightActionContext = {
@@ -295,7 +295,8 @@ export function generateNightInfo(
       const isTownsfolk =
         seat.role?.type === "townsfolk" ||
         (seat.role?.id === "drunk" && seat.charadeRole?.type === "townsfolk") ||
-        (seat.role?.id === "marionette" && seat.charadeRole?.type === "townsfolk");
+        (seat.role?.id === "marionette" &&
+          seat.charadeRole?.type === "townsfolk");
       if (isTownsfolk && hasVortox) return true;
       return (
         computeIsPoisoned(seat, seats) ||
@@ -306,7 +307,6 @@ export function generateNightInfo(
     },
     addLog: () => {},
   };
-
 
   /** 读取某份 nightConfig 的 dialog 三件套。 */
   const readDialog = (cfg: any) => {

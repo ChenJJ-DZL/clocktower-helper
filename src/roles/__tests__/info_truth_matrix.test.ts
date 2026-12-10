@@ -15,10 +15,10 @@
  *      镇民信息必定错误，哪怕该角色同时醉酒/中毒）。
  */
 import { beforeEach, describe, expect, it } from "vitest";
-import { board, runRole } from "./_tbHarness";
-import { buildAbilityMap } from "../../utils/invariantTesting/engineConfig";
 import { roles } from "../../../app/data";
+import { buildAbilityMap } from "../../utils/invariantTesting/engineConfig";
 import { resetLimitedAbilityUses } from "../../utils/LimitedAbilityManager";
+import { board, runRole } from "./_tbHarness";
 
 /** roleId → ability（`buildAbilityMap()` 的 key 是 abilityId，须按 roleId 反查） */
 const BY_ROLE: Record<string, any> = (() => {
@@ -41,7 +41,8 @@ beforeEach(() => {
   resetLimitedAbilityUses();
 });
 
-const roleOf = (seats: any[], seatId: number) => seats.find((s) => s.id === seatId)?.role;
+const roleOf = (seats: any[], seatId: number) =>
+  seats.find((s) => s.id === seatId)?.role;
 
 /** 独立的「邪恶」判据：只看角色类型，不碰应用的阵营工具 */
 const isEvilType = (role: any): boolean =>
@@ -56,7 +57,10 @@ function trueChefPairs(seats: any[]): number {
   const n = seats.length;
   let count = 0;
   for (let i = 0; i < n; i++) {
-    if (isEvilType(roleOf(seats, i)) && isEvilType(roleOf(seats, (i + 1) % n))) {
+    if (
+      isEvilType(roleOf(seats, i)) &&
+      isEvilType(roleOf(seats, (i + 1) % n))
+    ) {
       count++;
     }
   }
@@ -86,7 +90,9 @@ function trueEmpathEvilNeighbors(seats: any[], selfId: number): number {
 function trueClockmakerDistance(seats: any[]): number | null {
   const n = seats.length;
   const demons = seats.filter((s) => s.role?.type === "demon").map((s) => s.id);
-  const minions = seats.filter((s) => s.role?.type === "minion").map((s) => s.id);
+  const minions = seats
+    .filter((s) => s.role?.type === "minion")
+    .map((s) => s.id);
   if (demons.length === 0 || minions.length === 0) return null;
   let best = n;
   for (const d of demons) {
@@ -99,7 +105,12 @@ function trueClockmakerDistance(seats: any[]): number | null {
 }
 
 /** 「两名玩家中有一名是某角色」型信息：真值 = 恰好一人持有该角色 */
-function exactlyOneHolds(seats: any[], seat1: number, seat2: number, roleName: string): boolean {
+function exactlyOneHolds(
+  seats: any[],
+  seat1: number,
+  seat2: number,
+  roleName: string
+): boolean {
   const holds = (id: number) => roleOf(seats, id)?.name === roleName;
   return holds(seat1) !== holds(seat2);
 }
@@ -152,7 +163,10 @@ describe("厨师：报的「相邻邪恶对数」必须等于真实对数", () =
     const seats = board(MAIN);
     const truth = trueChefPairs(seats);
     expect(truth, "棋盘构造应产生 0 对").toBe(0);
-    const res = await runRole(BY_ROLE.chef, seats, 0, { night: 1, phase: "firstNight" });
+    const res = await runRole(BY_ROLE.chef, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+    });
     expect(res.meta.abilityResult, "厨师报数与真值不符").toBe(truth);
   });
 
@@ -160,7 +174,10 @@ describe("厨师：报的「相邻邪恶对数」必须等于真实对数", () =
     const seats = board(ADJACENT);
     const truth = trueChefPairs(seats);
     expect(truth, "棋盘构造应产生 1 对").toBe(1);
-    const res = await runRole(BY_ROLE.chef, seats, 0, { night: 1, phase: "firstNight" });
+    const res = await runRole(BY_ROLE.chef, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+    });
     expect(res.meta.abilityResult, "厨师报数与真值不符").toBe(truth);
   });
 
@@ -173,7 +190,10 @@ describe("厨师：报的「相邻邪恶对数」必须等于真实对数", () =
       snapshot: VORTOX,
     });
     expect(res.meta.isCorrupted).toBe(true);
-    expect(res.meta.abilityResult, "涡流世界厨师仍报出真值 = 信息泄漏").not.toBe(truth);
+    expect(
+      res.meta.abilityResult,
+      "涡流世界厨师仍报出真值 = 信息泄漏"
+    ).not.toBe(truth);
   });
 });
 
@@ -210,9 +230,15 @@ describe("共情者：报的「邪恶邻居数」必须等于真实邻居邪恶�
   it("🔴 涡流在场 ⇒ 报数必须与真值不同", async () => {
     const seats = board(MAIN);
     const truth = trueEmpathEvilNeighbors(seats, 2);
-    const res = await runRole(BY_ROLE.empath, seats, 2, { night: 2, snapshot: VORTOX });
+    const res = await runRole(BY_ROLE.empath, seats, 2, {
+      night: 2,
+      snapshot: VORTOX,
+    });
     expect(res.meta.isCorrupted).toBe(true);
-    expect(res.meta.abilityResult, "涡流世界共情者仍报真值 = 信息泄漏").not.toBe(truth);
+    expect(
+      res.meta.abilityResult,
+      "涡流世界共情者仍报真值 = 信息泄漏"
+    ).not.toBe(truth);
   });
 });
 
@@ -281,7 +307,9 @@ describe("占卜师：目标中有恶魔 ⇒ 真；没有 ⇒ 假", () => {
       snapshot: VORTOX,
     });
     expect(normal.meta.abilityResult).toBe(true);
-    expect(vx.meta.abilityResult, "涡流世界占卜师未取反 = 信息泄漏").toBe(false);
+    expect(vx.meta.abilityResult, "涡流世界占卜师未取反 = 信息泄漏").toBe(
+      false
+    );
   });
 });
 
@@ -294,7 +322,10 @@ describe("洗衣妇：报的镇民必须真的在两名候选之一", () => {
     });
     const info = res.meta.abilityResult;
     const role = roles.find((x) => x.name === info.roleName);
-    expect(role, `洗衣妇报出的角色「${info.roleName}」不是合法角色名`).toBeTruthy();
+    expect(
+      role,
+      `洗衣妇报出的角色「${info.roleName}」不是合法角色名`
+    ).toBeTruthy();
     expect(role!.type, "洗衣妇只能报镇民").toBe("townsfolk");
     expect(info.seat1).not.toBe(info.seat2);
     expect(
@@ -329,7 +360,10 @@ describe("图书管理员：报的外来者必须真的在两名候选之一，�
     });
     const info = res.meta.abilityResult;
     const role = roles.find((x) => x.name === info.roleName);
-    expect(role, `图书管理员报出的角色「${info.roleName}」不是合法角色名`).toBeTruthy();
+    expect(
+      role,
+      `图书管理员报出的角色「${info.roleName}」不是合法角色名`
+    ).toBeTruthy();
     expect(role!.type, "图书管理员只能报外来者").toBe("outsider");
     expect(
       exactlyOneHolds(seats, info.seat1, info.seat2, info.roleName),
@@ -351,7 +385,14 @@ describe("图书管理员：报的外来者必须真的在两名候选之一，�
       "saint",
     ]);
     // 真外来者：butler(6) / ravenkeeper(8) / saint(9) 都在场 —— 换个只有间谍的盘
-    const onlySpy = board(["librarian", "spy", "imp", "chef", "soldier", "empath"]);
+    const onlySpy = board([
+      "librarian",
+      "spy",
+      "imp",
+      "chef",
+      "soldier",
+      "empath",
+    ]);
     const res = await runRole(BY_ROLE.librarian, onlySpy, 0, {
       night: 1,
       phase: "firstNight",
@@ -388,7 +429,10 @@ describe("调查员：报的爪牙必须真的在两名候选之一，且不得�
     });
     const info = res.meta.abilityResult;
     const role = roles.find((x) => x.name === info.roleName);
-    expect(role, `调查员报出的角色「${info.roleName}」不是合法角色名`).toBeTruthy();
+    expect(
+      role,
+      `调查员报出的角色「${info.roleName}」不是合法角色名`
+    ).toBeTruthy();
     expect(role!.type, "调查员只能报爪牙").toBe("minion");
     expect(
       exactlyOneHolds(seats, info.seat1, info.seat2, info.roleName),
@@ -397,7 +441,14 @@ describe("调查员：报的爪牙必须真的在两名候选之一，且不得�
   });
 
   it("🔴 间谍是唯一爪牙 ⇒ 必须报「没有爪牙」（间谍被当作好人）", async () => {
-    const seats = board(["investigator", "spy", "imp", "chef", "soldier", "empath"]);
+    const seats = board([
+      "investigator",
+      "spy",
+      "imp",
+      "chef",
+      "soldier",
+      "empath",
+    ]);
     const res = await runRole(BY_ROLE.investigator, seats, 0, {
       night: 1,
       phase: "firstNight",
@@ -528,10 +579,14 @@ describe("神谕者：报的「已死邪恶人数」必须等于真实死邪恶�
 
   it("✅ 两个邪恶已死、其余善良存活 ⇒ 必须报 2", async () => {
     const seats = deadEvil(board(MAIN));
-    const truth = seats.filter((s: any) => s.isDead && isEvilType(s.role)).length;
+    const truth = seats.filter(
+      (s: any) => s.isDead && isEvilType(s.role)
+    ).length;
     expect(truth).toBe(2);
     const res = await runRole(BY_ROLE.oracle, seats, 0, { night: 2 });
-    expect(res.meta.abilityResult.deadEvilCount, "神谕者报数与真值不符").toBe(truth);
+    expect(res.meta.abilityResult.deadEvilCount, "神谕者报数与真值不符").toBe(
+      truth
+    );
     expect(
       res.meta.abilityResult.finalCount,
       "清醒时最终显示数必须等于真值"
@@ -541,7 +596,9 @@ describe("神谕者：报的「已死邪恶人数」必须等于真实死邪恶�
   it("✅ 只有 1 名邪恶已死 ⇒ 必须报 1", async () => {
     const seats = board(MAIN);
     seats[1] = { ...seats[1], isDead: true };
-    const truth = seats.filter((s: any) => s.isDead && isEvilType(s.role)).length;
+    const truth = seats.filter(
+      (s: any) => s.isDead && isEvilType(s.role)
+    ).length;
     expect(truth).toBe(1);
     const res = await runRole(BY_ROLE.oracle, seats, 0, { night: 2 });
     expect(res.meta.abilityResult.finalCount).toBe(truth);
@@ -553,7 +610,9 @@ describe("神谕者：报的「已死邪恶人数」必须等于真实死邪恶�
       night: 2,
       snapshot: VORTOX,
     });
-    const truth = seats.filter((s: any) => s.isDead && isEvilType(s.role)).length;
+    const truth = seats.filter(
+      (s: any) => s.isDead && isEvilType(s.role)
+    ).length;
     expect(
       res.meta.abilityResult.finalCount,
       "涡流世界神谕者仍报出真值 = 信息泄漏"
@@ -617,7 +676,9 @@ describe("梦境者：两名候选角色中必须恰好一位是目标的真实�
     });
     const info = res.meta.abilityResult;
     expect(info.actualRole.id).toBe(actual);
-    const hits = [info.roleA.id, info.roleB.id].filter((id: string) => id === actual);
+    const hits = [info.roleA.id, info.roleB.id].filter(
+      (id: string) => id === actual
+    );
     expect(hits.length, "梦境者的两名候选里必须恰好一位是真实角色").toBe(1);
   });
 
@@ -629,7 +690,9 @@ describe("梦境者：两名候选角色中必须恰好一位是目标的真实�
       targets: [3],
     });
     const info = res.meta.abilityResult;
-    const hits = [info.roleA.id, info.roleB.id].filter((id: string) => id === actual);
+    const hits = [info.roleA.id, info.roleB.id].filter(
+      (id: string) => id === actual
+    );
     expect(hits.length).toBe(1);
   });
 
@@ -642,7 +705,9 @@ describe("梦境者：两名候选角色中必须恰好一位是目标的真实�
       snapshot: VORTOX,
     });
     const info = res.meta.abilityResult;
-    const hits = [info.roleA.id, info.roleB.id].filter((id: string) => id === actual);
+    const hits = [info.roleA.id, info.roleB.id].filter(
+      (id: string) => id === actual
+    );
     expect(hits.length, "涡流世界梦境者仍给出真实角色 = 信息泄漏").toBe(0);
   });
 });
@@ -717,10 +782,15 @@ describe("城镇公告员：报的「爪牙今天提名了吗」必须等于真�
 describe("贵族：指出的三名玩家中必须恰好一位邪恶", () => {
   it("✅ 真值：三人中恰一位邪恶，且不含自己", async () => {
     const seats = withSelf("noble");
-    const res = await runRole(BY_ROLE.noble, seats, 0, { night: 1, phase: "firstNight" });
+    const res = await runRole(BY_ROLE.noble, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+    });
     const info = res.meta.abilityResult;
     const trio = [info.seat1, info.seat2, info.seat3];
-    const evilCount = trio.filter((id: number) => isEvilType(roleOf(seats, id))).length;
+    const evilCount = trio.filter((id: number) =>
+      isEvilType(roleOf(seats, id))
+    ).length;
     expect(evilCount, "贵族指出的三人中邪恶人数必须恰好为 1").toBe(1);
     expect(trio, "贵族不得把自己算进三人").not.toContain(0);
     expect(new Set(trio).size, "贵族不得重复指同一人").toBe(3);
@@ -735,8 +805,13 @@ describe("贵族：指出的三名玩家中必须恰好一位邪恶", () => {
     });
     const info = res.meta.abilityResult;
     const trio = [info.seat1, info.seat2, info.seat3];
-    const evilCount = trio.filter((id: number) => isEvilType(roleOf(seats, id))).length;
-    expect(evilCount, "涡流世界贵族仍报出「三人中一位邪恶」= 信息泄漏").not.toBe(1);
+    const evilCount = trio.filter((id: number) =>
+      isEvilType(roleOf(seats, id))
+    ).length;
+    expect(
+      evilCount,
+      "涡流世界贵族仍报出「三人中一位邪恶」= 信息泄漏"
+    ).not.toBe(1);
   });
 });
 
@@ -794,7 +869,10 @@ describe("修行者：报的方向必须是「最近的邪恶」的方向", () =
       phase: "firstNight",
       storytellerInput: {}, // 不等距 ⇒ 不需要说书人裁决
     });
-    expect(res.meta.abilityResult.sunDirection, "修行者方向与真实最近邪恶不符").toBe("右");
+    expect(
+      res.meta.abilityResult.sunDirection,
+      "修行者方向与真实最近邪恶不符"
+    ).toBe("右");
   });
 
   it("🔴 涡流在场 ⇒ 必须反向报「左」", async () => {
@@ -894,7 +972,10 @@ describe("数学家：报的「异常能力次数」必须等于真实异常次�
       night: 2,
       snapshot: { abnormalAbilityCount: 3 },
     });
-    expect(res.meta.abilityResult.actualCount, "数学家算出的异常数与真值不符").toBe(3);
+    expect(
+      res.meta.abilityResult.actualCount,
+      "数学家算出的异常数与真值不符"
+    ).toBe(3);
     expect(res.meta.abilityResult.abnormalCount).toBe(3);
   });
 
@@ -941,7 +1022,9 @@ describe("祖母：报的「孙子」必须是自己被指定的那名玩家", (
     });
     const info = res.meta.abilityResult;
     expect(info.grandchildId).toBe(3);
-    expect(info.grandchildRoleName, "祖母报出的孙子角色与真实角色不符").toBe("士兵");
+    expect(info.grandchildRoleName, "祖母报出的孙子角色与真实角色不符").toBe(
+      "士兵"
+    );
     expect(info.grandchildRoleId).toBe("soldier");
   });
 
@@ -959,7 +1042,10 @@ describe("祖母：报的「孙子」必须是自己被指定的那名玩家", (
       phase: "firstNight",
     });
     const id = res.meta.abilityResult.grandchildId as number;
-    expect(id, "❌ 未指定时也必须给出一名孙子（官方：你会得知一名善良玩家）").toBeGreaterThanOrEqual(0);
+    expect(
+      id,
+      "❌ 未指定时也必须给出一名孙子（官方：你会得知一名善良玩家）"
+    ).toBeGreaterThanOrEqual(0);
     expect(id, "❌ 孙子不得是祖母自己").not.toBe(0);
     const seat = seats.find((s: any) => s.id === id);
     expect(seat, "❌ 报出的孙子必须是场上真实存在的座位").toBeTruthy();
@@ -1005,7 +1091,10 @@ describe("侍女：报的「被唤醒人数」必须等于真实唤醒数", () =
       targets: [1, 2],
       snapshot: { _abilityResults: withWakes([1, 5]) },
     });
-    expect(res.meta.abilityResult.wokenCount, "侍女报的唤醒人数与真值不符").toBe(1);
+    expect(
+      res.meta.abilityResult.wokenCount,
+      "侍女报的唤醒人数与真值不符"
+    ).toBe(1);
   });
 
   it("✅ 两目标都被唤醒 ⇒ 必须报 2", async () => {
@@ -1052,7 +1141,9 @@ describe("裁缝：报的「两人是否同阵营」必须等于真实阵营关�
     const info = res.meta.abilityResult;
     const truth = isEvilType(roleOf(seats, 1)) === isEvilType(roleOf(seats, 3));
     expect(truth, "棋盘构造应为不同阵营").toBe(false);
-    expect(info.actualSameAlignment, "裁缝算出的阵营关系与真值不符").toBe(truth);
+    expect(info.actualSameAlignment, "裁缝算出的阵营关系与真值不符").toBe(
+      truth
+    );
     expect(info.sameAlignment).toBe(truth);
   });
 
@@ -1131,7 +1222,10 @@ describe("提刑官：被提名者的角色必须报对，恶魔则必须伪装�
 
   it("✅ 被提名者是 3号士兵 ⇒ 必须如实报「士兵」", async () => {
     const { seats, snap } = withNomination(3);
-    const res = await runRole(BY_ROLE.inspector, seats, 0, { night: 2, snapshot: snap });
+    const res = await runRole(BY_ROLE.inspector, seats, 0, {
+      night: 2,
+      snapshot: snap,
+    });
     const info = res.meta.abilityResult;
     expect(info.isDemon).toBe(false);
     expect(info.revealedRoleId, "提刑官把非恶魔的角色报错了").toBe("soldier");
@@ -1139,7 +1233,10 @@ describe("提刑官：被提名者的角色必须报对，恶魔则必须伪装�
 
   it("🔴 被提名者是 4号小恶魔 ⇒ 必须报成**非恶魔**的善良角色", async () => {
     const { seats, snap } = withNomination(4);
-    const res = await runRole(BY_ROLE.inspector, seats, 0, { night: 2, snapshot: snap });
+    const res = await runRole(BY_ROLE.inspector, seats, 0, {
+      night: 2,
+      snapshot: snap,
+    });
     const info = res.meta.abilityResult;
     expect(info.isDemon).toBe(true);
     expect(
@@ -1156,14 +1253,27 @@ describe("提刑官：被提名者的角色必须报对，恶魔则必须伪装�
 
 describe("女祭司：受干扰时必须换成**另一名**玩家", () => {
   it("🔴 涡流在场 ⇒ 报出的玩家必须与正常世界不同", async () => {
-    const normal = await runRole(BY_ROLE.high_priestess, withSelf("high_priestess"), 0, {
-      night: 2,
-    });
-    const vx = await runRole(BY_ROLE.high_priestess, withSelf("high_priestess"), 0, {
-      night: 2,
-      snapshot: VORTOX,
-    });
-    expect(normal.meta.abilityResult.targetId, "正常世界必须给出玩家").not.toBeNull();
+    const normal = await runRole(
+      BY_ROLE.high_priestess,
+      withSelf("high_priestess"),
+      0,
+      {
+        night: 2,
+      }
+    );
+    const vx = await runRole(
+      BY_ROLE.high_priestess,
+      withSelf("high_priestess"),
+      0,
+      {
+        night: 2,
+        snapshot: VORTOX,
+      }
+    );
+    expect(
+      normal.meta.abilityResult.targetId,
+      "正常世界必须给出玩家"
+    ).not.toBeNull();
     expect(
       vx.meta.abilityResult.targetId,
       "涡流世界女祭司仍报同一名玩家 = 信息泄漏"
@@ -1178,9 +1288,10 @@ describe("猎人：报的目标角色必须是该玩家的真实角色", () => {
       night: 2,
       targets: [3],
     });
-    expect(res.meta.abilityResult.targetRole, "猎人报的目标角色与真值不符").toBe(
-      roleOf(seats, 3)!.id
-    );
+    expect(
+      res.meta.abilityResult.targetRole,
+      "猎人报的目标角色与真值不符"
+    ).toBe(roleOf(seats, 3)!.id);
   });
 
   it("🔴 涡流在场 ⇒ 报出的角色必须不是真实角色", async () => {
@@ -1209,7 +1320,10 @@ describe("赏金猎人：报出的玩家必须是**真的邪恶**", () => {
      * ⚠️ 不允许「读到 null 就 return」：那会让判据**永远跳过**（本项目铁律 ②）。
      *   棋盘里明确有邪恶玩家（1号投毒者、4号小恶魔），必须真的报出一个。
      */
-    expect(info.targetId, "棋盘里有邪恶玩家，赏金猎人却什么也没报").not.toBeNull();
+    expect(
+      info.targetId,
+      "棋盘里有邪恶玩家，赏金猎人却什么也没报"
+    ).not.toBeNull();
     expect(
       isEvilType(roleOf(seats, info.targetId)),
       `赏金猎人报出 ${info.targetId + 1}号，但该玩家真实阵营为善良`
@@ -1224,11 +1338,88 @@ describe("赏金猎人：报出的玩家必须是**真的邪恶**", () => {
       storytellerInput: { targetId: 1, evilFound: true },
     });
     const info = res.meta.abilityResult;
-    expect(info.targetId, "涡流世界赏金猎人应当给出假目标，却什么也没报").not.toBeNull();
+    expect(
+      info.targetId,
+      "涡流世界赏金猎人应当给出假目标，却什么也没报"
+    ).not.toBeNull();
     expect(
       isEvilType(roleOf(seats, info.targetId)),
       "涡流世界赏金猎人仍报出真邪恶玩家 = 信息泄漏"
     ).toBe(false);
+  });
+});
+
+describe("修行者（pilgrim）：最近邪恶方向必须准确，受涡流干扰时翻转", () => {
+  it("✅ 正常世界 ⇒ direction 与真实方向一致且未受干扰", async () => {
+    const seats = withSelf("pilgrim");
+    const res = await runRole(BY_ROLE.pilgrim, seats, 0, { night: 2 });
+    const info = res.meta.abilityResult;
+    expect(info.direction).toBe("右方");
+    expect(info.isCorrupted).toBe(false);
+  });
+
+  it("🔴 涡流在场 ⇒ 报出的方向必须与正常世界不同", async () => {
+    const seats = withSelf("pilgrim");
+    const normal = await runRole(BY_ROLE.pilgrim, seats, 0, { night: 2 });
+    const vx = await runRole(BY_ROLE.pilgrim, seats, 0, {
+      night: 2,
+      snapshot: VORTOX,
+    });
+    expect(vx.meta.abilityResult.isCorrupted).toBe(true);
+    expect(
+      vx.meta.abilityResult.direction,
+      "涡流世界修行者仍报真实方向 = 信息泄漏"
+    ).not.toBe(normal.meta.abilityResult.direction);
+  });
+});
+
+describe("女祭司（priestess）：受干扰时必须换成**另一名**玩家", () => {
+  it("🔴 涡流在场 ⇒ 报出的玩家必须与正常世界不同", async () => {
+    const normal = await runRole(BY_ROLE.priestess, withSelf("priestess"), 0, {
+      night: 2,
+    });
+    const vx = await runRole(BY_ROLE.priestess, withSelf("priestess"), 0, {
+      night: 2,
+      snapshot: VORTOX,
+    });
+    expect(
+      normal.meta.abilityResult.targetId,
+      "正常世界必须给出玩家"
+    ).not.toBeNull();
+    expect(
+      vx.meta.abilityResult.targetId,
+      "涡流世界女祭司(priestess)仍报同一名玩家 = 信息泄漏"
+    ).not.toBe(normal.meta.abilityResult.targetId);
+  });
+});
+
+describe("事务官（steward）：首夜报出善良玩家，受涡流干扰时误导为邪恶玩家", () => {
+  it("✅ 正常世界 ⇒ targetId 为存活善良玩家（非自己）", async () => {
+    const seats = withSelf("steward");
+    const res = await runRole(BY_ROLE.steward, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+    });
+    const info = res.meta.abilityResult;
+    expect(info.targetId).not.toBeNull();
+    expect(info.targetId).not.toBe(0);
+    expect(isEvilType(roleOf(seats, info.targetId))).toBe(false);
+  });
+
+  it("🔴 涡流在场 ⇒ 报出邪恶玩家（信息必假）", async () => {
+    const seats = withSelf("steward");
+    const res = await runRole(BY_ROLE.steward, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+      snapshot: VORTOX,
+    });
+    const info = res.meta.abilityResult;
+    expect(info.isCorrupted).toBe(true);
+    expect(info.targetId).not.toBeNull();
+    expect(
+      isEvilType(roleOf(seats, info.targetId)),
+      "涡流世界事务官仍报善良玩家 = 信息泄漏"
+    ).toBe(true);
   });
 });
 
@@ -1273,6 +1464,9 @@ describe("覆盖率自检：信息真值矩阵必须覆盖全部「自产假值�
     "high_priestess",
     "huntsman",
     "bounty_hunter",
+    "pilgrim",
+    "priestess",
+    "steward",
   ]);
 
   it("27 个自产假值角色必须全部有真值判据（缺一个就红）", async () => {

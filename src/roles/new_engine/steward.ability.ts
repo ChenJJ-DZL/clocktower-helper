@@ -9,13 +9,59 @@
  *   若事务官醉酒或中毒，可告知任意玩家（包括邪恶玩家）。
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
-import { isSeatGood } from "../../utils/seatAlignment";
+import { isSeatEvil, isSeatGood } from "../../utils/seatAlignment";
 import { isSeatAlive } from "../../utils/seatAlive";
+import {
+  createDeterministicRandom,
+  type DeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
 import {
   AbilityTriggerTiming,
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+
+/** 受干扰（醉酒/中毒/涡流）时优先指代一名邪恶玩家（无可指再指任意其他玩家）。 */
+export function pickFakeStewardTarget(
+  seats: any[],
+  selfSeatId: number,
+  rng: DeterministicRandom = Math.random
+): number | null {
+  const evilCandidates = seats.filter(
+    (s: any) => s.id !== selfSeatId && isSeatAlive(s) && isSeatEvil(s)
+  );
+  if (evilCandidates.length > 0) {
+    return evilCandidates[Math.floor(rng() * evilCandidates.length)].id;
+  }
+  const otherAlive = seats.filter(
+    (s: any) => s.id !== selfSeatId && isSeatAlive(s)
+  );
+  return otherAlive.length > 0
+    ? otherAlive[Math.floor(rng() * otherAlive.length)].id
+    : null;
+}
+
+export function resolveStewardTargetId(
+  seats: any[],
+  selfSeatId: number,
+  abilityEffective: boolean,
+  rng: DeterministicRandom = Math.random
+): number | null {
+  if (!abilityEffective) {
+    return pickFakeStewardTarget(seats, selfSeatId, rng);
+  }
+  const goodCandidates = seats.filter(
+    (s: any) => s.id !== selfSeatId && isSeatAlive(s) && isSeatGood(s)
+  );
+  if (goodCandidates.length > 0) {
+    return goodCandidates[Math.floor(rng() * goodCandidates.length)].id;
+  }
+  const otherAlive = seats.filter(
+    (s: any) => s.id !== selfSeatId && isSeatAlive(s)
+  );
+  return otherAlive[0]?.id ?? null;
+}
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const base = await commonPreCheckAlive(ctx);
@@ -39,33 +85,19 @@ const calculate = async (
   const abilityEffective = meta.abilityEffective ?? true;
   const selfSeatId = actionNode.seatId;
 
-  // 优先级 1：说书人显式指定或手动覆盖
   const specifiedTarget =
     storytellerInput?.targetId ??
     storytellerInput?.overrideResult?.targetId ??
     null;
 
-  let targetId: number | null = specifiedTarget;
-
-  if (targetId === null) {
-    const seats = (snapshot.seats ?? []) as any[];
-    // 善良玩家候选（排除自己、排除死者）
-    const goodCandidates = seats.filter(
-      (s: any) =>
-        s.id !== selfSeatId &&
-        isSeatAlive(s) &&
-        (abilityEffective ? isSeatGood(s) : true)
-    );
-    if (goodCandidates.length > 0) {
-      targetId = goodCandidates[0].id;
-    } else {
-      // 极端兜底：任意其他存活玩家
-      const otherAlive = seats.filter(
-        (s: any) => s.id !== selfSeatId && isSeatAlive(s)
-      );
-      targetId = otherAlive[0]?.id ?? null;
-    }
-  }
+  const rng = createDeterministicRandom(
+    nightInfoSeed("steward", selfSeatId, snapshot.nightCount ?? 1)
+  );
+  const seats = (snapshot.seats ?? []) as any[];
+  const targetId: number | null =
+    specifiedTarget !== null
+      ? specifiedTarget
+      : resolveStewardTargetId(seats, selfSeatId, abilityEffective, rng);
 
   const targetSeat = snapshot.seats?.find((s: any) => s.id === targetId);
   const targetName =
@@ -75,10 +107,12 @@ const calculate = async (
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !abilityEffective,
       abilityResult: {
         targetId,
         targetName,
         isGood: abilityEffective,
+        isCorrupted: !abilityEffective,
       },
     },
   };
@@ -105,9 +139,11 @@ const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
+  const isCorrupted = ctx.meta.isCorrupted ?? r?.isCorrupted ?? false;
+  const tag = isCorrupted ? "【受干扰】" : "";
   const log =
     r?.targetId !== null
-      ? `[Steward] 事务官得知 ${r.targetId + 1}号(${r.targetName}) 是善良玩家`
+      ? `事务官${tag}得知：${r.targetId + 1}号玩家(${r.targetName}) 是善良玩家`
       : "[Steward] 事务官未获得信息";
   console.log(log);
   return {
@@ -119,6 +155,15 @@ const postProcess = async (
           ? `唤醒${ctx.actionNode.seatId + 1}号【事务官】，指向${r.targetId + 1}号玩家，告知其是善良阵营。`
           : `唤醒${ctx.actionNode.seatId + 1}号【事务官】。`,
       abilityLog: log,
+      displayInfo:
+        r?.targetId !== null
+          ? {
+              type: "steward_info",
+              targetId: r.targetId,
+              isCorrupted,
+              log,
+            }
+          : undefined,
     },
   };
 };

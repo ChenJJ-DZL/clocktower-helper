@@ -515,7 +515,8 @@ export function compareAtomsForRole(
     const isExecutionHookRole =
       impl.roleId === "saint" ||
       impl.roleId === "boomdandy" ||
-      impl.roleId === "psychopath";
+      impl.roleId === "psychopath" ||
+      impl.roleId === "goblin";
     if (!isExecutionHookRole) {
       deviations.push({
         atom: "trigger.on_execution",

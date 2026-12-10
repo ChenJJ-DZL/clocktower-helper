@@ -40,24 +40,41 @@ const NO_OFFICIAL_SOURCE = new Set([
   "lloam", // 罗姆（实验性恶魔，自撰）
   "titus", // 提图斯（实验性恶魔，自撰）
   "liz", // 利兹（实验性恶魔，自撰）
+  // 2026-12-10 W0-5：官方实验旅行者，officialRoleDocs.json 未收录条目。
+  "gangster",
+  "cacklejack",
+  "gnome",
 ]);
 
 const CASES = [
   { local: "坑道巫婆", official: "麻脸巫婆", english: "Pit-Hag" },
+  // 2026-12-10 W0-2：app/data.ts 已正名为「诺-达鲺」。旧名「诺-达」保留为
+  // 向后兼容别名（外部存档/旧测试/用户输入仍可能使用），查询必须仍命中官方条目。
   { local: "诺-达", official: "诺-达鲺", english: "No Dashii" },
 ] as const;
 
 describe("🀄 角色文档译名分歧", () => {
+  it("app/data.ts 的 no_dashii 已正名为「诺-达鲺」（W0-2）", () => {
+    expect(appRoles.find((r) => r.id === "no_dashii")?.name).toBe("诺-达鲺");
+  });
+
   for (const c of CASES) {
     it(`图鉴：${c.local} 必须查到官方【${c.official}】的全量条目`, () => {
       const d = getCharacterWikiDetails(c.local);
-      expect(d, `getCharacterWikiDetails("${c.local}") 返回 null`).not.toBeNull();
-      expect(d?.name, `查到的是「${d?.name}」而不是官方译名「${c.official}」`).toBe(
-        c.official
-      );
+      expect(
+        d,
+        `getCharacterWikiDetails("${c.local}") 返回 null`
+      ).not.toBeNull();
+      expect(
+        d?.name,
+        `查到的是「${d?.name}」而不是官方译名「${c.official}」`
+      ).toBe(c.official);
       expect(d?.englishName).toBe(c.english);
       // 兜底合成对象只有 abilityText + strategyTips，且没有 operation / overview
-      expect(d?.operation, "【运作方式】为空 ⇒ 说明掉进了「自定义角色」兜底").toBeTruthy();
+      expect(
+        d?.operation,
+        "【运作方式】为空 ⇒ 说明掉进了「自定义角色」兜底"
+      ).toBeTruthy();
       expect(d?.overview, "【角色简介】为空 ⇒ 同上").toBeTruthy();
       expect(d?.abilityText).toBeTruthy();
     });
@@ -100,9 +117,10 @@ describe("🀄 角色文档译名分歧", () => {
     const dealable = (appRoles as any[]).filter((r) =>
       ["townsfolk", "outsider", "minion", "demon", "traveler"].includes(r?.type)
     );
-    expect(dealable.length, "app/data.ts 角色表解析失败（防止变成空测）").toBeGreaterThan(
-      150
-    );
+    expect(
+      dealable.length,
+      "app/data.ts 角色表解析失败（防止变成空测）"
+    ).toBeGreaterThan(150);
     const broken: string[] = [];
     for (const r of dealable) {
       if (NO_OFFICIAL_SOURCE.has(r.id)) continue;
@@ -111,7 +129,7 @@ describe("🀄 角色文档译名分歧", () => {
     }
     expect(
       broken,
-      `以下角色查不到【角色能力】（新加角色请补 officialRoleDocs 或登记进 NO_OFFICIAL_SOURCE）：\n` +
+      "以下角色查不到【角色能力】（新加角色请补 officialRoleDocs 或登记进 NO_OFFICIAL_SOURCE）：\n" +
         broken.join("\n")
     ).toEqual([]);
   });
@@ -119,8 +137,9 @@ describe("🀄 角色文档译名分歧", () => {
   it("全量：已登记的「无官方来源」角色必须是真实存在的 id（防止名单过期）", () => {
     const ids = new Set((appRoles as any[]).map((r) => r.id));
     const stale = [...NO_OFFICIAL_SOURCE].filter((id) => !ids.has(id));
-    expect(stale, `以下 id 已不存在，请从 NO_OFFICIAL_SOURCE 删掉：${stale.join(", ")}`).toEqual(
-      []
-    );
+    expect(
+      stale,
+      `以下 id 已不存在，请从 NO_OFFICIAL_SOURCE 删掉：${stale.join(", ")}`
+    ).toEqual([]);
   });
 });

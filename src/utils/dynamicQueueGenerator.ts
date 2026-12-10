@@ -10,13 +10,13 @@ import { unifiedRoleDefinition } from "../roles/unifiedRoleDefinition";
 // ⚠️ 仅调度/展示用途：resolveEvilTwinPairForDisplay 允许启发式占位
 //    （source="heuristic"、resolved=false），**绝不得据此判胜**。
 import { resolveEvilTwinPairForDisplay } from "./evilTwinHelper";
+import { computeIsPoisoned } from "./gameRules";
 import {
   findAbilityGrantingSeat,
   isInheritedAbilityConsumed,
   seatHasAcquiredAbility,
 } from "./grantedAbilityHelper";
 import type { GameStateSnapshot, NightActionNode } from "./nightStateMachine";
-import { computeIsPoisoned } from "./gameRules";
 import { EVIL_CONVERTED_NOTICE_ID } from "./nightStepIds";
 import { isRealMinion } from "./roleFlags";
 import { isSeatAlive } from "./seatAlive";
@@ -246,14 +246,20 @@ export function isDeathTriggeredRole(
 export function appendExecutedDeathTriggeredToQueue(
   seats: any[],
   todayExecutedId: number | null | undefined,
-  wakeIds: number[]
+  wakeIds: number[],
+  /**
+   * 当前「白天」编号（= 刚结束的那一天；进入夜晚时调用方持有的 nightCount）。
+   * 传入后只补「**今天**死亡」的死亡触发角色，避免上一白天死亡的理发师/心上人
+   * 等在后续每个夜晚被重复追加。不传（旧测试/兼容路径）保持原有行为。
+   */
+  currentDay?: number
 ): number[] {
   const base = Array.isArray(wakeIds) ? wakeIds : [];
   const next = [...base];
   // ⚠️ 一律返回**副本**（下方所有分支同此契约）
   if (typeof todayExecutedId === "number" && !next.includes(todayExecutedId)) {
     const seat = (seats ?? []).find((s: any) => s?.id === todayExecutedId);
-    if (seat && canWakeOnDeathEvent(seat.role?.id)) {
+    if (seat && canWakeOnDayDeath(seat.role?.id)) {
       next.push(todayExecutedId);
     }
   }
@@ -261,9 +267,20 @@ export function appendExecutedDeathTriggeredToQueue(
   // 🛡️ 自愈机制：兼容非标准处决（如女巫诅咒猝死、魔像处决、猎手射杀、手动标死等）白天死亡的死亡触发角色
   for (const s of seats ?? []) {
     if (!s || next.includes(s.id)) continue;
+    /**
+     * ⚠️ 只认「**今天**死亡」：seat 上的 diedOnDay 是历史值，旧实现没有日子过滤
+     * ⇒ 已死亡角色会在之后每个夜晚被重复追加并再次执行能力
+     * （实测无名之墓 90005：第 1 天被处决的农夫连续 5 夜执行「农夫继承」）。
+     * diedOnDay 缺失的手动标死保持旧行为（无法判断日期，只能放行）。
+     */
+    const diedToday =
+      currentDay === undefined ||
+      typeof (s as any).diedOnDay !== "number" ||
+      (s as any).diedOnDay === currentDay;
     if (
       s.isDead === true &&
-      canWakeOnDeathEvent(s.role?.id) &&
+      diedToday &&
+      canWakeOnDayDeath(s.role?.id) &&
       (s.executedToday === true ||
         s.diedOnDay != null ||
         (Array.isArray(s.statusDetails) &&
@@ -278,6 +295,31 @@ export function appendExecutedDeathTriggeredToQueue(
   }
 
   return next;
+}
+
+/**
+ * 「白天死亡」是否应触发该角色的死亡唤醒。
+ *
+ * 官方存在只认**夜间死亡**的死亡触发角色：
+ *   · 农夫：「当你在**夜晚**死亡时…」
+ *   · 守鸦人 / 贤者：「如果守鸦人/**贤者**死于**夜晚**…」
+ *   · 报丧女妖 / 月之子：同样是夜间死亡触发。
+ * 他们不能由 `appendExecutedDeathTriggeredToQueue` 的「白天死亡自愈」补入，
+ * 否则白天被处决也会触发（且会在之后每个夜晚被重复唤醒）。
+ */
+const NIGHT_ONLY_DEATH_WAKE_ROLES = new Set([
+  "farmer",
+  "sage",
+  "ravenkeeper",
+  "banshee",
+  "moonchild",
+]);
+
+export function canWakeOnDayDeath(
+  roleId: string | undefined | null
+): boolean {
+  if (!roleId) return false;
+  return canWakeOnDeathEvent(roleId) && !NIGHT_ONLY_DEATH_WAKE_ROLES.has(roleId);
 }
 
 export function roleHasNightAction(roleId: string | undefined | null): boolean {
@@ -602,7 +644,9 @@ export function generateDynamicNightQueue(
     const directSeat = snapshot.seats.find(
       (s) =>
         getEffectiveRoleId(s) === entry.roleId &&
-        (effectiveIncludeDead || !s.isDead)
+        (effectiveIncludeDead ||
+          !s.isDead ||
+          (s as any).hasAbilityEvenDead === true)
     );
 
     // 🎭 能力继承（SST：utils/grantedAbilityHelper）
@@ -892,7 +936,10 @@ export function generateDynamicNightQueue(
         seat = snapshot.seats.find(
           (s) =>
             getEffectiveRoleId(s) === entry.roleId &&
-            (includeDead || (entry as any).deadActorWakes || !s.isDead)
+            (includeDead ||
+              (entry as any).deadActorWakes ||
+              !s.isDead ||
+              (s as any).hasAbilityEvenDead === true)
         );
         // 🎭 能力继承兜底（SST：utils/grantedAbilityHelper）
         if (!seat) {

@@ -76,8 +76,8 @@ export const I2QueueLegality: InvariantCheck = (result, abilityMap) => {
       (s) => s.id === node.seatId
     );
 
-    // 2.1 死亡角色不得入队（间谍 deadActorWakes 除外）
-    if (seat?.isDead && node.roleId !== "spy") {
+    // 2.1 死亡角色不得入队（间谍 deadActorWakes 与拥有死后保留能力标记者除外）
+    if (seat?.isDead && node.roleId !== "spy" && !seat.hasAbilityEvenDead) {
       errs.push(
         `I2: 死亡玩家 ${node.roleId}(${node.seatId + 1}号) 被排入夜间队列`
       );

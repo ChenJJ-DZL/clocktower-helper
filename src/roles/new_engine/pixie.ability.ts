@@ -58,11 +58,65 @@ export function pickPixieRole(
   return { id: "chef", name: "厨师", type: "townsfolk" };
 }
 
+export function computePixieRoleForSeat(
+  seats: any[],
+  selfSeatId: number,
+  nightCount: number,
+  effective: boolean,
+  scriptRoles: any[] = []
+): PixieRoleRef {
+  const allTownsfolk = seats
+    .filter((s: any) => s.role?.type === "townsfolk" && s.id !== selfSeatId)
+    .map((s: any) => ({
+      id: s.role.id,
+      name: s.role.name,
+      type: s.role.type,
+    }));
+
+  const inPlayTownsfolkIds = new Set(
+    seats
+      .filter((s: any) => s.role?.type === "townsfolk")
+      .map((s: any) => s.role?.id)
+  );
+
+  const outOfPlayTownsfolkFromScript = scriptRoles.filter(
+    (r: any) => r.type === "townsfolk" && !inPlayTownsfolkIds.has(r.id)
+  );
+
+  const fallbackTownsfolk = [
+    { id: "washerwoman", name: "洗衣妇", type: "townsfolk" },
+    { id: "librarian", name: "图书管理员", type: "townsfolk" },
+    { id: "investigator", name: "调查员", type: "townsfolk" },
+    { id: "chef", name: "厨师", type: "townsfolk" },
+    { id: "empath", name: "共情者", type: "townsfolk" },
+    { id: "fortune_teller", name: "占卜师", type: "townsfolk" },
+    { id: "undertaker", name: "送葬者", type: "townsfolk" },
+    { id: "monk", name: "僧侣", type: "townsfolk" },
+    { id: "ravenkeeper", name: "守鸦人", type: "townsfolk" },
+    { id: "virgin", name: "处女", type: "townsfolk" },
+    { id: "slayer", name: "猎手", type: "townsfolk" },
+    { id: "soldier", name: "士兵", type: "townsfolk" },
+    { id: "mayor", name: "镇长", type: "townsfolk" },
+  ].filter((r) => !inPlayTownsfolkIds.has(r.id));
+
+  const outOfPlayTownsfolk =
+    outOfPlayTownsfolkFromScript.length > 0
+      ? outOfPlayTownsfolkFromScript
+      : fallbackTownsfolk;
+
+  const rng = createDeterministicRandom(
+    nightInfoSeed("pixie", selfSeatId, nightCount)
+  );
+
+  return pickPixieRole(allTownsfolk, outOfPlayTownsfolk, effective, rng);
+}
+
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat || seat.isDead)
+    return { ...ctx, aborted: true, abortReason: "已死亡" };
 
   const nightCount = ctx.snapshot.nightCount ?? 0;
   if (nightCount !== 1 && ctx.snapshot.gamePhase !== "firstNight") {
@@ -105,8 +159,10 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
 
   const effects =
     seat.statusEffects ?? ctx.snapshot.statusEffects?.[seat.id] ?? [];
-  const isDrunk = effects.some((e: any) => e.type === "drunk") || !!seat.isDrunk;
-  const isPoisoned = effects.some((e: any) => e.type === "poisoned") || !!seat.isPoisoned;
+  const isDrunk =
+    effects.some((e: any) => e.type === "drunk") || !!seat.isDrunk;
+  const isPoisoned =
+    effects.some((e: any) => e.type === "poisoned") || !!seat.isPoisoned;
   const isVortox =
     (ctx.snapshot as any).vortoxWorld ||
     (ctx.snapshot as any).isVortoxWorld ||
@@ -171,52 +227,14 @@ const calculate = async (
       type: s.role.type,
     }));
 
-  const inPlayTownsfolkIds = new Set(
-    ctx.snapshot.seats
-      .filter((s: any) => s.role?.type === "townsfolk")
-      .map((s: any) => s.role?.id)
-  );
-
-  // 候选不在场镇民：优先从当前剧本中筛选不在场的镇民
   const scriptRoles: any[] = (ctx.snapshot as any).selectedScript?.roles ?? [];
-  const outOfPlayTownsfolkFromScript = scriptRoles.filter(
-    (r: any) => r.type === "townsfolk" && !inPlayTownsfolkIds.has(r.id)
-  );
-
-  // 兜底官方标准镇民库
-  const fallbackTownsfolk = [
-    { id: "washerwoman", name: "洗衣妇", type: "townsfolk" },
-    { id: "librarian", name: "图书管理员", type: "townsfolk" },
-    { id: "investigator", name: "调查员", type: "townsfolk" },
-    { id: "chef", name: "厨师", type: "townsfolk" },
-    { id: "empath", name: "共情者", type: "townsfolk" },
-    { id: "fortune_teller", name: "占卜师", type: "townsfolk" },
-    { id: "undertaker", name: "送葬者", type: "townsfolk" },
-    { id: "monk", name: "僧侣", type: "townsfolk" },
-    { id: "ravenkeeper", name: "守鸦人", type: "townsfolk" },
-    { id: "virgin", name: "处女", type: "townsfolk" },
-    { id: "slayer", name: "猎手", type: "townsfolk" },
-    { id: "soldier", name: "士兵", type: "townsfolk" },
-    { id: "mayor", name: "镇长", type: "townsfolk" },
-  ].filter((r) => !inPlayTownsfolkIds.has(r.id));
-
-  const outOfPlayTownsfolk =
-    outOfPlayTownsfolkFromScript.length > 0
-      ? outOfPlayTownsfolkFromScript
-      : fallbackTownsfolk;
-
-  // 🎲 确定性随机：同一夜、同一角色的重复计算（提示预演 / 实际执行）必须一致
-  const rng = createDeterministicRandom(
-    nightInfoSeed("pixie", ctx.actionNode.seatId, ctx.snapshot.nightCount ?? 1)
-  );
 
   let picked: PixieRoleRef;
   if (ctx.storytellerInput?.pixieMadnessRoleId) {
-    const explicit =
-      allTownsfolk.find(
-        (r) => r.id === ctx.storytellerInput.pixieMadnessRoleId
-      ) ||
-      outOfPlayTownsfolk.find(
+    const explicit = allTownsfolk.find(
+      (r) => r.id === ctx.storytellerInput.pixieMadnessRoleId
+    ) ||
+      scriptRoles.find(
         (r) => r.id === ctx.storytellerInput.pixieMadnessRoleId
       ) || {
         id: ctx.storytellerInput.pixieMadnessRoleId,
@@ -227,8 +245,13 @@ const calculate = async (
       };
     picked = explicit;
   } else {
-    // 醉酒/中毒/涡流：告知一个不在场的镇民角色；否则从在场镇民中随机挑一个
-    picked = pickPixieRole(allTownsfolk, outOfPlayTownsfolk, effective, rng);
+    picked = computePixieRoleForSeat(
+      ctx.snapshot.seats,
+      ctx.actionNode.seatId,
+      ctx.snapshot.nightCount ?? 1,
+      effective,
+      scriptRoles
+    );
   }
 
   const tag = !effective ? "【受干扰】" : "";
@@ -297,8 +320,8 @@ const stateUpdate = async (
   }
   const updatedSeats = ctx.snapshot.seats.map((s: any) => {
     if (s.id === selfSeatId && r?.roleName) {
-      const details = (s.statusDetails || []).filter(
-        (d: any) => typeof d === "string" ? !d.startsWith("伪装身份:") : true
+      const details = (s.statusDetails || []).filter((d: any) =>
+        typeof d === "string" ? !d.startsWith("伪装身份:") : true
       );
       return {
         ...s,
