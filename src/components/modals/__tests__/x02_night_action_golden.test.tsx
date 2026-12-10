@@ -54,6 +54,8 @@ const gameActionsMock: any = vi.hoisted(() => ({
   addLog: vi.fn(),
   gamePhase: "night",
   insertIntoWakeQueueAfterCurrent: vi.fn(),
+  // 理发师「取消」在 night 阶段会推进夜序（closeAndAdvance）
+  continueToNextAction: vi.fn(),
 }));
 
 vi.mock("../../../contexts/GameActionsContext", () => ({
@@ -117,6 +119,7 @@ beforeEach(() => {
     "setSeats",
     "addLog",
     "insertIntoWakeQueueAfterCurrent",
+    "continueToNextAction",
   ]) {
     gameActionsMock[key].mockClear?.();
   }

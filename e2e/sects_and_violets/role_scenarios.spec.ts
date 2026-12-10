@@ -369,11 +369,17 @@ test.describe("梦殒春宵 · G3b 第 2 夜信息 + 被动角色", () => {
     expect(n1.status, "首夜应到白天").toBe("day");
 
     // ── 首夜：甜心/理发师/博学者 都不是「每夜主动」角色 ──
+    // ⚠️ 善良双子（对立双子）是**随机落在某个善良座位**上的：无论落在谁身上，
+    //   该座位都会多出「双子告知」系统步骤 ⇒ 判据必须排除系统步骤，
+    //   否则换一局配对就会假红（实测本轮落在理发师身上，2 步）。
     for (const [role, why] of [
       ["sweetheart", "甜心：死亡时才触发（让一名玩家醉酒）"],
       ["barber", "理发师：死亡时才触发（交换两名玩家角色）"],
     ] as const) {
-      expect.soft(stepsOf(n1, role).length, `${why} ⇒ 首夜不唤醒`).toBe(0);
+      const pure = stepsOf(n1, role).filter(
+        (x) => !/双子告知|对立双子/.test(x.dialog)
+      );
+      expect.soft(pure.length, `${why} ⇒ 首夜不唤醒`).toBe(0);
     }
     /**
      * ⚠️ 博学者（savant）不能按「座位有没有步骤」判 —— S07 的 1 号**同时是善良双子**，

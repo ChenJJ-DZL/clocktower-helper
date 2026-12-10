@@ -247,9 +247,19 @@ export class NightEngine {
    * 更新外部快照（在游戏状态变化时调用）
    * @param newSnapshot 新的游戏状态快照
    */
-  updateSnapshot(newSnapshot: GameStateSnapshot): void {
-    // 仅在夜晚未开始时更新快照，夜晚进行中不允许外部修改状态
-    if (this._stateMachine.currentState === NightState.IDLE) {
+  updateSnapshot(newSnapshot: GameStateSnapshot, force = false): void {
+    // 仅在夜晚未开始时更新快照，夜晚进行中不允许外部修改状态。
+    // ⚠️ ENDED 必须放行：一整夜跑完后状态机停在 ENDED（不在 IDLE），
+    //   下一夜 startNight 前的快照刷新会被静默丢弃 ⇒ 后续夜全部用首夜快照
+    //   生成队列（送葬者读不到 todayExecutedId、死者/处决标记全是旧值）。
+    // ⚠️ force 仅供 startNight 这类「新夜权威边界」使用：正常收口走 UI 的
+    //   continueToNextAction（直接切 dawnReport，从不调用 endNight），状态机会
+    //   停在 WAKING —— 此时非 force 的外部同步仍必须被拒绝。
+    if (
+      force ||
+      this._stateMachine.currentState === NightState.IDLE ||
+      this._stateMachine.currentState === NightState.ENDED
+    ) {
       this._stateMachine.updateSnapshot(newSnapshot);
     }
   }

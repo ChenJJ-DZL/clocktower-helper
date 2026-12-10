@@ -90,6 +90,42 @@ async function waitLive(page: Page, pred: (l: any) => boolean, ms = 12_000): Pro
   return last;
 }
 
+/**
+ * 读终局胜因。
+ *
+ * ⚠️ 涡流等「自动判胜」路径会**立即弹出终局弹窗**；此时页面上的
+ * 「🏆 查看获胜结果」被 `scale-layout-modal-root` 遮罩拦截
+ * （Playwright 报 `subtree intercepts pointer events`）。
+ * ⇒ 弹窗已开就直接读；未开再点入口。
+ */
+async function readWinReason(page: Page): Promise<string> {
+  const readAll = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('[role="dialog"]'))
+        .map((d) => (d.textContent ?? "").replace(/\s+/g, ""))
+        .filter(Boolean)
+        .join("|")
+    );
+  let text = await readAll();
+  if (/涡流|无人被处决|圣徒/.test(text)) return text;
+  /**
+   * ⚠️ `waitLive` 只看状态位（gameOverUi），可能比 React 提交终局弹窗更早；
+   *   此时直接读 DOM 会得到空串（实测 G12 圣徒用例偶发）。
+   *   先等弹窗挂载，再点入口兜底，最后重读。
+   */
+  const winBtn = page.locator("button").filter({ hasText: /查看获胜结果/ }).first();
+  if ((await winBtn.count()) > 0) {
+    await winBtn.click({ timeout: 8000 }).catch(() => {});
+  }
+  await page
+    .locator('[role="dialog"]')
+    .first()
+    .waitFor({ state: "visible", timeout: 5000 })
+    .catch(() => {});
+  const after = await readAll();
+  return after || text;
+}
+
 /** 点日间技能入口 → 过「确定使用…吗」这一层 → 返回真正的表单弹窗是否出现 */
 async function openDayAbility(page: Page, entry: RegExp): Promise<boolean> {
   const btn = page.locator("button").filter({ hasText: entry }).first();
@@ -525,11 +561,7 @@ test.describe("窃窃私语 · G5 涡流处决强制", () => {
     expect.soft(live?.winner, "胜者应为邪恶（涡流）").toBe("evil");
 
     // 胜因必须写明是涡流的处决强制规则
-    const winBtn = page.locator("button").filter({ hasText: /查看获胜结果/ }).first();
-    await winBtn.click({ timeout: 8000 }).catch(() => {});
-    const overlay = await page.evaluate(
-      () => (document.querySelector('[role="dialog"]')?.textContent ?? "").replace(/\s+/g, "")
-    );
+    const overlay = await readWinReason(page);
     expect.soft(overlay, "胜利依据必须写明「涡流：今日无人被处决」").toContain("涡流");
     expect.soft(overlay, "胜利依据应点明「无人被处决」").toContain("无人被处决");
   });
@@ -587,15 +619,12 @@ test.describe("窃窃私语 · G5 涡流处决强制", () => {
     );
     expect.soft(banner, "终局横幅应写明邪恶阵营胜利").toContain("邪恶阵营胜利");
 
-    // 打开「查看获胜结果」读胜因（每局只渲染一次）
+    // 打开「查看获胜结果」读胜因（自动判胜时终局弹窗已开，入口被遮罩）
     const winBtn = page.locator("button").filter({ hasText: /查看获胜结果/ }).first();
     const hasWinBtn = (await winBtn.count()) > 0;
     expect.soft(hasWinBtn, "终局应提供「查看获胜结果」入口").toBe(true);
     if (hasWinBtn) {
-      await winBtn.click({ timeout: 8000 });
-      const card = await page.evaluate(() =>
-        (document.querySelector('[role="dialog"]')?.textContent ?? "").replace(/\s+/g, "")
-      );
+      const card = await readWinReason(page);
       expect.soft(card, "胜因卡片应写明涡流规则").toContain("涡流");
       expect.soft(card, "胜因卡片应点明「无人被处决」").toContain("无人被处决");
     }
@@ -1012,10 +1041,8 @@ test.describe("窃窃私语 · G12 圣徒处决", () => {
     expect.soft(live?.winner, "胜者应为邪恶").toBe("evil");
 
     const winBtn = page.locator("button").filter({ hasText: /查看获胜结果/ }).first();
-    await winBtn.click({ timeout: 8000 }).catch(() => {});
-    const overlay = await page.evaluate(
-      () => (document.querySelector('[role="dialog"]')?.textContent ?? "").replace(/\s+/g, "")
-    );
+    expect.soft(await winBtn.count(), "终局应提供「查看获胜结果」入口").toBeGreaterThan(0);
+    const overlay = await readWinReason(page);
     expect.soft(overlay, "胜因必须可读且点名圣徒").toContain("圣徒");
   });
 });

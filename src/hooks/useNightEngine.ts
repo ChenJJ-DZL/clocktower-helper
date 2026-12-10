@@ -421,11 +421,14 @@ export function useNightEngine(gameState: NightLogicGameState) {
        *   ② `deadThisNight`：同理，它表示「本夜死亡」，入夜时必须归零，
        *      否则上一夜死亡名单会让死亡触发门控恒为真。
        */
-      engine.updateSnapshot({
-        ...convertToNightStateMachineSnapshot(snap, targetPhase),
-        nightCount,
-        deadThisNight: [],
-      });
+      engine.updateSnapshot(
+        {
+          ...convertToNightStateMachineSnapshot(snap, targetPhase),
+          nightCount,
+          deadThisNight: [],
+        },
+        true
+      );
       engine.startNight(nightCount);
     },
     [engine]
@@ -439,11 +442,14 @@ export function useNightEngine(gameState: NightLogicGameState) {
       const targetPhase = isFirst ? "firstNight" : "night";
       const nightCount = isFirst ? 1 : latest.nightCount + 1;
       // 与 startNight 同因：队列生成前同步新夜数并清空上一夜的 deadThisNight。
-      engine.updateSnapshot({
-        ...convertToNightStateMachineSnapshot(snap, targetPhase),
-        nightCount,
-        deadThisNight: [],
-      });
+      engine.updateSnapshot(
+        {
+          ...convertToNightStateMachineSnapshot(snap, targetPhase),
+          nightCount,
+          deadThisNight: [],
+        },
+        true
+      );
       engine.startNight(nightCount);
     },
     [engine]

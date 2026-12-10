@@ -201,7 +201,8 @@ test.describe("暗流涌动 · G1 首夜信息与干扰", () => {
     const ftSteps = stepsOf(report, "fortune_teller").map((x) => x.dialog);
     expect
       .soft(
-        ftSteps.some((d) => /获得信息/.test(d)),
+        // 占卜师的结果页文案是「【有】/【没有】这两名玩家中有恶魔」（无「获得信息」字样）
+        ftSteps.some((d) => /【有】|【没有】|获得信息/.test(d)),
         "占卜师应给出结果弹窗"
       )
       .toBe(true);

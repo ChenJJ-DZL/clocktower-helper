@@ -23,7 +23,6 @@ import { isSeatMinionOrDemon, isSeatTraveler } from "../utils/seatAlignment";
 import { isSeatAlive } from "../utils/seatAlive";
 import { hasTwilightPhase } from "../utils/travelerDusk";
 import { unifiedEventBus } from "../utils/unifiedEventBus";
-import { isVortoxWorldActive } from "../utils/vortoxWorld";
 
 /**
  * 🔧 跨角色状态时序修复（W8.14.13）：清除"次日黄昏"类临时标记并同步重置布尔。
@@ -559,29 +558,12 @@ export function useGameFlow(): UseGameFlowResult {
       }
 
       /**
-       * 官方【涡流】：「每个白天，如果没有人被处决，邪恶阵营获胜。」
-       * 白天结束（进入黄昏）是这条规则的结算时点；若漏判，整局会卡在黄昏/夜晚。
-       * ⚠️ 主谋额外白天期间常规判胜全部停火，交由主谋链路单独结算。
+       * ⚠️ 涡流「无人被处决 ⇒ 邪恶获胜」**不在这一步判**：
+       *   本仓库的 `dusk` 才是白天提名/投票/处决阶段，进入黄昏时当然还没处决；
+       *   在此判胜会让每局涡流游戏在**提名前**就终局（提名为死代码）。
+       *   官方口径的收口点是「黄昏 → 入夜」：见 `useGameController` 里
+       *   `startSubsequentNight` 监听器（c403910 确立的唯一收口）。
        */
-      if (
-        !hasExecutedToday &&
-        !state.winResult &&
-        !state.mastermindFinalDay?.active &&
-        isVortoxWorldActive(seats)
-      ) {
-        dispatch(
-          gameActions.addLog({
-            day: nightCount,
-            phase: "day",
-            message: "☠️ 涡流：今日无人被处决：邪恶阵营获胜！",
-          })
-        );
-        dispatch(gameActions.setWinResult("evil", "涡流：今日无人被处决"));
-        dispatch(gameActions.setGamePhase("gameOver"));
-        dispatch(gameActions.setModal({ type: "GAME_OVER", data: null }));
-        return;
-      }
-
       if (hasExecutedToday) {
         // 今日已有处决，直接进入夜晚
         console.log("[handleDayEndTransition] 今日已有处决，直接进入夜晚");

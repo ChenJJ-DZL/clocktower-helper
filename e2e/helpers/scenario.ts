@@ -699,6 +699,29 @@ export async function driveDusk(page: Page, plan: DuskPlan = {}): Promise<DuskRe
             await clickSettled(go, 800);
             nominated = true;
             await sleep(400);
+          } else {
+            /**
+             * 点击被提名者时会**自动弹出**「📣 确认发起提名」确认窗，
+             * 此时页面级「📣 确认发起提名 (触发技能检测)」按钮可能被
+             * `isNominationLocked` 等门控禁用 ⇒ 上面找不到 `go`。
+             * 真正执行提名的是弹窗里的「确认」按钮 —— 必须走这条路径，
+             * 否则 `nominated` 会假阴性（实测 S11 女巫/涡流用例）。
+             */
+            const dlgNow = document.querySelector(
+              '[role="dialog"]'
+            ) as HTMLElement | null;
+            if (dlgNow && /确认发起提名/.test(norm(dlgNow))) {
+              const okBtn = (
+                Array.from(dlgNow.querySelectorAll("button")) as any[]
+              ).find(
+                (b: any) => /^确认$|确认提名/.test(norm(b)) && !b.disabled
+              );
+              if (okBtn) {
+                await clickSettled(okBtn, 800);
+                nominated = true;
+                await sleep(400);
+              }
+            }
           }
         }
       }
