@@ -65,6 +65,9 @@ const EFFECT_LANDED: string[] = [
   "harlot", // 流莺 · 暮色选存活玩家：同意则得知角色，两人可能同时死亡
   "apprentice", // 学徒 · 首夜按阵营获得镇民/爪牙能力（说书人助手口径）
   "matron", // 女舍监 · 每个白天至多三对座位交换（内容互换、id 保留）
+  "gangster", // 黑帮 · 每白天一次的邻座裁定击杀（GangsterDayModal + killPlayer）
+  "cacklejack", // 笑匠 · 白天「不是我」免疫 + 他夜换角（CacklejackDayModal + reducer）
+  "gnome", // 侏儒 · 入场同阵营同伴 + 同伴被提名时杀提名者（GameStage 提名流）
 ];
 
 /** ①b 效果落地项的**证据**（宿主文件 + 判据函数） */
@@ -162,6 +165,27 @@ const HOOK_EVIDENCE: Record<
     判据: "matronSwap",
     说明: "女舍监：每个白天至多交换三对玩家座位（换座改变物理邻座关系；当轮已产生的投票记录不随之改写）（2026-10-16 落地）",
   },
+  gangster: {
+    宿主: "GangsterDayModal 锚点 + 四档意向裁定 → MARK_GANGSTER_KILLED 闩锁 → killPlayer 统一死亡入口",
+    文件: "../../components/modals/GangsterDayModal.tsx",
+    判据: "resolveGangsterAliveNeighbors",
+    说明:
+      "黑帮：每白天限一次，跳过死者取锚点两侧最近存活玩家，按「仅 A 同意 / 仅 B 同意 / 双方同意（黑帮二选一）/ 双方拒绝」裁定，死者走 killPlayer（2026-12-11 落地）",
+  },
+  cacklejack: {
+    宿主: "CacklejackDayModal（白天免疫 + 夜间换角）→ GameContext SET_CACKLEJACK_SAFE / CACKLEJACK_REPLACE_ROLE",
+    文件: "../../components/modals/CacklejackDayModal.tsx",
+    判据: "isCacklejackProtectedSeat",
+    说明:
+      "笑匠：白天「不是我」标记使该玩家当晚免疫换角；第 2 夜起可说书人换一名玩家角色（applyRoleKeepingAlignment 保阵营，每夜一次）（2026-12-11 落地）",
+  },
+  gnome: {
+    宿主: "GameStage 提名流 → TRAVELER_GNOME_CHOICE → GameModals（杀提名者后提名/投票照常继续）",
+    文件: "../../utils/nominationFlow.ts",
+    判据: "shouldGnomeKillNominator",
+    说明:
+      "侏儒：入局时公开指定同阵营同伴（GnomeAmigoModal）；同伴被玩家提名时可杀死提名者，流放与说书人提名不触发，提名流程不被吞掉（2026-12-11 落地）",
+  },
 };
 
 /**
@@ -182,17 +206,13 @@ const REGISTERED_ONLY: string[] = [
 
 /**
  * ④ 未接线：连能力文件都没有 —— 每项附缺口原因，实现后移出。
- * 2026-12-10 W0-5：新增 3 个官方实验旅行者。纯函数判据已落在
- * `travelerHooks.ts`，但宿主 UI/击杀入口尚未接线 ⇒ 诚实登记为未接线。
+ * 🎉 2026-12-11 W0-6：黑帮 / 笑匠 / 侏儒 的宿主 UI 已接线（见 EFFECT_LANDED），
+ *   本档**清零**。保持空对象（而非删常量）以维持四档并集断言结构。
  */
-const UNWIRED: Record<string, string> = {
-  gangster: "纯函数判据已落地；白天裁定弹窗与 killPlayer 入口尚未接线",
-  cacklejack: "纯函数判据已落地；白天“不是我”选择与夜间换角入口尚未接线",
-  gnome: "纯函数判据已落地；入场同阵营公开与提名拦截弹窗尚未接线",
-};
+const UNWIRED: Record<string, string> = {};
 
-/** 棘轮基线：UNWIRED 只许变少（2026-10-13：9 → 5；2026-10-16：清零；W0-5：3） */
-const UNWIRED_CEILING = 3;
+/** 棘轮基线：UNWIRED 只许变少（2026-10-13：9 → 5；2026-10-16：清零；W0-5：3；W0-6：0） */
+const UNWIRED_CEILING = 0;
 
 const GAME_CONTEXT_SRC = readFileSync(
   resolve(__dirname, "../../contexts/GameContext.tsx"),

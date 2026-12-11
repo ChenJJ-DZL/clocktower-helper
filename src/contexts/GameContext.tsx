@@ -86,7 +86,11 @@ import {
   travelerGunslingerCanShoot,
   travelerGunslingerEligibleTargets,
   hasTravelerRole,
+  canGangsterUseToday,
+  canCacklejackReplaceTonight,
+  isCacklejackProtectedSeat,
 } from "../utils/travelerHooks";
+import { applyRoleKeepingAlignment } from "../utils/roleChangeAlignment";
 import { isPlayerEvil } from "../../app/gameLogic";
 // ⭐ 存活判据唯一权威（禁止内联 `!x.isDead`，见 deathMarkerUnification 棘轮）
 import { isSeatAlive } from "../utils/seatAlive";
@@ -356,6 +360,38 @@ export interface GameState {
      *   ⇒ 换座前后若同一提名仍在进行，请由说书人重新核对。
      */
     matronSwaps: { a: number; b: number }[];
+    /**
+     * 🤝 黑帮（traveler）：官方「每个白天限一次，你可以杀死与你邻近的两名
+     *   存活玩家中的一名，但需要另一边那个存活的玩家同意。」
+     *
+     * 落地口径：
+     *   · `gangsterAnchorSeatId` —— 旅行者不占座位，需说书人指定「黑帮所在的
+     *     物理锚点座位」，再由纯函数 `resolveGangsterAliveNeighbors` 取顺时针/
+     *     逆时针最近存活玩家；
+     *   · `gangsterUsedNight` —— 每白天一次闩锁（白天与前一晚同 `nightCount`）。
+     */
+    gangsterAnchorSeatId: number | null;
+    gangsterUsedNight: number | null;
+    /**
+     * 🤡 笑匠（traveler）：官方「每个白天，你要选择一名玩家：一名其他玩家会在
+     *   当晚改变角色。」＋「除首个夜晚外每个夜晚，说书人选择另一名玩家…」
+     *
+     * 落地口径：
+     *   · `cacklejackSafeSeatId/SafeNight` —— 白天贴「不是我」标记：该玩家
+     *     **当晚**免疫换角（跨夜自动失效，判据 `isCacklejackProtectedSeat`）；
+     *   · `cacklejackChangedNight` —— 每夜一次换角闩锁。
+     */
+    cacklejackSafeSeatId: number | null;
+    cacklejackSafeNight: number | null;
+    cacklejackChangedNight: number | null;
+    /**
+     * 🧙 侏儒（traveler）：官方「当你加入游戏时，所有玩家会得知一名与你阵营
+     *   相同的玩家。每当他被提名时，你可以杀死提名者。」
+     *
+     * 落地口径：`gnomeAmigoSeatId` = 入局时公开指定的同阵营同伴座位；
+     * 提名拦截判据 `shouldGnomeKillNominator`（流放不触发、说书人提名不触发）。
+     */
+    gnomeAmigoSeatId: number | null;
   };
   /**
    * 旅行者阵营映射（P0，2026-10-16）：key = travelers 槽位下标（0..3），
@@ -530,6 +566,36 @@ export type GameAction =
   | { type: "MATRON_SWAP"; a: number; b: number }
   /** 🪑 女舍监：新白天清空本日换座记录（每白天上限 3 对） */
   | { type: "CLEAR_MATRON_SWAPS" }
+  /**
+   * 🤝 黑帮（traveler）：指定物理锚点座位（旅行者不占 seats，邻座关系需锚点）。
+   * 传 `null` = 清除锚点。
+   */
+  | { type: "SET_GANGSTER_ANCHOR"; seatId: number | null }
+  /**
+   * 🤝 黑帮：本白天已发动击杀 ⇒ 打「每白天一次」闩锁。
+   * 实际死亡由宿主调用统一 `killPlayer` 入口落库（本 action 只记频次）。
+   */
+  | { type: "MARK_GANGSTER_KILLED"; night: number }
+  /**
+   * 🤡 笑匠（traveler）：白天贴「不是我」标记 —— 该玩家当晚免疫换角。
+   * 传 `seatId = null` = 清除标记。`night` 用于跨夜自动失效。
+   */
+  | { type: "SET_CACKLEJACK_SAFE"; seatId: number | null; night: number }
+  /**
+   * 🤡 笑匠：他夜换角。reducer 把关：笑匠在场 + 第 2 夜起 + 每夜一次 +
+   * 目标不是「不是我」免疫座位；换角走 `applyRoleKeepingAlignment` 保阵营。
+   */
+  | {
+      type: "CACKLEJACK_REPLACE_ROLE";
+      seatId: number;
+      role: Role;
+      night: number;
+    }
+  /**
+   * 🧙 侏儒（traveler）：指定同阵营同伴（官方：加入游戏时公开宣布）。
+   * 传 `null` = 清除。
+   */
+  | { type: "SET_GNOME_AMIGO"; seatId: number | null }
   /**
    * 🎴 传奇角色：统一的「部分更新」入口（说书人裁定）。
    * 各字段语义见 `GameState.fabledState`。传 `null` 显式清除可选字段。
@@ -1028,6 +1094,128 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         travelerHookChoices: { ...state.travelerHookChoices, matronSwaps: [] },
+      };
+    }
+
+    // ── 🤝 黑帮（traveler）：每白天一次的邻座裁定击杀 ────────────────────
+    case "SET_GANGSTER_ANCHOR": {
+      if (!hasTravelerRole(state.travelers, "gangster")) return state;
+      const current = state.travelerHookChoices;
+      if (action.seatId === null) {
+        return {
+          ...state,
+          travelerHookChoices: { ...current, gangsterAnchorSeatId: null },
+        };
+      }
+      const anchor = state.seats.find((x) => x.id === action.seatId);
+      if (!anchor) return state;
+      return {
+        ...state,
+        travelerHookChoices: {
+          ...current,
+          gangsterAnchorSeatId: action.seatId,
+        },
+      };
+    }
+
+    case "MARK_GANGSTER_KILLED": {
+      if (!hasTravelerRole(state.travelers, "gangster")) return state;
+      const current = state.travelerHookChoices;
+      if (!canGangsterUseToday(current.gangsterUsedNight, action.night)) {
+        return state;
+      }
+      return {
+        ...state,
+        travelerHookChoices: {
+          ...current,
+          gangsterUsedNight: action.night,
+        },
+      };
+    }
+
+    // ── 🤡 笑匠（traveler）：白天「不是我」免疫 + 他夜换角 ──────────────
+    case "SET_CACKLEJACK_SAFE": {
+      if (!hasTravelerRole(state.travelers, "cacklejack")) return state;
+      const current = state.travelerHookChoices;
+      if (action.seatId === null) {
+        return {
+          ...state,
+          travelerHookChoices: {
+            ...current,
+            cacklejackSafeSeatId: null,
+            cacklejackSafeNight: null,
+          },
+        };
+      }
+      const target = state.seats.find((x) => x.id === action.seatId);
+      if (!target || !isSeatAlive(target)) return state;
+      return {
+        ...state,
+        travelerHookChoices: {
+          ...current,
+          cacklejackSafeSeatId: action.seatId,
+          cacklejackSafeNight: action.night,
+        },
+      };
+    }
+
+    case "CACKLEJACK_REPLACE_ROLE": {
+      if (!hasTravelerRole(state.travelers, "cacklejack")) return state;
+      if (!canCacklejackReplaceTonight(action.night)) return state;
+      const current = state.travelerHookChoices;
+      // 每夜一次：同一夜已换过则忽略
+      if (current.cacklejackChangedNight === action.night) return state;
+      // 「不是我」标记：该玩家当晚不可被换角
+      if (
+        isCacklejackProtectedSeat(
+          current.cacklejackSafeSeatId,
+          current.cacklejackSafeNight,
+          action.seatId,
+          action.night
+        )
+      ) {
+        return state;
+      }
+      const target = state.seats.find((x) => x.id === action.seatId);
+      if (!target) return state;
+      return {
+        ...state,
+        seats: state.seats.map((x) => {
+          if (x.id !== action.seatId) return x;
+          // 换角不改阵营：先由权威函数算转换标记，再用**新角色的完整定义**覆盖
+          const aligned = applyRoleKeepingAlignment(x, action.role);
+          return {
+            ...aligned,
+            role: { ...action.role },
+            charadeRole: null,
+            displayRole: null,
+          } as Seat;
+        }),
+        travelerHookChoices: {
+          ...current,
+          cacklejackChangedNight: action.night,
+        },
+      };
+    }
+
+    // ── 🧙 侏儒（traveler）：同伴指定（同阵营由 UI 过滤，reducer 校验存活） ──
+    case "SET_GNOME_AMIGO": {
+      if (!hasTravelerRole(state.travelers, "gnome")) return state;
+      const current = state.travelerHookChoices;
+      if (action.seatId === null) {
+        return {
+          ...state,
+          travelerHookChoices: { ...current, gnomeAmigoSeatId: null },
+        };
+      }
+      const target = state.seats.find((x) => x.id === action.seatId);
+      if (!target || !isSeatAlive(target)) return state;
+      return {
+        ...state,
+        travelerHookChoices: {
+          ...current,
+          gnomeAmigoSeatId: action.seatId,
+        },
       };
     }
 
@@ -1687,6 +1875,12 @@ export function getInitialState(): GameState {
       harlotDoomed: false,
       apprenticeGrantedRoleId: null,
       matronSwaps: [],
+      gangsterAnchorSeatId: null,
+      gangsterUsedNight: null,
+      cacklejackSafeSeatId: null,
+      cacklejackSafeNight: null,
+      cacklejackChangedNight: null,
+      gnomeAmigoSeatId: null,
     },
     fabledState: {
       fibbinUsed: false,
@@ -1839,6 +2033,38 @@ export const gameActions = {
   }),
   /** 🪑 女舍监：新白天清空本日换座记录 */
   clearMatronSwaps: (): GameAction => ({ type: "CLEAR_MATRON_SWAPS" }),
+  /** 🤝 黑帮：指定物理锚点座位（null = 清除） */
+  setGangsterAnchor: (seatId: number | null): GameAction => ({
+    type: "SET_GANGSTER_ANCHOR",
+    seatId,
+  }),
+  /** 🤝 黑帮：本白天已发动击杀（每白天一次闩锁） */
+  markGangsterKilled: (night: number): GameAction => ({
+    type: "MARK_GANGSTER_KILLED",
+    night,
+  }),
+  /** 🤡 笑匠：白天「不是我」免疫标记（null = 清除） */
+  setCacklejackSafe: (seatId: number | null, night: number): GameAction => ({
+    type: "SET_CACKLEJACK_SAFE",
+    seatId,
+    night,
+  }),
+  /** 🤡 笑匠：他夜换角（reducer 把关第 2 夜起 / 每夜一次 / 免疫座位） */
+  replaceRoleByCacklejack: (
+    seatId: number,
+    role: Role,
+    night: number
+  ): GameAction => ({
+    type: "CACKLEJACK_REPLACE_ROLE",
+    seatId,
+    role,
+    night,
+  }),
+  /** 🧙 侏儒：指定同阵营同伴（null = 清除） */
+  setGnomeAmigo: (seatId: number | null): GameAction => ({
+    type: "SET_GNOME_AMIGO",
+    seatId,
+  }),
   /** 🎓 学徒：首个夜晚选定被授予的角色（善良→镇民 / 邪恶→爪牙） */
   setApprenticeGrantedRole: (roleId: string | null): GameAction => ({
     type: "SET_APPRENTICE_ROLE",

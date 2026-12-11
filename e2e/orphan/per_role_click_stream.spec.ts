@@ -314,11 +314,32 @@ test.describe("L4 · 孤儿角色逐角色真实点击流（65 个，自建剧�
     test(`孤儿-${gi + 1} 真实点击流：${group.join(" / ")}`, async ({ page }) => {
       test.setTimeout(900_000);
       const failed: string[] = [];
+      /**
+       * 🔴 2026-12-11：组内**每个角色一个独立 browser context**。
+       *
+       * 背景（实测）：本文件在完整轮里曾在「孤儿-3」崩在 priestess
+       * （`locator.click: Target crashed`），紧随其后的 knight/steward/conjurer/pilgrim
+       * 全部 `page.goto: Page crashed`。而**单跑孤儿-3 是 7/7 通过（1.0m）**
+       * ⇒ 不是 priestess 能力死循环，是同一 renderer 进程被同源导航反复复用后累积泄漏，
+       * 到不了系统 OOM 就先崩 renderer，后续 goto 立刻返回 crashed（连坐）。
+       *
+       * 修法：每局新建 context（新 renderer）+ finally 关掉，把 7 局彻底隔离；
+       * ⚠️ 新 context **不继承** config 的 `use`（含 baseURL），必须显式传，
+       *   否则 `page.goto("/")` 会因相对路径无 base 而失败。
+       */
+      const baseURL = test.info().project.use?.baseURL;
+      const browser = page.context().browser();
+      if (!browser) throw new Error("browser 不可用，无法为每个角色建立独立 context");
+
       for (const roleId of group) {
+        const ctx = await browser.newContext({ baseURL });
+        const rolePage = await ctx.newPage();
         try {
-          await perRoleFlow(page, roleId);
+          await perRoleFlow(rolePage, roleId);
         } catch (e: any) {
           failed.push(roleId + " ⇒ " + String(e?.message ?? e).split("\n")[0]);
+        } finally {
+          await ctx.close().catch(() => undefined);
         }
       }
       expect(

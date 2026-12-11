@@ -20,6 +20,7 @@ import {
   loadGameRecords,
 } from "../../utils/persistence";
 import { listAliveTravelerSlots } from "../../utils/travelerHooks";
+import { nextNominationModalAfterGnome } from "../../utils/nominationFlow";
 import { ArtistResultModal } from "../modals/ArtistResultModal";
 import { AttackBlockedModal } from "../modals/AttackBlockedModal";
 import { BarberSwapModal } from "../modals/BarberSwapModal";
@@ -387,6 +388,57 @@ export function GameModals() {
         }
         onSelect={(v) => actions.fireGunslinger(Number(v))}
         onCancel={actions.cancelGunslingerFire}
+      />
+
+      {/* 🧙 旅行者 · 侏儒：同伴被提名 ⇒ 可杀死提名者；提名与投票照常继续 */}
+      <ConfirmChoiceModal
+        isOpen={currentModal?.type === "TRAVELER_GNOME_CHOICE"}
+        title="🧙 侏儒：是否杀死提名者"
+        message={
+          currentModal?.type === "TRAVELER_GNOME_CHOICE"
+            ? `${currentModal.data.nominatorId + 1}号提名了侏儒的同伴 ${currentModal.data.nomineeId + 1}号。旅行者「侏儒」可以杀死提名者；无论是否发动，本次提名与投票都照常继续。`
+            : ""
+        }
+        options={[{ label: "🧙 杀死提名者，提名继续", value: "kill" }]}
+        onSelect={() => {
+          if (currentModal?.type !== "TRAVELER_GNOME_CHOICE") return;
+          const { nomineeId, nominatorId } = currentModal.data;
+          actions.killPlayer(nominatorId, { source: "ability" });
+          actions.addLog?.({
+            day: nightCount,
+            phase: gamePhase,
+            message: `🧙 侏儒发动能力：${nominatorId + 1}号提名其同伴，${nominatorId + 1}号被杀死；本次提名与投票照常继续`,
+          } as any);
+          actions.setCurrentModal?.(
+            nextNominationModalAfterGnome({
+              travelers: gameState.travelers,
+              judgeUsedThisGame:
+                gameState.travelerHookChoices?.judgeUsedThisGame,
+              gnomeAmigoSeatId: gameState.travelerHookChoices?.gnomeAmigoSeatId,
+              nomineeId,
+              nominatorId,
+            }) as any
+          );
+        }}
+        onCancel={() => {
+          if (currentModal?.type !== "TRAVELER_GNOME_CHOICE") return;
+          const { nomineeId, nominatorId } = currentModal.data;
+          actions.addLog?.({
+            day: nightCount,
+            phase: gamePhase,
+            message: "🧙 侏儒未发动能力，本次提名照常投票",
+          } as any);
+          actions.setCurrentModal?.(
+            nextNominationModalAfterGnome({
+              travelers: gameState.travelers,
+              judgeUsedThisGame:
+                gameState.travelerHookChoices?.judgeUsedThisGame,
+              gnomeAmigoSeatId: gameState.travelerHookChoices?.gnomeAmigoSeatId,
+              nomineeId,
+              nominatorId,
+            }) as any
+          );
+        }}
       />
 
       {/* ⚖️ 旅行者 · 法官：提名后、投票前，说书人裁定本次提名结局（每局限一次） */}

@@ -28,6 +28,9 @@ import { FabledPanel } from "../FabledPanel";
 import { ExileVoteModal } from "../../modals/ExileVoteModal";
 import { ConfirmChoiceModal } from "../../modals/ConfirmChoiceModal";
 import { RolePickerModal } from "./RolePickerModal";
+import { GangsterDayModal } from "../../modals/GangsterDayModal";
+import { CacklejackDayModal } from "../../modals/CacklejackDayModal";
+import { GnomeAmigoModal } from "../../modals/GnomeAmigoModal";
 
 interface TableCenterHUDProps {
   gamePhase: GamePhase;
@@ -110,6 +113,22 @@ export function TableCenterHUD({
     (t) => t.role.id === "matron"
   );
   const [showMatronSwap, setShowMatronSwap] = useState(false);
+  /**
+   * 2026-12-11 W0-6：三个官方实验旅行者的**日间裁定入口**。
+   * 与女舍监同一范式：旅行者不占 seats ⇒ 各自独立弹窗 + 独立 state 字段。
+   */
+  const gangsterInPlay = listAliveTravelerSlots(travelers).some(
+    (t) => t.role.id === "gangster"
+  );
+  const cacklejackInPlay = listAliveTravelerSlots(travelers).some(
+    (t) => t.role.id === "cacklejack"
+  );
+  const gnomeInPlay = listAliveTravelerSlots(travelers).some(
+    (t) => t.role.id === "gnome"
+  );
+  const [showGangster, setShowGangster] = useState(false);
+  const [showCacklejack, setShowCacklejack] = useState(false);
+  const [showGnome, setShowGnome] = useState(false);
   /** 🎴 传奇角色操作面板（说书人裁定入口） */
   const [showFabledPanel, setShowFabledPanel] = useState(false);
   const [matronPick, setMatronPick] = useState<number | null>(null);
@@ -376,6 +395,66 @@ export function TableCenterHUD({
             </button>
           )}
 
+          {/* 🤝 黑帮：每白天一次的邻座裁定（官方实验旅行者） */}
+          {gangsterInPlay && (
+            <button
+              onClick={() => setShowGangster(true)}
+              className="flex items-center justify-center gap-2 px-4 py-2 min-h-[68px] rounded-2xl border-2 border-orange-400/60 bg-orange-500/10 text-orange-100 transition-colors cursor-pointer hover:bg-orange-500/20"
+              title="黑帮：每个白天限一次，杀死邻近两名存活玩家之一（需另一边同意）"
+            >
+              <span className="text-xl">🤝</span>
+              <span className="flex flex-col items-start leading-tight">
+                <span className="text-xs text-orange-200/80">黑帮 · 裁定</span>
+                <span className="text-xl font-bold">
+                  {state.travelerHookChoices?.gangsterUsedNight ===
+                  (state.nightCount ?? 0)
+                    ? "已用"
+                    : "可用"}
+                </span>
+              </span>
+            </button>
+          )}
+
+          {/* 🤡 笑匠：白天「不是我」免疫 + 他夜换角 */}
+          {cacklejackInPlay && (
+            <button
+              onClick={() => setShowCacklejack(true)}
+              className="flex items-center justify-center gap-2 px-4 py-2 min-h-[68px] rounded-2xl border-2 border-fuchsia-400/60 bg-fuchsia-500/10 text-fuchsia-100 transition-colors cursor-pointer hover:bg-fuchsia-500/20"
+              title="笑匠：白天选一名玩家免疫当晚换角；第 2 夜起可说书人换一名玩家的角色"
+            >
+              <span className="text-xl">🤡</span>
+              <span className="flex flex-col items-start leading-tight">
+                <span className="text-xs text-fuchsia-200/80">笑匠 · 换角</span>
+                <span className="text-xl font-bold">
+                  {state.travelerHookChoices?.cacklejackSafeSeatId === null ||
+                  state.travelerHookChoices?.cacklejackSafeSeatId === undefined
+                    ? "未标记"
+                    : `${state.travelerHookChoices.cacklejackSafeSeatId + 1}号`}
+                </span>
+              </span>
+            </button>
+          )}
+
+          {/* 🧙 侏儒：入场同伴指定（提名反杀在提名流自动问询） */}
+          {gnomeInPlay && (
+            <button
+              onClick={() => setShowGnome(true)}
+              className="flex items-center justify-center gap-2 px-4 py-2 min-h-[68px] rounded-2xl border-2 border-emerald-400/60 bg-emerald-500/10 text-emerald-100 transition-colors cursor-pointer hover:bg-emerald-500/20"
+              title="侏儒：指定同阵营同伴；同伴被提名时可杀死提名者"
+            >
+              <span className="text-xl">🧙</span>
+              <span className="flex flex-col items-start leading-tight">
+                <span className="text-xs text-emerald-200/80">侏儒 · 同伴</span>
+                <span className="text-xl font-bold">
+                  {state.travelerHookChoices?.gnomeAmigoSeatId === null ||
+                  state.travelerHookChoices?.gnomeAmigoSeatId === undefined
+                    ? "未指定"
+                    : `${state.travelerHookChoices.gnomeAmigoSeatId + 1}号`}
+                </span>
+              </span>
+            </button>
+          )}
+
           {/* 旅行者开关 */}
           <button
             onClick={() => setShowTravelerRow((v) => !v)}
@@ -599,6 +678,19 @@ export function TableCenterHUD({
           setAlignPickSlot(null);
         }}
       />
+
+      {/* 🤝 黑帮 / 🤡 笑匠 / 🧙 侏儒：官方实验旅行者裁定面板（2026-12-11 W0-6）
+          ⚠️ 条件挂载（而非 open=false）：弹窗内部要取 useGameActions，
+             常驻挂载会在只包 GameProvider 的组件测试里炸「必须包在 Provider 内」。 */}
+      {showGangster && (
+        <GangsterDayModal open onClose={() => setShowGangster(false)} />
+      )}
+      {showCacklejack && (
+        <CacklejackDayModal open onClose={() => setShowCacklejack(false)} />
+      )}
+      {showGnome && (
+        <GnomeAmigoModal open onClose={() => setShowGnome(false)} />
+      )}
 
       {/* 流放投票弹窗（Round 10b） */}
       {exileProposedToday && !gameEnded && (

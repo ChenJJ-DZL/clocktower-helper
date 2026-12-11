@@ -35,6 +35,7 @@ import {
   hasTravelerRole,
   listAliveTravelerSlots,
 } from "../../utils/travelerHooks";
+import { nextNominationModal } from "../../utils/nominationFlow";
 import { isStorytellerNominatorId, STORYTELLER_NOMINATOR_ID } from "../../utils/fabledLock";
 
 // 全量重写的 GameStage 组件
@@ -435,28 +436,19 @@ export const GameStage = () => {
           setLastNominator(nominatorId);
           // 🗣️ 打开新的投票弹窗 → 清空上一次的结算闩锁
           clearVoteSettled();
-          // ⚖️ 法官（traveler）介入点：官方「**每局游戏限一次**，如果其他玩家
-          //   发起了提名，你可以选择让本次提名**直接执行处决**或让**投票无效**。」
-          //   时机 = 提名已成立、投票尚未开始。说书人不使用能力则不置闩锁，
-          //   后续每次提名都会再问一次。
-          const judgeSlot = listAliveTravelerSlots(gameState.travelers).find(
-            (t) => t.role.id === "judge"
+          // 🧙 侏儒 / ⚖️ 法官 / 常规投票：顺序判断唯一收口（见 utils/nominationFlow.ts）
+          //   侏儒：同伴被提名 ⇒ 问询是否杀死提名者（提名照常继续）；
+          //   法官：每局限一次，直接处决或让本次投票无效。
+          setCurrentModal(
+            nextNominationModal({
+              travelers: gameState.travelers,
+              judgeUsedThisGame:
+                gameState.travelerHookChoices?.judgeUsedThisGame,
+              gnomeAmigoSeatId: gameState.travelerHookChoices?.gnomeAmigoSeatId,
+              nomineeId,
+              nominatorId,
+            })
           );
-          if (judgeSlot && !gameState.travelerHookChoices?.judgeUsedThisGame) {
-            setCurrentModal({
-              type: "TRAVELER_JUDGE_CHOICE",
-              data: {
-                nomineeId,
-                nominatorId,
-                judgeIndex: judgeSlot.index,
-              },
-            });
-          } else {
-            setCurrentModal({
-              type: "VOTE_INPUT",
-              data: { voterId: nomineeId },
-            });
-          }
         }
       } catch (error) {
         console.error("[GameStage] 发起提名时出错:", error);

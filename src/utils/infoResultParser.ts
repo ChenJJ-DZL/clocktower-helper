@@ -117,6 +117,13 @@ export function parseInfoResult(
       if (hasTwinNotice) {
         const cleanedLines = lines
           .map((line) => {
+            // 🎯 「筑梦师选择了N号位，得知：…」的座位前缀**不可洗**：
+            //    它是玩家侧唯一的真值锚点（与 InfoResultModal 的 prefixCarriesTargetSeat 同一条约定）。
+            //    本分支的清洗正则会把「筑梦师选择了N号位，」连同「得知：」一起吞掉，
+            //    导致「双子告知 + 自身技能信息」同时出现时，玩家看不到自己看的是几号。
+            if (/选择了\s*\d+\s*号位/.test(line)) {
+              return line.trim().replace(/[。.\s]+$/, "");
+            }
             let clean = line.replace(
               /^(?:(?:\d+号[-_])?[^:：\n]{1,10}?(?:获得信息|得知信息|得知结果|得知))\s*[:：]\s*/,
               ""

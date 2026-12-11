@@ -135,6 +135,14 @@ export type ModalType =
       type: "TRAVELER_JUDGE_CHOICE";
       data: { nomineeId: number; nominatorId: number; judgeIndex: number };
     }
+  /**
+   * 🧙 旅行者 · 侏儒：官方「每当他（同伴）被提名时，你可以杀死提名者。」
+   * 时机 = 提名成立后、投票开始前；无论是否发动，**提名与投票都照常继续**。
+   */
+  | {
+      type: "TRAVELER_GNOME_CHOICE";
+      data: { nomineeId: number; nominatorId: number; amigoSeatId: number };
+    }
   | {
       type: "EVIL_TWIN_EXECUTION_CONFIRM";
       data: { targetId: number; skipLunaticRps?: boolean };

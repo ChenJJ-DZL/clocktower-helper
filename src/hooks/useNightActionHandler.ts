@@ -2177,35 +2177,26 @@ export async function executeViaNewEngine(
         return true;
       }
 
-      // 🔧 方古跳变入队（W8.14.14）：原方古（行动者）死亡后，新方古（原外来者）
-      //   继承恶魔身份——若本夜队列已不含方古节点（原方古节点已处理），
-      //   需把新方古插入后续队列，否则第 2 夜起无恶魔杀人 → 平安夜死局（SV 实测 P0）。
-      if (fangGuJump != null && context.insertIntoWakeQueueAfterCurrent) {
-        const newFangGu = syncedSeats.find((s) => s.id === fangGuJump);
-        const actorSeat = syncedSeats.find((s) => s.id === fangGuActorId);
-        if (
-          newFangGu &&
-          newFangGu.role?.id === "fang_gu" &&
-          !newFangGu.isDead &&
-          actorSeat?.isDead
-        ) {
-          // 仅当原方古确实死亡（跳变成立）且新方古存活时插入队列
-          context.insertIntoWakeQueueAfterCurrent(fangGuJump, {
-            roleOverride: {
-              id: "fang_gu",
-              name: "方古",
-              type: "demon",
-              firstNightOrder: 0,
-              otherNightOrder: 50,
-            } as any,
-            logLabel: `方古跳变 → 新方古（${fangGuJump + 1}号）`,
-          });
-          context.addLog(
-            `🔄 方古跳变：${(fangGuActorId ?? 0) + 1}号死亡，${
-              fangGuJump + 1
-            }号成为新方古`
-          );
-        }
+      /**
+       * ❌ 不再把新方古插入**本夜**剩余队列（2026-12-11 修复 · S07 实测 P0）
+       *
+       * 官方【方古·运作方式】：「唤醒被选择的外来者。依次向他展示…用多出的方古标记
+       *   替换他的角色标记，且他转为邪恶阵营。**让新方古重新入睡**。」
+       *   ⇒ 新方古在**当夜不得再有行动**。
+       *
+       * 历史实现（W8.14.14）把新方古插入 `currentIndex + 1`，本意是避免后续夜无恶魔；
+       * 但后续夜晚由 `startSubsequentNight → nightLogic.startNight(false)` **按当前座位
+       * 重建队列**，新方古本来就会自然入选，这次插入纯属多余。
+       * 更糟的是：若被转化者的旧槽位恰是下一个唤醒位，UI 会再次弹出
+       * 「方古 - 行动确认」，而该座位除自己外无合法目标 ⇒ 「确认选择(0/1)」永远点不下去，
+       * 夜间卡死（sects_and_violets 方古用例实测 1/3 复现，整轮 roleScenarios 被它拖红）。
+       */
+      if (fangGuJump != null) {
+        context.addLog(
+          `🔄 方古跳变：${(fangGuActorId ?? 0) + 1}号死亡，${
+            fangGuJump + 1
+          }号成为新方古（本夜不再行动）`
+        );
       }
 
       // 🔧 女巫诅咒桥接：新引擎快照 witchCurse → legacy witchCursedId。

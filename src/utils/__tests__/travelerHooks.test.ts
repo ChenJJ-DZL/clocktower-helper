@@ -399,14 +399,27 @@ describe("⚖️ 法官 · 提名介入（真实 reducer + 源码级接线）", 
     expect(s.travelerHookChoices.judgeUsedThisGame).toBe(false);
   });
 
-  it("㉔ 源码级接线：GameStage 提名后弹窗 + GameModals 裁决 + GameContext 闩锁", () => {
+  it("㉔ 源码级接线：GameStage → nominationFlow → GameModals → GameContext 闩锁", () => {
     const STAGE = readFileSync(
       resolve(__dirname, "../../components/game/GameStage.tsx"),
       "utf-8"
     );
-    expect(STAGE, "提名后应判断法官窗口").toMatch(/TRAVELER_JUDGE_CHOICE/);
-    expect(STAGE).toMatch(/judgeUsedThisGame/);
-    expect(STAGE).toMatch(/listAliveTravelerSlots\s*\(/);
+    // 2026-12-11 W0-6：提名后续顺序（侏儒 → 法官 → 投票）收口到 nominationFlow，
+    // GameStage 只负责调用唯一入口，不再各自内联判断。
+    expect(STAGE, "提名后应调用统一后续步骤入口").toMatch(
+      /nextNominationModal\s*\(/
+    );
+
+    const FLOW = readFileSync(
+      resolve(__dirname, "../nominationFlow.ts"),
+      "utf-8"
+    );
+    expect(FLOW, "后续步骤判据应含法官窗口").toMatch(/TRAVELER_JUDGE_CHOICE/);
+    expect(FLOW).toMatch(/judgeUsedThisGame/);
+    expect(FLOW).toMatch(/listAliveTravelerSlots\s*\(/);
+    expect(FLOW, "后续步骤判据应含侏儒窗口").toMatch(
+      /shouldGnomeKillNominator\s*\(/
+    );
 
     const MODALS = readFileSync(
       resolve(__dirname, "../../components/game/GameModals.tsx"),

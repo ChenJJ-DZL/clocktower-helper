@@ -1,6 +1,27 @@
 # 更新日志
 
-## 未发布 · 2026-12-10 — 《染钟楼说书人助手》角色实测修复（基线 W12.9.1）
+## W12.11.126 — 三名官方实验旅行者宿主 UI 接线完成（2026-12-11）
+
+### 一、黑帮 / 笑匠 / 侏儒：从「纯函数判据」到「真实可操作」
+1. **黑帮（gangster）**：新增 `GangsterDayModal`。说书人指定物理锚点座位，纯函数 `resolveGangsterAliveNeighbors` 跳过死者取顺时针/逆时针最近存活玩家；四档意向裁定（仅 A 同意 / 仅 B 同意 / 双方同意由黑帮二选一 / 双方拒绝但当日次数消耗）；`MARK_GANGSTER_KILLED` 每白天一次闩锁，死亡统一走 `killPlayer` 咽喉。
+2. **笑匠（cacklejack）**：新增 `CacklejackDayModal`。白天选一人贴「不是我」标记（`SET_CACKLEJACK_SAFE`，跨夜自动失效）；第 2 夜起可说书人换一名玩家的角色（`CACKLEJACK_REPLACE_ROLE`，每夜一次，免疫座位被拒），换角走 `applyRoleKeepingAlignment` **保阵营**。
+3. **侏儒（gnome）**：新增 `GnomeAmigoModal` 指定同阵营同伴（`pickGnomeAmigoCandidates` + `SET_GNOME_AMIGO`，确认即公开播报）；提名流新增 `TRAVELER_GNOME_CHOICE` 问询窗 —— 同伴被玩家提名时可杀死提名者，**提名与投票照常继续**（流放/说书人提名不触发）。
+
+### 二、提名后续步骤收口（防漂移）
+1. 新增 `src/utils/nominationFlow.ts`：`nextNominationModal` / `nextNominationModalAfterGnome` 是「侏儒 → 法官 → 投票」顺序的**唯一判据**；`GameStage` 与 `GameModals` 均只调用它，不再各自内联。
+2. 游戏状态 `travelerHookChoices` 新增 6 个字段（黑帮锚点/频率、笑匠免疫与换角闩锁、侏儒同伴），初始值与 reducer 校验同步补齐。
+
+### 三、验收
+1. `traveler_wiring_contract.test.ts`：黑帮/笑匠/侏儒从 `UNWIRED` 移入 `EFFECT_LANDED` 并登记宿主证据，**`UNWIRED` 清零（ceiling 0）**。
+2. 新增 `traveler_w06_wiring.test.ts`（真实 reducer）：邻座跳过死者 / 每白天一次闩锁 / 首夜不可换角 / 每夜一次 / 免疫座位 / 换角保阵营 / 同伴仅存活 / 提名流三档顺序。
+3. 全量 `vitest run`：**451 文件 / 6321 用例全绿**。
+
+### 四、闸门复跑修复（2026-12-11）
+1. **方古跳变当夜重复行动（P0 夜间卡死）**：移除"把新方古插入本夜剩余队列"的旧补丁。官方要求新方古「重新入睡」，且后续夜晚本就由 `startSubsequentNight` 按当前座位重建队列；旧插入会让被转化者的下一个唤醒槽再次弹出「方古 - 行动确认」，且除自己外无合法目标 ⇒ 「确认选择(0/1)」永远点不下去。`sects_and_violets` 方古用例稳定复现（3 次 1 败），整轮 `roleScenarios` 因此 117/118。
+2. **双子告知 + 筑梦师结果丢失座位号**：`parseInfoResult` 的双子告知多行分支不再清洗「筑梦师选择了N号位，得知」前缀（与 `InfoResultModal` 的 `prefixCarriesTargetSeat` 约定一致），并补对应单测。
+3. 复跑证据：全量 `vitest run` **451 文件 / 6321 用例全绿**；`verify:all --only=roleScenarios` **118 passed（24.7m，`--retries=0`）**、`VERDICT: ALL GREEN`。
+
+## W12.10.126 — 角色实测修复（基线 W12.9.1，2026-12-10）
 
 ### 一、官方口径与数据收敛
 1. **W0-1 传奇角色去重**：移除 `sentinel` / `spirit_of_ivory` 在 `roles` 数组中的 hidden 双宿主条目，只保留 `FABLED_ROLES` 唯一来源；`fabled_traveler_data` / `fabled_traveler_l1_l2` 同步改为「每项严格 1 条、`hidden === false`、`type === fabled`」。
