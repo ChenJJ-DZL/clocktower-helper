@@ -67,10 +67,6 @@ const LEGACY: Record<string, { kind: LegacyKind; reason: string }> = {
     kind: "SUPERSEDED",
     reason: "全站 alert 已收敛到 utils/nativeDialogShim::showAlert（W10.19 收口）",
   },
-  GENERIC_CONFIRM: {
-    kind: "SUPERSEDED",
-    reason: "同上，确认框统一走 showConfirm",
-  },
   KILL_CONFIRM: {
     kind: "SUPERSEDED",
     reason: "夜间击杀统一走 NIGHT_ACTION_CONFIRM（10 个生产点）",

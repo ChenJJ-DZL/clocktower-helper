@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T14:59:22.536Z",
+  "generatedAt": "2026-12-15T08:17:47.680Z",
   "method": "roleIds ← app/data.ts scripts[].roleIds；seen ← temp/(terminal|full_sim|x05|scene)_<seed>.json 的 roleIds/lineup；scenes ← outputs/scenes.json 的 27 个逐角色场次；specRef ← e2e/<script>/role_scenarios.spec.ts",
   "totals": {
     "scripts": 9,

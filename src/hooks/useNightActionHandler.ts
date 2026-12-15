@@ -22,6 +22,7 @@ import {
 } from "../roles/new_engine/abilityRegistry";
 import { chefMaxPlausiblePairs } from "../roles/new_engine/chef.ability";
 import { poAllowedTargetCount } from "../roles/new_engine/po.ability";
+import { pickYaggababblePhrase } from "../roles/new_engine/yaggababble.ability";
 import type { NightInfoResult } from "../types/game";
 import type { ModalType } from "../types/modal";
 import type { NightActionContext } from "../types/roleDefinition";
@@ -127,6 +128,9 @@ export interface NightActionHandlerContext {
    */
   gossipStatementToday?: string;
   gossipTrueTonight?: boolean;
+  lilMonstaHolder?: number | null;
+  yaggababblePhrase?: string;
+  yaggababbleSpokenCountToday?: number;
   /**
    * 🌙 **本夜已经因自身能力被唤醒过的座位集合**（由 useGameController 持有同一个 Set）。
    *
@@ -488,6 +492,10 @@ export async function executeViaNewEngine(
     // 🗣️ 造谣者：白天声明的内容与真假裁定（能力侧读不到 storytellerInput 时兜底）
     gossipStatementToday: (context as any).gossipStatementToday ?? "",
     gossipTrueTonight: (context as any).gossipTrueTonight ?? false,
+    lilMonstaHolder: (context as any).lilMonstaHolder ?? null,
+    yaggababblePhrase: (context as any).yaggababblePhrase ?? "",
+    yaggababbleSpokenCountToday:
+      (context as any).yaggababbleSpokenCountToday ?? 0,
     // 🌙 本夜已唤醒过的座位（侍女据此统计；空数组 = 今夜还没人行动）
     wokenPlayerIds: Array.from(context.wokenThisNight ?? []),
     // ✊ 革命者「被当作其他」：管道 calculate 阶段要据此生成他人感知视图
@@ -718,6 +726,85 @@ export async function executeViaNewEngine(
         return true;
       }
 
+      // 👶 小怪宝：每晚爪牙共同决定照看者（持有人），第2夜起说书人额外决定今夜是否有人死亡
+      if (roleId === "lil_monsta") {
+        const isFirstNightStep =
+          context.gamePhase === "firstNight" || (context.nightCount ?? 1) === 1;
+        const prevHolder =
+          (context as any).lilMonstaHolder ??
+          context.seats.find(
+            (s) =>
+              (s as any).isLilMonstaHolder === true ||
+              s.statusDetails?.includes("is_lil_monsta")
+          )?.id ??
+          null;
+        context.setCurrentModal({
+          type: "STORYTELLER_SELECT",
+          data: {
+            sourceId: actorId >= 0 ? actorId : 0,
+            roleId: "lil_monsta",
+            roleName: "小怪宝",
+            title: "👶 小怪宝 · 指定照看者（是恶魔）",
+            description:
+              `唤醒除提线木偶外的所有邪恶爪牙，秘密决定今晚由哪位存活玩家照看【小怪宝】并且「是恶魔」：` +
+              (prevHolder != null ? `\n（上一夜照看者：${prevHolder + 1}号）` : ""),
+            targetCount: 1,
+            filterCandidates: (s: Seat) => !s.isDead,
+            confirmLabel: isFirstNightStep
+              ? "确认指定照看者"
+              : "下一步（决定今夜死亡）",
+            onConfirm: async (holderIds: number[]) => {
+              const chosenHolderId = holderIds[0];
+              if (isFirstNightStep) {
+                const realContext: NightActionHandlerContext = {
+                  ...context,
+                  preview: false,
+                  selectedTargets: [],
+                  actionData: {
+                    ...(context.actionData || {}),
+                    lilMonstaHolder: chosenHolderId,
+                  },
+                };
+                await executeViaNewEngine(realContext, roleId);
+                return;
+              }
+              context.setCurrentModal({
+                type: "NIGHT_ACTION_CONFIRM",
+                data: {
+                  roleName: playerFacingRoleLabel,
+                  roleId: "lil_monsta",
+                  actionDescription: `👶 今晚由 ${chosenHolderId + 1} 号照看【小怪宝】。\n请说书人决定今夜是否有 1 名存活玩家死于小怪宝（0=平安夜，1=击杀）：`,
+                  targetDescriptions: ["（可选 0~1 名死亡目标）"],
+                  targetLimit: { min: 0, max: 1 },
+                  actorSeatId: actorId,
+                  allowSelf: true,
+                  aliveOnly: true,
+                  initialSelectedTargets: [],
+                  onConfirm: async (killTargets?: number[]) => {
+                    const finalKillId = killTargets?.[0] ?? null;
+                    const realContext: NightActionHandlerContext = {
+                      ...context,
+                      preview: false,
+                      selectedTargets: finalKillId != null ? [finalKillId] : [],
+                      actionData: {
+                        ...(context.actionData || {}),
+                        lilMonstaHolder: chosenHolderId,
+                        killTargetId: finalKillId,
+                      },
+                    };
+                    await executeViaNewEngine(realContext, roleId);
+                  },
+                  onCancel: () => {
+                    context.setSelectedActionTargets([]);
+                  },
+                },
+              });
+            },
+          },
+        } as any);
+        return true;
+      }
+
       // 检查是否是系统步骤（如 demon_info, minion_info, good_twin_info）
       const isGoodTwinStep = roleId === "good_twin_info";
       const isSystemStep = [
@@ -755,13 +842,27 @@ export async function executeViaNewEngine(
        */
       const godfatherFirstNight =
         roleId === "godfather" && context.nightCount === 1;
+      const isYaggababbleFirstNight =
+        roleId === "yaggababble" &&
+        (context.gamePhase === "firstNight" || (context.nightCount ?? 1) === 1);
+      const yaggababbleSpokenCount = Number(
+        (context as any).yaggababbleSpokenCountToday ?? 0
+      );
       const targetConfig = isLunaticActor
         ? (context.nightInfo?.targetLimit ?? (ability as any)?.targetConfig)
         : roleId === "po" && poMaxTargets != null
           ? { ...((ability as any)?.targetConfig ?? {}), max: poMaxTargets }
           : godfatherFirstNight
             ? { ...((ability as any)?.targetConfig ?? {}), min: 0, max: 0 }
-            : (ability as any)?.targetConfig || context.nightInfo?.targetLimit;
+            : isYaggababbleFirstNight
+              ? { ...((ability as any)?.targetConfig ?? {}), min: 0, max: 0 }
+              : roleId === "yaggababble"
+                ? {
+                    ...((ability as any)?.targetConfig ?? {}),
+                    min: 0,
+                    max: yaggababbleSpokenCount,
+                  }
+                : (ability as any)?.targetConfig || context.nightInfo?.targetLimit;
       const minTargets = targetConfig?.min ?? 0;
       const maxTargets = targetConfig?.max ?? 0;
       const allowSelf = targetConfig?.allowSelf ?? true;
@@ -975,9 +1076,19 @@ export async function executeViaNewEngine(
           evilTwinSeat &&
           isGoodTwin(actorId);
 
-        const mergedActionDesc = isGoodTwinActor
-          ? `【双子告知】${evilTwinSeat.id + 1}号是镜像双子\n${displayInfo?.log || actionDescription}`
-          : displayInfo?.log || actionDescription;
+        const yaggaPhrase =
+          (context as any).yaggababblePhrase || pickYaggababblePhrase(actorId);
+        const yaggaDesc =
+          roleId === "yaggababble"
+            ? isYaggababbleFirstNight
+              ? `🐍 唤醒【牙噶巴卜】，向其秘密展示本局短语：【${yaggaPhrase}】`
+              : `🐍 牙噶巴卜今日公开说出短语【${yaggaPhrase}】次数：${yaggababbleSpokenCount} 次（无人因该能力死亡）`
+            : null;
+        const mergedActionDesc =
+          yaggaDesc ??
+          (isGoodTwinActor
+            ? `【双子告知】${evilTwinSeat.id + 1}号是镜像双子\n${displayInfo?.log || actionDescription}`
+            : displayInfo?.log || actionDescription);
 
         const mergedTargets = isGoodTwinActor
           ? [`【双子告知】${evilTwinSeat.id + 1}号是镜像双子`]
@@ -1015,6 +1126,16 @@ export async function executeViaNewEngine(
               const realContext: NightActionHandlerContext = {
                 ...context,
                 preview: false,
+                ...(roleId === "yaggababble"
+                  ? {
+                      actionData: {
+                        ...(context.actionData || {}),
+                        phrase: yaggaPhrase,
+                        curseSpoken: false,
+                        spokenCount: yaggababbleSpokenCount,
+                      },
+                    }
+                  : {}),
               };
               await executeViaNewEngine(realContext, roleId);
             },
@@ -1177,12 +1298,19 @@ export async function executeViaNewEngine(
           return;
         }
 
+        const yaggaPreviewDesc =
+          roleId === "yaggababble" &&
+          context.gamePhase !== "firstNight" &&
+          (context.nightCount ?? 1) >= 2
+            ? `🐍 牙噶巴卜今日已公开说出秘密短语【${(context as any).yaggababblePhrase || pickYaggababblePhrase(actorId)}】 ${Number((context as any).yaggababbleSpokenCountToday ?? 0)} 次（可选 0~${Number((context as any).yaggababbleSpokenCountToday ?? 0)} 名玩家死亡）：`
+            : actionDescription;
+
         context.setCurrentModal({
           type: "NIGHT_ACTION_CONFIRM",
           data: {
             roleName: playerFacingRoleLabel,
             roleId,
-            actionDescription,
+            actionDescription: yaggaPreviewDesc,
             targetDescriptions,
             targetLimit: { min: effectiveMinTargets, max: maxTargets },
             actorSeatId: actorId,
@@ -1683,6 +1811,18 @@ export async function executeViaNewEngine(
                 ...context,
                 preview: false,
                 selectedTargets: finalTargets,
+                ...(roleId === "yaggababble"
+                  ? {
+                      actionData: {
+                        ...(context.actionData || {}),
+                        phrase:
+                          (context as any).yaggababblePhrase ||
+                          pickYaggababblePhrase(actorId),
+                        curseSpoken: yaggababbleSpokenCount > 0,
+                        spokenCount: yaggababbleSpokenCount,
+                      },
+                    }
+                  : {}),
               };
               await executeViaNewEngine(realContext, roleId);
             },
@@ -1929,15 +2069,21 @@ export async function executeViaNewEngine(
         }
       }
 
-      // 💄 红唇女郎继承恶魔：若恶魔死亡且死后存活玩家≥4（排除旅行者），红唇女郎立刻变成恶魔
+      // 💄 红唇女郎继承恶魔：若恶魔（含小怪宝照看者）死亡且死后存活玩家≥4（排除旅行者），红唇女郎立刻变成恶魔
       const deadDemon = newlyDead.find((id) => {
         const seat = syncedSeats.find((s) => s.id === id);
-        return seat?.role?.type === "demon" && !seat.isDemonSuccessor;
+        return (
+          (seat?.role?.type === "demon" ||
+            (seat as any)?.isLilMonstaHolder === true ||
+            Boolean(seat?.statusDetails?.includes("is_lil_monsta"))) &&
+          !seat?.isDemonSuccessor
+        );
       });
       let scarletWomanSuccessor: {
         swId: number;
         demonRoleId: string;
         demonRoleName: string;
+        fromLilMonstaHolder: boolean;
       } | null = null;
       if (deadDemon != null) {
         const aliveNonTravelers = syncedSeats.filter(
@@ -1952,10 +2098,15 @@ export async function executeViaNewEngine(
         );
         if (aliveNonTravelers >= 4 && swSeat) {
           const deadDemonSeat = syncedSeats.find((s) => s.id === deadDemon);
+          const fromLilMonstaHolder = Boolean(
+            (deadDemonSeat as any)?.isLilMonstaHolder ||
+              deadDemonSeat?.statusDetails?.includes("is_lil_monsta")
+          );
           scarletWomanSuccessor = {
             swId: swSeat.id,
             demonRoleId: deadDemonSeat?.role?.id || "imp",
             demonRoleName: deadDemonSeat?.role?.name || "小恶魔",
+            fromLilMonstaHolder,
           };
         }
       }
@@ -1970,18 +2121,43 @@ export async function executeViaNewEngine(
         if (selfDeadTriggerIds.has(s.id) && !nextSeat.hasAbilityEvenDead) {
           nextSeat = { ...nextSeat, hasAbilityEvenDead: true };
         }
-        if (scarletWomanSuccessor && s.id === scarletWomanSuccessor.swId) {
+        if (
+          scarletWomanSuccessor?.fromLilMonstaHolder &&
+          s.id === deadDemon
+        ) {
           nextSeat = {
             ...nextSeat,
-            role: {
-              ...(nextSeat.role ?? {}),
-              id: scarletWomanSuccessor.demonRoleId,
-              name: scarletWomanSuccessor.demonRoleName,
-              type: "demon",
-            },
-            roleId: scarletWomanSuccessor.demonRoleId,
-            isDemonSuccessor: true,
+            isLilMonstaHolder: false,
+            statusDetails: (nextSeat.statusDetails || []).filter(
+              (d: any) => d !== "is_lil_monsta" && d !== "照看小怪宝"
+            ),
           };
+        }
+        if (scarletWomanSuccessor && s.id === scarletWomanSuccessor.swId) {
+          nextSeat = scarletWomanSuccessor.fromLilMonstaHolder
+            ? {
+                ...nextSeat,
+                isLilMonstaHolder: true,
+                isDemonSuccessor: true,
+                statusDetails: Array.from(
+                  new Set([
+                    ...(nextSeat.statusDetails || []),
+                    "is_lil_monsta",
+                    "照看小怪宝",
+                  ])
+                ),
+              }
+            : {
+                ...nextSeat,
+                role: {
+                  ...(nextSeat.role ?? {}),
+                  id: scarletWomanSuccessor.demonRoleId,
+                  name: scarletWomanSuccessor.demonRoleName,
+                  type: "demon",
+                },
+                roleId: scarletWomanSuccessor.demonRoleId,
+                isDemonSuccessor: true,
+              };
         }
         if (goodTwinSeatIdFromPair != null) {
           nextSeat = {
@@ -2291,6 +2467,28 @@ export async function executeViaNewEngine(
           stepOverride: CERENOVUS_NOTICE_STEP_ID,
           reinsertIfProcessed: true,
           logLabel: `🧠 洗脑告知（${cerenovusRes.targetId + 1}号）`,
+        });
+      }
+
+      // 👶 小怪宝 & 🐍 牙噶巴卜状态同步到全局 GameContext
+      const nextHolder =
+        scarletWomanSuccessor?.fromLilMonstaHolder
+          ? scarletWomanSuccessor.swId
+          : (resultContext as any)?.snapshot?.lilMonstaHolder;
+      const nextYaggaPhrase = (resultContext as any)?.snapshot
+        ?.yaggababblePhrase;
+      if (
+        (nextHolder !== undefined || nextYaggaPhrase) &&
+        context.dispatch
+      ) {
+        context.dispatch({
+          type: "UPDATE_STATE",
+          updates: {
+            ...(nextHolder !== undefined
+              ? { lilMonstaHolder: nextHolder }
+              : {}),
+            ...(nextYaggaPhrase ? { yaggababblePhrase: nextYaggaPhrase } : {}),
+          },
         });
       }
     }
@@ -2673,6 +2871,11 @@ export async function executeViaNewEngine(
         : resultText;
 
       const infoSynced = syncedSeats.length > 0 ? syncedSeats : undefined;
+      const watchmanRes =
+        roleId === "night_watchman"
+          ? ((resultContext as any)?.meta?.watchmanResult ??
+            (resultContext as any)?.snapshot?._abilityResults?.night_watchman)
+          : null;
       context.setCurrentModal({
         type: "INFO_RESULT",
         data: {
@@ -2700,6 +2903,24 @@ export async function executeViaNewEngine(
           storytellerCorrection:
             (effectiveDisplayInfo as any).storytellerCorrection ?? undefined,
           onNext: () => {
+            if (watchmanRes?.targetNotified && watchmanRes.targetId != null) {
+              const targetNo = watchmanRes.targetId + 1;
+              const revealedNo =
+                (watchmanRes.revealedWatchmanId ?? actorId) + 1;
+              context.setCurrentModal({
+                type: "INFO_RESULT",
+                data: {
+                  roleName: `${targetNo}号玩家 - 守夜人告知`,
+                  resultText: `🌙 请唤醒 ${targetNo} 号玩家：\n告知其【${revealedNo}号玩家是守夜人】。`,
+                  storytellerFacing: true,
+                  onNext: () => {
+                    context.setCurrentModal(null);
+                    context.continueToNextAction(infoSynced);
+                  },
+                },
+              });
+              return;
+            }
             context.setCurrentModal(null);
             context.continueToNextAction(infoSynced);
           },

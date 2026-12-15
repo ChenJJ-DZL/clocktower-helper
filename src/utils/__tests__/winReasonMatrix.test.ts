@@ -621,6 +621,64 @@ const CASES: Record<WinReasonCode, CodeCase> = {
         { grandmotherGrandchildId: null } // 差一点：未记录孙子
       ),
   },
+  CULT_LEADER_GOOD_WIN: {
+    label: "异教领袖（善良）提议全体入教且所有善良同意，善良获胜",
+    positive: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "cult_leader"),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+        ],
+        "check_phase",
+        null,
+        { cultLeaderUnanimousSeatId: 1 }
+      ),
+    negative: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "cult_leader", { isPoisoned: true }),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+        ],
+        "check_phase",
+        null,
+        { cultLeaderUnanimousSeatId: 1 } // 差一点：中毒时入教提议失效
+      ),
+  },
+  CULT_LEADER_EVIL_WIN: {
+    label: "异教领袖（邪恶）提议全体入教且所有善良同意，邪恶获胜",
+    positive: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "cult_leader", { isEvilConverted: true }),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+        ],
+        "check_phase",
+        null,
+        { cultLeaderUnanimousSeatId: 1 }
+      ),
+    negative: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          dead(seat(1, "cult_leader", { isEvilConverted: true })),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+        ],
+        "check_phase",
+        null,
+        { cultLeaderUnanimousSeatId: 1 } // 差一点：异教领袖已死亡
+      ),
+  },
 };
 
 describe("🏁 终局原因码覆盖矩阵（正例 + 近似反例）", () => {

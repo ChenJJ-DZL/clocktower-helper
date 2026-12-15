@@ -145,6 +145,8 @@ export interface GameContext {
   boomdandyVoteTied?: boolean; // 炸弹人爆炸后的投票是否平局
   // 祖母与利维坦
   grandmotherGrandchildId?: number | null; // 祖母的孙子ID（用于检查）
+  // 异教领袖全体入教一致同意
+  cultLeaderUnanimousSeatId?: number | null;
 }
 
 export type GameAction =
@@ -538,8 +540,31 @@ export function isPlayerEvil(seat: Seat): boolean {
   );
 }
 
-export function isPlayerDemon(seat: Seat): boolean {
+export function hasExplicitLilMonstaHolder(seats: Seat[]): boolean {
+  return seats.some(
+    (s) =>
+      (s as any).isLilMonstaHolder === true ||
+      Boolean(s.statusDetails?.includes("is_lil_monsta"))
+  );
+}
+
+export function isPlayerDemon(seat: Seat, allSeats?: Seat[]): boolean {
+  if (!seat) return false;
+  if (
+    (seat as any).isLilMonstaHolder === true ||
+    seat.statusDetails?.includes("is_lil_monsta")
+  ) {
+    return true;
+  }
   if (!seat.role) return false;
+  // 若已明确指定小怪宝照看者，则只有照看者「是恶魔」，空置的小怪宝占位座不再独立充当恶魔
+  if (
+    seat.role.id === "lil_monsta" &&
+    allSeats &&
+    hasExplicitLilMonstaHolder(allSeats)
+  ) {
+    return false;
+  }
   return seat.role.type === "demon" || seat.role.id === "legion";
 }
 
@@ -585,6 +610,7 @@ function checkGameEndCore(
     boomdandyExploded = false,
     boomdandyVoteTied = false,
     grandmotherGrandchildId = null,
+    cultLeaderUnanimousSeatId = null,
   } = options;
 
   // 0. 特殊即时胜利/失败触发 (未在金字塔中明确列出，但属于即时结算，置于顶层)
@@ -597,6 +623,43 @@ function checkGameEndCore(
     return makeWinResult("KLUTZ_GUESSED_EVIL", "呆瓜误判", {
       trigger: "klutzGuessedEvil",
     });
+  }
+  if (
+    cultLeaderUnanimousSeatId !== undefined &&
+    cultLeaderUnanimousSeatId !== null
+  ) {
+    const clSeat = seats.find((s) => s.id === cultLeaderUnanimousSeatId);
+    const hasCultAbility =
+      Boolean(clSeat) &&
+      !clSeat!.isDead &&
+      (clSeat!.role?.id === "cult_leader" ||
+        (clSeat as any).philosopherGainedRole === "cult_leader" ||
+        (clSeat as any).grantedRoleId === "cult_leader") &&
+      !clSeat!.isDrunk &&
+      !clSeat!.isPoisoned &&
+      !(clSeat!.statusEffects ?? []).some(
+        (e: any) => e.type === "drunk" || e.type === "poisoned"
+      );
+    if (hasCultAbility && clSeat) {
+      const clIsEvil = isPlayerEvil(clSeat);
+      return clIsEvil
+        ? makeWinResult(
+            "CULT_LEADER_EVIL_WIN",
+            "异教领袖（邪恶阵营）提议入教获全体善良玩家同意，邪恶阵营获胜",
+            {
+              cultLeaderSeatId: clSeat.id,
+              trigger: "cultLeaderUnanimousAgreement_evil",
+            }
+          )
+        : makeWinResult(
+            "CULT_LEADER_GOOD_WIN",
+            "异教领袖提议入教获全体善良玩家同意，善良阵营获胜",
+            {
+              cultLeaderSeatId: clSeat.id,
+              trigger: "cultLeaderUnanimousAgreement_good",
+            }
+          );
+    }
   }
 
   /**
@@ -614,7 +677,7 @@ function checkGameEndCore(
         ? { specialRules: options.scriptSpecialRules }
         : null,
     nightCount: options.nightCount ?? 0,
-    demonAlive: seats.some((s) => s.role?.type === "demon" && !s.isDead),
+    demonAlive: seats.some((s) => !s.isDead && isPlayerDemon(s, seats)),
   });
   if (scriptAutoEvilWin) {
     return makeWinResult("SCRIPT_AUTO_EVIL_WIN", scriptAutoEvilWin, {
@@ -650,10 +713,8 @@ function checkGameEndCore(
 
   const hasLegionInPlay = seats.some((s) => s.role?.id === "legion");
 
-  // --- 1. 【第一优先级】检查恶魔是否全灭 (包含红唇女郎、僵尸、军团等) ---
-  const livingDemons = aliveSeats.filter(
-    (s) => s.role?.type === "demon" || s.role?.id === "legion"
-  );
+  // --- 1. 【第一优先级】检查恶魔是否全灭 (包含红唇女郎、僵尸、军团、小怪宝照看者等) ---
+  const livingDemons = aliveSeats.filter((s) => isPlayerDemon(s, seats));
   // 统计“死而未僵”的恶魔 (僵尸 Zombuul 特判)
   // 官方【吟游诗人#2】：「僵怖被处决且第一次死亡。善良阵营获胜，因为僵怖醉酒，因而没有任何能力。」
   // 醉酒/中毒的僵怖失去假死能力，不能算作存活恶魔。
@@ -698,8 +759,7 @@ function checkGameEndCore(
     // 特例：主谋 (Mastermind) 触发用于在处决导致恶魔死亡时延续游戏
     if (lastAction === "execution") {
       const demoSeat = seats.find((s) => s.id === executedPlayerId);
-      const demonDied =
-        demoSeat?.role?.type === "demon" || demoSeat?.role?.id === "legion";
+      const demonDied = Boolean(demoSeat && isPlayerDemon(demoSeat, seats));
       // 唯一判据：utils/mastermindRule
       if (
         shouldEnterMastermindExtraDay({
@@ -1208,7 +1268,13 @@ function handlePostDeathTriggers(
 
   // 2. Scarlet Woman Trigger (scarlet_woman)
   // 官方规则：如果在恶魔死前有 5 名或更多存活玩家（即恶魔死后存活玩家 >= 4 人，排除旅行者），红唇女郎立刻成为恶魔。
-  if (target.role?.type === "demon" && !target.isDemonSuccessor) {
+  const targetWasLilMonstaHolder =
+    (target as any).isLilMonstaHolder === true ||
+    Boolean(target.statusDetails?.includes("is_lil_monsta"));
+  if (
+    (target.role?.type === "demon" || targetWasLilMonstaHolder) &&
+    !target.isDemonSuccessor
+  ) {
     // 计算存活玩家（此时 target 已被标记为 dead，所以 aliveCount 是幸存者人数）
     const aliveCount = seats.filter(
       (s) => !s.isDead && s.role?.type !== "traveler"
@@ -1225,13 +1291,30 @@ function handlePostDeathTriggers(
       );
       if (sw) {
         sw.isDemonSuccessor = true;
-        // 继承恶魔角色（通常是 Imp）
-        sw.role = target.role;
-        sw.statusDetails = [...(sw.statusDetails || []), "红唇继任"];
-        sw.displayRole = target.role; // UI Update
-        logs.push(
-          `💋 ${sw.id + 1}号(红唇女郎) 😈 恶魔死亡（死前存活≥5人），继任成为新的恶魔！`
-        );
+        if (targetWasLilMonstaHolder) {
+          (target as any).isLilMonstaHolder = false;
+          target.statusDetails = (target.statusDetails || []).filter(
+            (d) => d !== "is_lil_monsta" && d !== "照看小怪宝"
+          );
+          (sw as any).isLilMonstaHolder = true;
+          sw.statusDetails = [
+            ...(sw.statusDetails || []),
+            "is_lil_monsta",
+            "照看小怪宝",
+            "红唇继任",
+          ];
+          logs.push(
+            `💋 ${sw.id + 1}号(红唇女郎) 😈 照看者死亡（死前存活≥5人），接手照看小怪宝成为新恶魔！`
+          );
+        } else {
+          // 继承恶魔角色（通常是 Imp）
+          sw.role = target.role;
+          sw.statusDetails = [...(sw.statusDetails || []), "红唇继任"];
+          sw.displayRole = target.role; // UI Update
+          logs.push(
+            `💋 ${sw.id + 1}号(红唇女郎) 😈 恶魔死亡（死前存活≥5人），继任成为新的恶魔！`
+          );
+        }
       }
     }
   }

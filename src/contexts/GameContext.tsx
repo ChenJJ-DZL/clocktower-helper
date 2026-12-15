@@ -151,6 +151,9 @@ export interface GameState {
   gossipStatementToday: string;
   gossipTrueTonight: boolean;
   gossipSourceSeatId: number | null;
+  lilMonstaHolder: number | null;
+  yaggababblePhrase: string;
+  yaggababbleSpokenCountToday: number;
 
   // 时间状态
   startTime: Date | null;
@@ -1852,6 +1855,9 @@ export function getInitialState(): GameState {
     gossipStatementToday: "",
     gossipTrueTonight: false,
     gossipSourceSeatId: null,
+    lilMonstaHolder: null,
+    yaggababblePhrase: "",
+    yaggababbleSpokenCountToday: 0,
     vfxTrigger: null,
     activeFabled: [],
     travelers: Array.from({ length: TRAVELER_MAX }, () => null),

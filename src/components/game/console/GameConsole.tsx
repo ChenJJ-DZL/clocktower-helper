@@ -89,6 +89,11 @@ interface GameConsoleProps {
     roleName: string;
     checkedToday?: boolean;
   } | null;
+  lilMonstaHolder?: number | null;
+  yaggababblePhrase?: string;
+  yaggababbleSpokenCountToday?: number;
+  onUpdateYaggababblePhrase?: (phrase: string) => void;
+  onUpdateYaggababbleSpokenCount?: (delta: number | "reset") => void;
 
   // Seat patch updater
   onUpdateSeat?: (
@@ -125,6 +130,11 @@ export const GameConsole = React.memo(function GameConsole({
   onForceContinue,
   onRefreshNightStep,
   cerenovusTarget,
+  lilMonstaHolder,
+  yaggababblePhrase,
+  yaggababbleSpokenCountToday = 0,
+  onUpdateYaggababblePhrase,
+  onUpdateYaggababbleSpokenCount,
   onUpdateSeat,
 }: GameConsoleProps) {
   const getPhaseLabel = () => {
@@ -396,6 +406,93 @@ export const GameConsole = React.memo(function GameConsole({
             </div>
           );
         })()}
+
+        {/* 👶 小怪宝当前照看者状态横幅 */}
+        {(() => {
+          const hasLilMonsta = seats.some((s) => s.role?.id === "lil_monsta");
+          const activeHolderSeat =
+            lilMonstaHolder != null
+              ? seats.find((s) => s.id === lilMonstaHolder)
+              : seats.find(
+                  (s) =>
+                    (s as any).isLilMonstaHolder === true ||
+                    s.statusDetails?.includes("is_lil_monsta")
+                );
+          if (!hasLilMonsta && !activeHolderSeat) return null;
+          return (
+            <div className="rounded-xl border border-purple-500/60 bg-purple-950/30 p-3 shadow-lg text-purple-200 text-xs font-bold flex items-center gap-2">
+              <span className="text-base">👶</span>
+              <span>
+                {activeHolderSeat
+                  ? `小怪宝当前照看者：【${activeHolderSeat.id + 1}号】（视为恶魔）`
+                  : "小怪宝在场：尚未指定照看者（将在夜晚由爪牙决定）"}
+              </span>
+            </div>
+          );
+        })()}
+
+        {/* 🐍 牙噶巴卜秘密短语与白天说出次数统计（仅说书人可见） */}
+        {seats.some((s) => s.role?.id === "yaggababble" && !s.isDead) && (
+          <div className="rounded-xl border border-emerald-500/60 bg-emerald-950/30 p-3 shadow-lg text-emerald-100 text-xs space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-emerald-300">
+                <span className="text-base">🐍</span>
+                <span>
+                  牙噶巴卜秘密短语：【{yaggababblePhrase || "这很可疑"}】
+                </span>
+              </div>
+              {onUpdateYaggababblePhrase && (
+                <input
+                  type="text"
+                  aria-label="牙噶巴卜秘密短语"
+                  className="bg-slate-900/90 border border-emerald-500/40 rounded px-2 py-0.5 text-xs text-emerald-100 w-28"
+                  value={yaggababblePhrase || ""}
+                  placeholder="输入短语"
+                  onChange={(e) => onUpdateYaggababblePhrase(e.target.value)}
+                />
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-emerald-200 font-medium">
+                今日公开说出次数：
+                <strong className="text-amber-300 ml-1">
+                  {yaggababbleSpokenCountToday}
+                </strong>{" "}
+                次（今晚可造成至多 {yaggababbleSpokenCountToday} 人死亡）
+              </span>
+              {onUpdateYaggababbleSpokenCount && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="yaggababble-spoken-inc"
+                    onClick={() => onUpdateYaggababbleSpokenCount(1)}
+                    className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition"
+                  >
+                    +1 说出
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="yaggababble-spoken-dec"
+                    onClick={() => onUpdateYaggababbleSpokenCount(-1)}
+                    disabled={yaggababbleSpokenCountToday <= 0}
+                    className="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white font-bold transition"
+                  >
+                    -1
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="yaggababble-spoken-reset"
+                    onClick={() => onUpdateYaggababbleSpokenCount("reset")}
+                    disabled={yaggababbleSpokenCountToday <= 0}
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 transition"
+                  >
+                    归零
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* ⚔️ 军团全局与夜间行动提示 */}
         {seats.some((s) => s.role?.id === "legion") && (

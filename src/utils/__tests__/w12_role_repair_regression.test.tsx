@@ -675,4 +675,42 @@ describe("W12 修复回归 · 控制台日间入口 + 扩展角色门控与结�
     expect(conjRes.meta.abilityResult.goodWinTriggered).toBe(true);
     expect(conjRes.snapshot.goodWins).toBe(true);
   });
+
+  it("GameConsole 展示 cult_leader 白天按钮、lil_monsta 照看者及 yaggababble 短语/说出次数卡片", () => {
+    const seats = [
+      mkSeat(0, "cult_leader"),
+      mkSeat(1, "yaggababble"),
+      mkSeat(2, "lil_monsta"),
+      mkSeat(3, "poisoner", { isLilMonstaHolder: true }),
+    ];
+    let spoken = 0;
+    render(
+      <GameConsole
+        gamePhase={"day" as any}
+        nightCount={2}
+        seats={seats as any}
+        lilMonstaHolder={3}
+        yaggababblePhrase="秘密短语测试"
+        yaggababbleSpokenCountToday={spoken}
+        onUpdateYaggababbleSpokenCount={(delta) => {
+          if (delta === 1) spoken += 1;
+        }}
+        handleDayAbility={() => {}}
+      />
+    );
+    const bodyText = document.body.textContent ?? "";
+    expect(bodyText).toContain("小怪宝当前照看者：【4号】");
+    expect(bodyText).toContain("牙噶巴卜秘密短语：【秘密短语测试】");
+    const btns = Array.from(
+      document.querySelectorAll('[data-testid="start-day-ability-button"]')
+    ).map((b) => (b.textContent ?? "").trim());
+    expect(btns).toContain("使用 异教领袖");
+
+    const incBtn = document.querySelector(
+      '[data-testid="yaggababble-spoken-inc"]'
+    ) as HTMLButtonElement | null;
+    expect(incBtn).not.toBeNull();
+    incBtn?.click();
+    expect(spoken).toBe(1);
+  });
 });

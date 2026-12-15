@@ -333,6 +333,7 @@ export function useGameFlow(): UseGameFlowResult {
         gossipStatementToday: "",
         gossipTrueTonight: false,
         gossipSourceSeatId: null,
+        yaggababbleSpokenCountToday: 0,
         cerenovusTarget: nextCerenovusTarget,
       })
     );
@@ -395,7 +396,7 @@ export function useGameFlow(): UseGameFlowResult {
           mutantMadnessCheckedToday: false,
         };
       }
-      // 博学者：每天白天可使用一次技能，新白天重置使用标记与上次结果
+      // 博学者 / 异教领袖：每天白天可使用一次技能，新白天重置使用标记
       if (
         s.role?.id === "savant" ||
         s.role?.id === "savant_mr" ||
@@ -405,6 +406,21 @@ export function useGameFlow(): UseGameFlowResult {
           ...seatModified,
           hasUsedDayAbility: false,
           dayAbilityResult: undefined,
+        };
+      }
+      if (
+        s.role?.id === "cult_leader" ||
+        ((s.role?.id === "drunk" || s.role?.id === "marionette") &&
+          s.charadeRole?.id === "cult_leader")
+      ) {
+        const cleanedDetails = (seatModified.statusDetails || []).filter(
+          (d) =>
+            typeof d !== "string" || !d.includes("cult_leader 一次性能力已用")
+        );
+        seatModified = {
+          ...seatModified,
+          hasUsedDayAbility: false,
+          statusDetails: cleanedDetails,
         };
       }
       return seatModified;
@@ -641,6 +657,9 @@ export function useGameFlow(): UseGameFlowResult {
         gossipStatementToday: undefined,
         gossipTrueTonight: false,
         gossipSourceSeatId: undefined,
+        lilMonstaHolder: null,
+        yaggababblePhrase: "",
+        yaggababbleSpokenCountToday: 0,
         mastermindFinalDay: null,
         activeFabled: [],
         travelers: [null, null, null, null],
@@ -1135,6 +1154,9 @@ export function useGameFlow(): UseGameFlowResult {
           gossipStatementToday: undefined,
           gossipTrueTonight: false,
           gossipSourceSeatId: undefined,
+          lilMonstaHolder: null,
+          yaggababblePhrase: "",
+          yaggababbleSpokenCountToday: 0,
         })
       );
 

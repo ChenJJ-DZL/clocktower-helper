@@ -168,6 +168,9 @@ export interface GameSnapshot {
   gossipStatementToday: string;
   gossipTrueTonight: boolean;
   gossipSourceSeatId: number | null;
+  lilMonstaHolder?: number | null;
+  yaggababblePhrase?: string;
+  yaggababbleSpokenCountToday?: number;
   timer: number;
   startTime: string | null;
   selectedRole: any;

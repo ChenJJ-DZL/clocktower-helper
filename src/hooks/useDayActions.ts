@@ -3,9 +3,11 @@
 
 import { useCallback, useMemo } from "react";
 import type { GamePhase, Role, Seat } from "../../app/data";
+import { checkGameEnd, isPlayerEvil } from "../../app/gameLogic";
 import { getRoleDefinition } from "../roles";
 import type { ModalType } from "../types/modal";
 import type { DayActionContext } from "../types/roleDefinition";
+import { applyActorVictoryFlip } from "../utils/actorVictory";
 import {
   checkCannotGainAbility,
   isAntagonismEnabled,
@@ -16,6 +18,7 @@ import {
   getNewEngineDayAbility,
 } from "../utils/dayAbilityBridge";
 import { isStorytellerNominatorId } from "../utils/fabledLock";
+import { computeIsPoisoned } from "../utils/gameRules";
 import { showAlert } from "../utils/nativeDialogShim";
 import {
   checkNominationPair,
@@ -124,6 +127,9 @@ export interface DayActionsDeps {
   proceedToFirstNight: (rolesToUse?: Role[]) => void;
   changeRole: (seatId: number, roleId: string, roles: Role[]) => void;
   dispatch: (action: any) => void;
+  victoryRef?: React.MutableRefObject<{ winner: string; reason: string } | null>;
+  /** 终局时冻结复盘快照（GameContext 写入；不能经 logicDispatch，终局后会被守卫忽略） */
+  setVictorySnapshot?: (snapshot: Seat[]) => void;
 }
 
 /**
@@ -179,6 +185,8 @@ export function useDayActions(deps: DayActionsDeps) {
     proceedToFirstNight,
     changeRole,
     dispatch,
+    victoryRef,
+    setVictorySnapshot,
   } = deps;
 
   const executeNomination = useCallback(
@@ -1209,6 +1217,84 @@ export function useDayActions(deps: DayActionsDeps) {
 
       const modularHandler = getRoleDefinition(effectiveRole.id);
       if (modularHandler?.day) {
+        if (effectiveRole.id === "cult_leader") {
+          if (sourceSeat.isDead) {
+            showAlert("异教领袖已死亡，无法发起入教提议。");
+            return;
+          }
+          if (sourceSeat.hasUsedDayAbility) {
+            handleViewDayAbilityResult(sourceSeatId);
+            return;
+          }
+          const isEvilCult = isPlayerEvil(sourceSeat);
+          setCurrentModal({
+            type: "GENERIC_CONFIRM",
+            data: {
+              title: "🕯️ 异教领袖 · 提议全体入教",
+              message: `${sourceSeatId + 1}号【异教领袖】（当前阵营：${isEvilCult ? "邪恶" : "善良"}）提议所有玩家加入教派。\n\n请问「所有存活善良玩家」是否全部同意加入？`,
+              confirmLabel: "所有善良玩家同意（判胜）",
+              cancelLabel: "未达成一致（消耗今日机会）",
+              onConfirm: () => {
+                saveHistory();
+                const isFakeOrDisabled =
+                  sourceSeat.role?.id === "drunk" ||
+                  sourceSeat.role?.id === "marionette" ||
+                  isActorDisabledByPoisonOrDrunk(sourceSeat) ||
+                  computeIsPoisoned(sourceSeat as any, seats as any);
+                setSeats((prev) =>
+                  prev.map((s) =>
+                    s.id === sourceSeatId ? { ...s, hasUsedDayAbility: true } : s
+                  )
+                );
+                if (isFakeOrDisabled) {
+                  addLog(
+                    `⚠️ ${sourceSeatId + 1}号(异教领袖) 处于中毒/醉酒或伪装状态，全体善良同意入教，但能力失效，无事发生。`
+                  );
+                  showAlert(
+                    "异教领袖处于中毒/醉酒或伪装状态，入教提议失效，无事发生。"
+                  );
+                  return;
+                }
+                const endRes = checkGameEnd(seats, "check_phase", null, {
+                  cultLeaderUnanimousSeatId: sourceSeatId,
+                });
+                if (endRes.isGameOver && endRes.winner) {
+                  const baseWinner = endRes.winner === "Evil" ? "evil" : "good";
+                  const flipped = applyActorVictoryFlip(baseWinner, seats);
+                  const finalWinner = flipped ?? baseWinner;
+                  const finalReason =
+                    flipped && flipped !== baseWinner
+                      ? `戏子在场，胜负对调（原判胜：${endRes.reason}）`
+                      : endRes.reason || "异教领袖提议入教全员同意";
+                  addLog(`🕯️ ${finalReason}`);
+                  if (victoryRef) {
+                    victoryRef.current = {
+                      winner: finalWinner,
+                      reason: finalReason,
+                    };
+                  }
+                  setWinResult(finalWinner);
+                  setWinReason(finalReason);
+                  setGamePhase("gameOver");
+                  setVictorySnapshot?.(seats.filter((s) => s.role));
+                }
+              },
+              onCancel: () => {
+                saveHistory();
+                setSeats((prev) =>
+                  prev.map((s) =>
+                    s.id === sourceSeatId ? { ...s, hasUsedDayAbility: true } : s
+                  )
+                );
+                addLog(
+                  `🕯️ ${sourceSeatId + 1}号(异教领袖) 提议全体入教，未能获得所有善良玩家同意，无事发生。`
+                );
+              },
+            },
+          });
+          return;
+        }
+
         if (
           (sourceSeat.hasUsedDayAbility ||
             (effectiveRole.id === "slayer" &&

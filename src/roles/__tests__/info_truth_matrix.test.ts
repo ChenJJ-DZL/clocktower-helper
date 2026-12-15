@@ -1423,6 +1423,67 @@ describe("事务官（steward）：首夜报出善良玩家，受涡流干扰时
   });
 });
 
+describe("将军（general）：正常报出真实局势，受涡流/毒醉干扰时不得给出真实局势", () => {
+  it("✅ 正常世界 ⇒ 善良人数占优时报「善良占优」", async () => {
+    const seats = withSelf("general");
+    const res = await runRole(BY_ROLE.general, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+    });
+    const info = res.meta.abilityResult;
+    expect(info.isCorrupted).toBe(false);
+    expect(info.status).toBe("善良占优");
+    expect(res.meta.displayInfo?.type).toBe("general_info");
+  });
+
+  it("🔴 涡流在场 ⇒ 返回错误局势（≠ 真实「善良占优」）", async () => {
+    const seats = withSelf("general");
+    const res = await runRole(BY_ROLE.general, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+      snapshot: VORTOX,
+    });
+    const info = res.meta.abilityResult;
+    expect(info.isCorrupted).toBe(true);
+    expect(info.trueStatus).toBe("善良占优");
+    expect(
+      info.status,
+      "涡流世界将军仍报真实局势 = 信息泄漏"
+    ).not.toBe("善良占优");
+  });
+
+  it("🔴 中毒 ⇒ 返回错误局势（≠ 真实「善良占优」）", async () => {
+    const seats = withSelf("general");
+    seats[0] = {
+      ...seats[0],
+      statusEffects: [{ type: "poisoned", source: "poisoner", duration: "night" }],
+    };
+    const res = await runRole(BY_ROLE.general, seats, 0, {
+      night: 2,
+      phase: "night",
+    });
+    const info = res.meta.abilityResult;
+    expect(info.isCorrupted).toBe(true);
+    expect(info.status).not.toBe("善良占优");
+  });
+
+  it("🔴 醉酒 ⇒ 返回错误局势（≠ 真实「善良占优」）", async () => {
+    const seats = withSelf("general");
+    seats[0] = {
+      ...seats[0],
+      isDrunk: true,
+      statusEffects: [{ type: "drunk", source: "drunk", duration: "night" }],
+    };
+    const res = await runRole(BY_ROLE.general, seats, 0, {
+      night: 2,
+      phase: "night",
+    });
+    const info = res.meta.abilityResult;
+    expect(info.isCorrupted).toBe(true);
+    expect(info.status).not.toBe("善良占优");
+  });
+});
+
 // ════════════════════════════════════════════════════════════════════
 // 覆盖率自检：登记表里的角色必须都有真值判据
 // ════════════════════════════════════════════════════════════════════
@@ -1431,7 +1492,7 @@ describe("覆盖率自检：信息真值矩阵必须覆盖全部「自产假值�
   /**
    * 本文件已写真实值判据的角色。
    *
-   * ⚠️ 与 `utils/corruptedInfo::ENGINE_SELF_FAKING_ROLE_IDS`（27 角色）比对：
+   * ⚠️ 与 `utils/corruptedInfo::ENGINE_SELF_FAKING_ROLE_IDS`（33 角色）比对：
    *   那张登记表的定义是「引擎自己会改写 abilityResult 的角色」——
    *   它们正是**最需要内容对账**的一批（双掩码翻真、假值恰好等于真值等）。
    *   新增登记项却漏写真值判据时，本条会红。
@@ -1467,6 +1528,7 @@ describe("覆盖率自检：信息真值矩阵必须覆盖全部「自产假值�
     "pilgrim",
     "priestess",
     "steward",
+    "general",
   ]);
 
   it("27 个自产假值角色必须全部有真值判据（缺一个就红）", async () => {

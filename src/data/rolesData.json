@@ -716,7 +716,9 @@
   {
     "id": "night_watchman",
     "name": "night watchman",
-    "type": "townsfolk"
+    "type": "townsfolk",
+    "firstNightOrder": 73,
+    "otherNightOrder": 106
   },
   {
     "id": "nightwatchman",

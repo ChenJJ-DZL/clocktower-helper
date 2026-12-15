@@ -145,6 +145,13 @@ const predefinedDefinitions: LimitedAbilityDefinition[] = [
     global: false,
     resetOnRoleChange: true,
   },
+  {
+    abilityId: "night_watchman",
+    maxUses: 1,
+    global: false,
+    consumeWhenDrunkOrPoisoned: true,
+    resetOnRoleChange: true,
+  },
 ];
 
 /** 抽取公共定义查找逻辑 */

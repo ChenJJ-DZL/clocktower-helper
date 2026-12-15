@@ -1,5 +1,34 @@
 # 更新日志
 
+## W12.15.126 — 任务 1 核验缺口补做闭环（2026-12-15）
+
+> 针对《Role Testing Full Report W12.11.126》§1.3 任务 1 核验结论列出的未完成项，把原报告声称「100% 完成」但实际未落地的部分补为真闭环。
+
+### 一、五个 P3 角色（W0-5）补齐
+1. **将军（general）**：接入 `commonPreCheckAlive` / `isSeatAlive` / `isSeatEvil`；受中毒、醉酒、涡流干扰时返回与真实局势严格不同的确定性错位结果，不泄漏真值；补齐 `displayInfo`（general_info）并纳入 `info_truth_matrix.test.ts`（正常 / 中毒 / 醉酒 / 涡流四态）。
+2. **牙噶巴卜（yaggababble）**：修正 `app/data.ts` 与角色定义文案为官方「首夜得知秘密短语，白天公开说出后当晚可能死一人」；控制台新增短语编辑与今日说出次数 +1/-1/归零；夜间流程首夜展示秘密短语、后续夜按说出次数 0~N 选杀（含多杀）；新增状态进入持久化 / 撤销快照三处白名单与 restore；单测覆盖首夜、未说出、中毒、多杀。
+3. **小怪宝（lil_monsta）**：修正能力与详解中颠倒的胜负文案；夜间专窗先指定照看者（除提线木偶外爪牙共同决定），第 2 夜起再由说书人决定是否击杀；`isLilMonstaHolder` / `statusDetails` 落座并回写全局 `lilMonstaHolder`；`isPlayerDemon` / `checkGameEnd` / 红唇女郎继任 / 控制器处决链全部识别照看者为恶魔 —— 处决照看者且无继任时善良获胜。
+4. **异教领袖（cult_leader）**：补建白天 `day` 入口与 `GameConsole` 按钮；`useDayActions` 弹出 `GENERIC_CONFIRM` 裁定「所有善良玩家是否同意」（同意 / 未同意均消耗当日次数）；新增 `CULT_LEADER_GOOD_WIN` / `CULT_LEADER_EVIL_WIN` 原因码与 `winReasonMatrix` 正反例；终局写 `victorySnapshot`，每日重置使用标记。
+5. **守夜人（night_watchman）**：`nightOrder.json` 把被「打更人」占用的 `night_watchman` ID 拆回 `dagengren`，首夜 / 他夜补回守夜人；接入 `LimitedAbilityManager` 每局限一次（毒醉仍消耗次数），队列按 `hasUsedNightWatchman` 停止再唤醒；中毒 / 醉酒不告知目标、涡流给错误守夜人编号；结果页后追加「唤醒目标告知 X 号是守夜人」说书人提示窗。
+
+### 二、台账、豁免与文档
+1. 修正 `scripts/conformance/lib/audit.ts`：同一官方角色的多文档条目（如「将军」与「将军（实验角色）」）命中一次即视为覆盖，消除 33 条 `spec.role.unimplemented` 误报；刷新 `baseline.json`（INFO=45、waived=20、officialNotImplemented=0）。
+2. `waivers.json` 三名实验旅行者理由更新为已接线（`UNWIRED=0`），移除 `cult_leader` 判胜豁免；重跑刷新 `semantic_findings.json`、`examples_ledger.json`、`chaos_tb_report.json`。
+3. 旧报告 §12.8-D 黑帮 / 笑匠机制描述勘误，新增 §12.9 记录本轮补做闭环。
+
+### 三、游离 E2E 与静态护栏
+1. `e2e/helpers/scriptFlow.ts` 通用选角支持 `button[data-role-id]`（修复黯月初升赌徒第二夜超时），用 rAF 等待不新增盲等。
+2. 暗流涌动间谍用例对齐新版 `scriptFlow`（队列含间谍且可推进到 day）；X07-12 避开祖母孙子 / 水手 / 弄臣构造稳定 9→7→5→3 双杀序列；三条单跑通过。
+3. `GENERIC_CONFIRM` 已有生产点（异教领袖白天窗），从弹窗可达性 LEGACY 台账移除。
+
+### 四、验收
+- `npx tsc --noEmit`：0 错；`npm run build`：通过；`npm run circular`：623 文件 0 循环；`npm run audit:roles -- --strict`：187/187。
+- `npx vitest run`：**451 文件 / 6339 用例全绿**（65.32s）。
+- `npm run conformance:audit`：P0=0 P1=0 P2=2 INFO=45 waived=20，棘轮新增 0 · 修复 33 · 下降 0。
+- `verify:all` 9 步快速子集（tsc / vitest / coverage / ratchet / conformance / modals / nightOrder / dayCycle / matrix）：**VERDICT: ALL GREEN**（4m56s）。
+- `terminal_state` 终局专项：**55 passed**（8.3m）；孤儿点击流含 P3 五角色的 1/7/9 组：**3 passed**（2.6m）。
+- 针对性 E2E：`bmr/full_flow ⑤`、`tb/full_flow ⑥`、`x07_death_chain X07-12` 三条修复用例全部通过。
+
 ## W12.11.126 — 三名官方实验旅行者宿主 UI 接线完成（2026-12-11）
 
 ### 一、黑帮 / 笑匠 / 侏儒：从「纯函数判据」到「真实可操作」

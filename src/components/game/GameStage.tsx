@@ -74,6 +74,11 @@ export const GameStage = () => {
     cerenovusTarget,
     dayAbilityLogs,
     damselGuessed,
+    lilMonstaHolder,
+    yaggababblePhrase,
+    yaggababbleSpokenCountToday,
+    setYaggababblePhrase,
+    setYaggababbleSpokenCountToday,
     shamanKeyword,
     shamanTriggered,
     autoRedHerringInfo,
@@ -1499,6 +1504,19 @@ export const GameStage = () => {
               (controller as any).handleViewDayAbilityResult
             }
             cerenovusTarget={cerenovusTarget}
+            lilMonstaHolder={lilMonstaHolder}
+            yaggababblePhrase={yaggababblePhrase}
+            yaggababbleSpokenCountToday={yaggababbleSpokenCountToday}
+            onUpdateYaggababblePhrase={setYaggababblePhrase}
+            onUpdateYaggababbleSpokenCount={(action) => {
+              if (action === "reset") {
+                setYaggababbleSpokenCountToday(0);
+              } else {
+                setYaggababbleSpokenCountToday((prev) =>
+                  Math.max(0, (prev ?? 0) + action)
+                );
+              }
+            }}
             onUpdateSeat={(seatId, patch) => {
               setSeats((prev) =>
                 prev.map((s) => (s.id === seatId ? { ...s, ...patch } : s))

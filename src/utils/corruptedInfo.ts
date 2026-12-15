@@ -82,6 +82,7 @@ export const INFO_ROLE_KIND: Record<string, KindSpec> = {
   dreamer: { kind: "targets" },
   grandmother: { kind: "targets" },
   // 文本型
+  general: { kind: "text" },
   savant: { kind: "text" },
   puzzlemaster: { kind: "text" },
   artist: { kind: "text" },
@@ -153,6 +154,7 @@ export const ENGINE_SELF_FAKING_ROLE_IDS: ReadonlySet<string> = new Set([
   "pilgrim",
   "priestess",
   "steward",
+  "general",
   // 指控型（假目标必指善良）
   "bounty_hunter",
 ]);

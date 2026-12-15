@@ -185,6 +185,12 @@ export function useGameController() {
     setGossipTrueTonight,
     setGossipSourceSeatId,
     setGossipStatementToday,
+    lilMonstaHolder,
+    setLilMonstaHolder,
+    yaggababblePhrase,
+    setYaggababblePhrase,
+    yaggababbleSpokenCountToday,
+    setYaggababbleSpokenCountToday,
     evilTwinPair,
     setEvilTwinPair,
     pukkaPoisonQueue,
@@ -956,10 +962,14 @@ export function useGameController() {
           }
         }
 
-        // 💄 红唇女郎 (Scarlet Woman) 恶魔继任逻辑：恶魔死亡且死后存活玩家≥4（排除旅行者）时接盘
+        // 💄 红唇女郎 (Scarlet Woman) 恶魔继任逻辑：恶魔（含小怪宝照看者）死亡且死后存活玩家≥4（排除旅行者）时接盘
+        const targetWasLilMonstaHolder = Boolean(
+          (targetSeat as any)?.isLilMonstaHolder ||
+            targetSeat?.statusDetails?.includes("is_lil_monsta")
+        );
         if (
-          targetSeat?.role?.type === "demon" &&
-          !targetSeat.isDemonSuccessor
+          (targetSeat?.role?.type === "demon" || targetWasLilMonstaHolder) &&
+          !targetSeat?.isDemonSuccessor
         ) {
           const aliveNonTravelers = updatedSeats.filter(
             (s) => isSeatAlive(s) && s.role?.type !== "traveler"
@@ -972,26 +982,61 @@ export function useGameController() {
                 !s.isDrunk &&
                 !s.isPoisoned
             );
-            if (swSeat) {
-              const demonRole = targetSeat.role;
-              updatedSeats = updatedSeats.map((s) =>
-                s.id === swSeat.id
-                  ? {
+            if (swSeat && targetSeat) {
+              if (targetWasLilMonstaHolder) {
+                updatedSeats = updatedSeats.map((s) => {
+                  if (s.id === targetSeat.id) {
+                    return {
                       ...s,
-                      role: {
-                        ...(s.role ?? {}),
-                        id: demonRole.id,
-                        name: demonRole.name,
-                        type: "demon",
-                      },
-                      roleId: demonRole.id,
+                      isLilMonstaHolder: false,
+                      statusDetails: (s.statusDetails || []).filter(
+                        (d: any) => d !== "is_lil_monsta" && d !== "照看小怪宝"
+                      ),
+                    };
+                  }
+                  if (s.id === swSeat.id) {
+                    return {
+                      ...s,
+                      isLilMonstaHolder: true,
                       isDemonSuccessor: true,
-                    }
-                  : s
-              );
-              addLog(
-                `💄 红唇女郎（${swSeat.id + 1}号）继承为新的恶魔【${demonRole.name}】，游戏继续！`
-              );
+                      statusDetails: Array.from(
+                        new Set([
+                          ...(s.statusDetails || []),
+                          "is_lil_monsta",
+                          "照看小怪宝",
+                        ])
+                      ),
+                    };
+                  }
+                  return s;
+                });
+                baseDispatch(
+                  gameActions.updateState({ lilMonstaHolder: swSeat.id })
+                );
+                addLog(
+                  `💄 红唇女郎（${swSeat.id + 1}号）接手照看小怪宝成为新恶魔，游戏继续！`
+                );
+              } else if (targetSeat.role) {
+                const demonRole = targetSeat.role;
+                updatedSeats = updatedSeats.map((s) =>
+                  s.id === swSeat.id
+                    ? {
+                        ...s,
+                        role: {
+                          ...(s.role ?? {}),
+                          id: demonRole.id,
+                          name: demonRole.name,
+                          type: "demon",
+                        },
+                        roleId: demonRole.id,
+                        isDemonSuccessor: true,
+                      }
+                    : s
+                );
+                addLog(
+                  `💄 红唇女郎（${swSeat.id + 1}号）继承为新的恶魔【${demonRole.name}】，游戏继续！`
+                );
+              }
             }
           }
         }
@@ -1647,6 +1692,8 @@ export function useGameController() {
     proceedToFirstNight,
     changeRole,
     dispatch: logicDispatch,
+    victoryRef,
+    setVictorySnapshot,
   });
   const {
     executeNomination,
@@ -1706,6 +1753,10 @@ export function useGameController() {
           // 🗣️ 造谣者：白天声明与真假裁定必须进管道（否则夜间恒判「声明错误」）
           gossipStatementToday,
           gossipTrueTonight,
+          // 👶 小怪宝 & 🐍 牙噶巴卜状态透传
+          lilMonstaHolder,
+          yaggababblePhrase,
+          yaggababbleSpokenCountToday,
           // 🌙 本夜已唤醒集合（侍女统计的唯一来源）
           wokenThisNight: wokenThisNightRef.current,
           setEvilTwinPair,

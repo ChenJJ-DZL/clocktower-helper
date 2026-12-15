@@ -48,6 +48,8 @@ export interface WinEvidence {
   fearmongerTargetId?: number | null;
   /** 祖母的孙子座位 ID */
   grandchildSeatId?: number | null;
+  /** 异教领袖发起全体入教并达成一致时的座位 ID */
+  cultLeaderSeatId?: number | null;
   /** 累计被处决的善良玩家数（利维坦口径） */
   goodExecutionsCount?: number;
   /** 当前夜数（涡流/利维坦/剧本级判据） */
@@ -80,7 +82,9 @@ export type WinReasonCode =
   | "LEVIATHAN_DAY5"
   | "FEARMONGER_TARGET_EXECUTED"
   | "ATHEIST_STORYTELLER_EXECUTED"
-  | "GRANDMOTHER_GRANDCHILD_EXECUTED";
+  | "GRANDMOTHER_GRANDCHILD_EXECUTED"
+  | "CULT_LEADER_GOOD_WIN"
+  | "CULT_LEADER_EVIL_WIN";
 
 export type WinSide = "Good" | "Evil";
 
@@ -204,6 +208,16 @@ export const WIN_REASON_META = {
     side: "Evil",
     rule: "祖母与利维坦剧本特殊判据：孙子被处决且利维坦在场，邪恶获胜。",
     requiredEvidence: ["executedSeatId", "grandchildSeatId"],
+  },
+  CULT_LEADER_GOOD_WIN: {
+    side: "Good",
+    rule: "异教领袖：白天提议全体入教且所有善良玩家同意，善良阵营的异教领袖方获胜。",
+    requiredEvidence: ["cultLeaderSeatId", "trigger"],
+  },
+  CULT_LEADER_EVIL_WIN: {
+    side: "Evil",
+    rule: "异教领袖：白天提议全体入教且所有善良玩家同意，邪恶阵营的异教领袖方获胜。",
+    requiredEvidence: ["cultLeaderSeatId", "trigger"],
   },
 } as const satisfies Record<
   WinReasonCode,

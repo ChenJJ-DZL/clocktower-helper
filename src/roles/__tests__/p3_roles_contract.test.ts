@@ -7,7 +7,12 @@
  */
 import { describe, expect, it } from "vitest";
 import { roles, scripts } from "../../../app/data";
+import { checkGameEnd } from "../../../app/gameLogic";
+import nightOrder from "../../data/nightOrder.json";
 import { getRoleDefinition } from "../../roles";
+import { generateDynamicNightQueue } from "../../utils/dynamicQueueGenerator";
+import { buildFullNightOrder } from "../../utils/invariantTesting/engineConfig";
+import { resetLimitedAbilityUses } from "../../utils/LimitedAbilityManager";
 import { computeSetupComposition } from "../../utils/setupComposition";
 import {
   getAbilityForRole,
@@ -16,6 +21,7 @@ import {
 import { cultLeaderAbility } from "../new_engine/cult_leader.ability";
 import { generalAbility } from "../new_engine/general.ability";
 import { goblinAbility } from "../new_engine/goblin.ability";
+import { lil_monstaAbility } from "../new_engine/lil_monsta.ability";
 import { night_watchmanAbility } from "../new_engine/night_watchman.ability";
 import { ojoAbility } from "../new_engine/ojo.ability";
 import { yaggababbleAbility } from "../new_engine/yaggababble.ability";
@@ -157,5 +163,227 @@ describe("P3 核心判据", () => {
     const c = await runRole(cultLeaderAbility, cultSeats, 0, { night: 2 });
     expect(c.meta.abilityResult.evilNeighborCount).toBe(1);
     expect(c.meta.abilityResult.result).toBe(true);
+  });
+
+  it("守夜人进入夜间队列：首夜/他夜均会被唤醒，使用后（含毒醉消耗）不再入队", () => {
+    const order = buildFullNightOrder();
+    const seats = board(["night_watchman", "chef", "empath", "poisoner", "imp"]);
+    const snap = (over: Record<string, any> = {}) =>
+      ({
+        nightCount: 1,
+        seats,
+        phase: "firstNight",
+        deadThisNight: [],
+        todayExecutedId: null,
+        ...over,
+      }) as any;
+
+    const first = generateDynamicNightQueue(order, snap(), {
+      isFirstNight: true,
+    });
+    expect(first.some((n) => n.roleId === "night_watchman" && n.seatId === 0)).toBe(
+      true
+    );
+
+    const other = generateDynamicNightQueue(
+      order,
+      snap({ nightCount: 2, phase: "night", isFirstNight: false }),
+      { isFirstNight: false }
+    );
+    expect(other.some((n) => n.roleId === "night_watchman" && n.seatId === 0)).toBe(
+      true
+    );
+
+    const usedSeats = seats.map((s: any) =>
+      s.id === 0 ? { ...s, hasUsedNightWatchman: true } : s
+    );
+    const usedOther = generateDynamicNightQueue(
+      order,
+      { ...snap({ nightCount: 2, phase: "night" }), seats: usedSeats },
+      { isFirstNight: false }
+    );
+    expect(
+      usedOther.some((n) => n.roleId === "night_watchman")
+    ).toBe(false);
+  });
+
+  it("nightOrder.json：守夜人(night_watchman)双夜独立存在，打更人已拆为 dagengren", () => {
+    const fnWatchman = (nightOrder.firstNight as any[]).find(
+      (n) => n.id === "night_watchman"
+    );
+    const onWatchman = (nightOrder.otherNights as any[]).find(
+      (n) => n.id === "night_watchman"
+    );
+    const dagengren = (nightOrder.otherNights as any[]).find(
+      (n) => n.id === "dagengren"
+    );
+    expect(fnWatchman?.chineseName).toBe("守夜人");
+    expect(onWatchman?.chineseName).toBe("守夜人");
+    expect(dagengren?.chineseName).toBe("打更人");
+  });
+
+  it("守夜人：中毒消耗限次但不通知目标；涡流在场时误导守夜人编号", async () => {
+    resetLimitedAbilityUses();
+    const seats = board(["night_watchman", "chef", "empath", "imp"]);
+    seats[0] = {
+      ...seats[0],
+      isPoisoned: true,
+      statusEffects: [{ type: "poisoned", source: "poisoner", duration: "night" }],
+    };
+    const poisonedRun = await runRole(night_watchmanAbility, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+      targets: [1],
+    });
+    expect(poisonedRun.snapshot.seats[0].hasUsedNightWatchman).toBe(true);
+    expect(poisonedRun.meta.abilityResult.targetNotified).toBe(false);
+    expect(
+      (poisonedRun.snapshot.seats[1].statusDetails ?? []).some((d: string) =>
+        d.includes("得知守夜人")
+      )
+    ).toBe(false);
+    const secondRun = await runRole(
+      night_watchmanAbility,
+      poisonedRun.snapshot.seats,
+      0,
+      { night: 2, targets: [2] }
+    );
+    expect(secondRun.aborted).toBe(true);
+
+    resetLimitedAbilityUses();
+    const vSeats = board(["night_watchman", "chef", "empath", "vortox"]);
+    const vortoxRun = await runRole(night_watchmanAbility, vSeats, 0, {
+      night: 1,
+      phase: "firstNight",
+      targets: [1],
+      snapshot: { vortoxWorld: true, globalEffects: { vortoxWorld: true } },
+    });
+    expect(vortoxRun.meta.abilityResult.targetNotified).toBe(true);
+    expect(vortoxRun.meta.abilityResult.revealedWatchmanId).not.toBe(0);
+    expect(
+      (vortoxRun.snapshot.seats[1].statusDetails ?? []).some((d: string) =>
+        d.includes("得知守夜人")
+      )
+    ).toBe(true);
+  });
+
+  it("异教领袖：夜间双邪/双善邻座转化，中毒不转化；hasAbilityEvenDead 放行", async () => {
+    const evilBoth = board(["cult_leader", "poisoner", "chef", "imp"]);
+    const convEvil = await runRole(cultLeaderAbility, evilBoth, 0, { night: 2 });
+    expect(convEvil.snapshot.seats[0].isEvilConverted).toBe(true);
+
+    const goodBoth = board(["cult_leader", "chef", "imp", "empath"]);
+    goodBoth[0] = { ...goodBoth[0], isEvilConverted: true };
+    const convGood = await runRole(cultLeaderAbility, goodBoth, 0, { night: 2 });
+    expect(convGood.snapshot.seats[0].isEvilConverted).toBe(false);
+    expect(convGood.snapshot.seats[0].isGoodConverted).toBe(true);
+
+    const poisonedBoth = board(["cult_leader", "poisoner", "chef", "imp"]);
+    poisonedBoth[0] = {
+      ...poisonedBoth[0],
+      isPoisoned: true,
+      statusEffects: [{ type: "poisoned" }],
+    };
+    const noConv = await runRole(cultLeaderAbility, poisonedBoth, 0, { night: 2 });
+    expect(noConv.snapshot.seats[0].isEvilConverted).not.toBe(true);
+
+    const deadWithBone = board(["cult_leader", "chef", "imp", "empath"]);
+    deadWithBone[0] = { ...deadWithBone[0], isDead: true, hasAbilityEvenDead: true };
+    const revivedRun = await runRole(cultLeaderAbility, deadWithBone, 0, { night: 2 });
+    expect(revivedRun.aborted).toBe(false);
+  });
+
+  it("小怪宝：官方文案无邪恶处决胜、首夜有优先级、标记照看者且照看者死亡触发恶魔全灭或红唇继任", async () => {
+    const def = roles.find((r) => r.id === "lil_monsta");
+    expect(def?.ability).not.toContain("邪恶获胜");
+    expect(lil_monstaAbility.firstNightPriority).toBeGreaterThan(0);
+
+    const seats = board(["lil_monsta", "poisoner", "chef", "empath"]);
+    const r1 = await runRole(lil_monstaAbility, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+      storytellerInput: { lilMonstaHolder: 1 },
+    });
+    expect(r1.snapshot.lilMonstaHolder).toBe(1);
+    expect(r1.snapshot.seats[1].isLilMonstaHolder).toBe(true);
+    expect(r1.snapshot.seats[1].statusDetails).toContain("is_lil_monsta");
+
+    // 第2夜：同时更新照看者并击杀目标 2 号
+    const r2 = await runRole(lil_monstaAbility, r1.snapshot.seats, 0, {
+      night: 2,
+      storytellerInput: { lilMonstaHolder: 1, killTargetId: 2 },
+    });
+    expect(r2.snapshot.seats[2].isDead).toBe(true);
+
+    // 照看者（1号）被处决死亡且无红唇继任 ⇒ 善良获胜（即使 lil_monsta 原占位仍在场上）
+    const holderExecuted = r2.snapshot.seats.map((s: any) =>
+      s.id === 1 ? { ...s, isDead: true } : s
+    );
+    const end = checkGameEnd(holderExecuted, "execution", 1);
+    expect(end.isGameOver).toBe(true);
+    expect(end.winner).toBe("Good");
+    expect(end.reasonCode).toBe("DEMON_ALL_DEAD");
+  });
+
+  it("牙噶巴卜：首夜给秘密短语、中毒不杀人、死后赋权可运行", async () => {
+    const def = roles.find((r) => r.id === "yaggababble");
+    expect(def?.ability).toContain("首个夜晚");
+    expect(def?.ability).not.toContain("字数");
+
+    const seats = board(["yaggababble", "chef", "empath", "imp"]);
+    const fn = await runRole(yaggababbleAbility, seats, 0, {
+      night: 1,
+      phase: "firstNight",
+      storytellerInput: { phrase: "月亮很圆" },
+    });
+    expect(fn.meta.abilityResult.firstNightPhrase).toBe(true);
+    expect(fn.snapshot.yaggababblePhrase).toBe("月亮很圆");
+    expect(fn.snapshot.seats.every((s: any) => !s.markedForDeath)).toBe(true);
+
+    const poisonedSeats = board(["yaggababble", "chef", "empath", "imp"]);
+    poisonedSeats[0] = {
+      ...poisonedSeats[0],
+      isPoisoned: true,
+      statusEffects: [{ type: "poisoned" }],
+    };
+    const poisonedKill = await runRole(yaggababbleAbility, poisonedSeats, 0, {
+      night: 2,
+      targets: [1],
+      storytellerInput: { curseSpoken: true },
+    });
+    expect(poisonedKill.snapshot.seats[1].markedForDeath).toBeUndefined();
+    expect(poisonedKill.snapshot.seats[1].isDead).toBe(false);
+
+    // 多杀支持：今日说出 2 次 ⇒ 可击杀 2 名目标
+    const multi = await runRole(yaggababbleAbility, seats, 0, {
+      night: 2,
+      targets: [1, 2],
+      storytellerInput: { curseSpoken: true, spokenCount: 2 },
+    });
+    expect(multi.snapshot.seats[1].isDead).toBe(true);
+    expect(multi.snapshot.seats[2].isDead).toBe(true);
+  });
+
+  it("异教领袖：白天入口存在，且全体善良同意时按当前阵营判胜", async () => {
+    const def = getRoleDefinition("cult_leader");
+    expect(def?.day, "cult_leader 缺少白天 day 入口").toBeTruthy();
+    expect(def?.day?.name).toContain("入教");
+
+    const goodBoard = board(["cult_leader", "chef", "empath", "soldier", "imp"]);
+    const goodEnd = checkGameEnd(goodBoard, "check_phase", null, {
+      cultLeaderUnanimousSeatId: 0,
+    });
+    expect(goodEnd.isGameOver).toBe(true);
+    expect(goodEnd.winner).toBe("Good");
+    expect(goodEnd.reasonCode).toBe("CULT_LEADER_GOOD_WIN");
+
+    const evilBoard = board(["cult_leader", "chef", "empath", "soldier", "imp"]);
+    evilBoard[0] = { ...evilBoard[0], isEvilConverted: true };
+    const evilEnd = checkGameEnd(evilBoard, "check_phase", null, {
+      cultLeaderUnanimousSeatId: 0,
+    });
+    expect(evilEnd.isGameOver).toBe(true);
+    expect(evilEnd.winner).toBe("Evil");
+    expect(evilEnd.reasonCode).toBe("CULT_LEADER_EVIL_WIN");
   });
 });

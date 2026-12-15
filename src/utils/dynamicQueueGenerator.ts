@@ -783,6 +783,14 @@ export function generateDynamicNightQueue(
         return false;
       }
     }
+    // 🌙 守夜人（Night Watchman）：每局仅限一次；一旦已使用（含中毒/醉酒消耗），后续夜晚不再唤醒
+    if (
+      entry.roleId === "night_watchman" &&
+      (seat as any).hasUsedNightWatchman === true
+    ) {
+      return false;
+    }
+
     // 自定义过滤
     if (customFilter && !customFilter(entry, seat)) {
       return false;

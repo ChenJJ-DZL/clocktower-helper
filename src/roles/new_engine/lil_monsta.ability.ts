@@ -1,31 +1,90 @@
 /**
- * 小怪物（Lil' Monsta）新引擎技能实现
+ * 小怪宝（Lil' Monsta）新引擎技能实现
  *
- * 【角色能力】"每个夜晚，除小怪物外的所有邪恶玩家可以选择谁获得小怪物标记。"
+ * 【官方角色能力】"每个夜晚，所有爪牙要秘密决定由哪名玩家来照看小怪宝并且“是恶魔”。每个夜晚*，可能会有一名玩家死亡。[+1爪牙]"
  *
- * 每个夜晚，所有邪恶玩家（除当前持有者外）共同决定谁持有小怪物标记。
- * 持有者在夜晚代表小怪物行动（杀人）。
- * 标记 lilMonstaHolder 到 snapshot，供恶魔行动系统查询。
- * targetConfig: min:0, max:0 — 选标记由邪恶阵营内部投票决定，不通过标准选目标。
+ * - 每个夜晚（含首夜）：所有非提线木偶爪牙共同决定谁照看小怪宝（`lilMonstaHolder`）；
+ *   持有者在座位上标记 `isLilMonstaHolder = true` 与 `"is_lil_monsta"`，被处决时按恶魔死亡结算。
+ * - 除首个夜晚外（nightCount >= 2）：说书人决定今晚是否有一名玩家死亡（`killTargetId`），
+ *   遵守士兵免疫、僧侣/旅店老板/茶艺师保护与镇长弹刀。
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
+import { MARIONETTE_NO_WAKE_NOTE } from "../../utils/roleFlags";
+import { isSeatAlive } from "../../utils/seatAlive";
+import {
+  getDemonKillImmunityType,
+  isImmuneToDemonKill,
+  resolveMayorDemonKill,
+} from "../../utils/soldierImmunity";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
-import { MARIONETTE_NO_WAKE_NOTE } from "../../utils/roleFlags";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  // 小怪物持有者可能已经死亡，但能力传递仍可能发生
-  // 不做存活检查，由上层引擎管理
+  // 小怪宝作为团队共同照看的标记，即使原本占用该角色位的座位已死亡，
+  // 只要游戏未结束，每夜仍由爪牙/说书人传递标记与判定击杀。
   return ctx;
 };
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  // 持有者信息通过 storytellerInput 传入（邪恶阵营投票结果）
-  const holderId = ctx.storytellerInput?.lilMonstaHolder as number | undefined;
+  const holderIdRaw =
+    (ctx.storytellerInput as any)?.lilMonstaHolder ?? ctx.targetIds?.[0];
+  const holderId =
+    typeof holderIdRaw === "number" && Number.isFinite(holderIdRaw)
+      ? holderIdRaw
+      : undefined;
+
+  const isFirstNight = Boolean(
+    ctx.snapshot.isFirstNight || Number(ctx.snapshot.nightCount ?? 1) === 1
+  );
+  const rawKillTargetId = (ctx.storytellerInput as any)?.killTargetId as
+    | number
+    | null
+    | undefined;
+  const effective = ctx.meta.abilityEffective !== false;
+
+  let actualKilledId: number | null = null;
+  let originalTargetId: number | null = null;
+  let isBlocked = false;
+  let isRedirected = false;
+  let killReason = isFirstNight ? "首夜不产生恶魔击杀" : "说书人选择今夜平安夜";
+
+  if (!isFirstNight && rawKillTargetId != null) {
+    originalTargetId = rawKillTargetId;
+    const seats = ctx.snapshot.seats ?? [];
+    const target = seats.find((s: any) => s.id === rawKillTargetId);
+    if (!effective) {
+      isBlocked = true;
+      killReason = "能力处于受干扰（失效）状态，未造成死亡";
+    } else if (!target || !isSeatAlive(target)) {
+      isBlocked = true;
+      killReason = "目标无效或已死亡";
+    } else if (isImmuneToDemonKill(target)) {
+      const immType = getDemonKillImmunityType(target);
+      isBlocked = true;
+      killReason = `目标受到保护（${immType}），免于死亡`;
+    } else {
+      const mayorResult = resolveMayorDemonKill(
+        seats,
+        target,
+        undefined,
+        undefined,
+        ctx.storytellerInput?.mayorSubstituteId,
+        `mayorKill|${(ctx.snapshot as any)?.nightCount ?? 0}|lil_monsta`
+      );
+      if (mayorResult.substituted && mayorResult.substituteSeat) {
+        actualKilledId = mayorResult.substituteSeat.id;
+        isRedirected = true;
+        killReason = "镇长转嫁伤害至替代目标";
+      } else {
+        actualKilledId = rawKillTargetId;
+        killReason = "小怪宝夜杀成功";
+      }
+    }
+  }
 
   return {
     ...ctx,
@@ -34,6 +93,11 @@ const calculate = async (
       abilityResult: {
         holderId: holderId ?? null,
         hasHolder: holderId !== undefined,
+        killedPlayerId: actualKilledId,
+        originalTargetId,
+        isBlocked,
+        isRedirected,
+        killReason,
       },
     },
   };
@@ -43,13 +107,52 @@ const stateUpdate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
-  if (!r?.hasHolder) return ctx;
+  const hasHolder = Boolean(r?.hasHolder && r?.holderId != null);
+  const holderId: number | null = hasHolder
+    ? r.holderId
+    : ((ctx.snapshot as any).lilMonstaHolder ?? null);
+  const killedId: number | null = r?.killedPlayerId ?? null;
+  const nightCount = Number(ctx.snapshot.nightCount ?? 1);
+
+  if (!hasHolder && killedId == null) {
+    return ctx;
+  }
+
+  const updatedSeats = (ctx.snapshot.seats ?? []).map((s: any) => {
+    let next = s;
+    if (hasHolder) {
+      const isHolder = s.id === holderId;
+      const cleanedDetails = (s.statusDetails || []).filter(
+        (d: any) =>
+          typeof d === "string" && d !== "照看小怪宝" && d !== "is_lil_monsta"
+      );
+      next = {
+        ...next,
+        isLilMonstaHolder: isHolder,
+        statusDetails: isHolder
+          ? [...cleanedDetails, "is_lil_monsta", "照看小怪宝"]
+          : cleanedDetails,
+      };
+    }
+    if (killedId != null && s.id === killedId && isSeatAlive(next)) {
+      next = {
+        ...next,
+        isDead: true,
+        markedForDeath: true,
+        diedAtNight: nightCount,
+        deathSource: "lil_monsta",
+        deathSourceSeatId: ctx.actionNode.seatId,
+      };
+    }
+    return next;
+  });
 
   return {
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
-      lilMonstaHolder: r.holderId,
+      seats: updatedSeats,
+      lilMonstaHolder: holderId,
       _abilityResults: {
         ...((ctx.snapshot as any)._abilityResults ?? {}),
         lilMonsta: r,
@@ -64,7 +167,17 @@ const postProcess = async (
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
   const holderLabel = r?.holderId != null ? `${r.holderId + 1}号` : "无";
-  const log = `[小怪物] 标记传递至 ${holderLabel}`;
+  const killLabel =
+    r?.killedPlayerId != null
+      ? `，今晚死亡目标：${r.killedPlayerId + 1}号`
+      : r?.isBlocked
+        ? `（${r.killReason}）`
+        : "";
+  const log = `[小怪宝] 照看者：${holderLabel}${killLabel}`;
+  const playerFacingLog =
+    r?.holderId != null
+      ? `今晚由【${holderLabel}】照看小怪宝。`
+      : "小怪宝行动已完成。";
   console.log(log);
 
   return {
@@ -72,51 +185,44 @@ const postProcess = async (
     meta: {
       ...ctx.meta,
       prompt:
-        `邪恶阵营选择谁获得【小怪物】标记。（当前持有者：${holderLabel}）` +
+        `邪恶阵营选择谁照看【小怪宝】并且“是恶魔”。（当前照看者：${holderLabel}）` +
         MARIONETTE_NO_WAKE_NOTE +
         " 提线木偶不参与这次共同决定。",
       abilityLog: log,
+      displayInfo: {
+        type: "lil_monsta_action",
+        holderId: r?.holderId ?? null,
+        killedPlayerId: r?.killedPlayerId ?? null,
+        isBlocked: Boolean(r?.isBlocked),
+        log,
+        playerFacingLog,
+        storytellerCorrection: r?.isBlocked ? r.killReason : undefined,
+      },
     },
   };
 };
 
 export const lil_monstaAbility = createRoleAbility({
-  /** 小怪物（Lil' Monsta）标识符 */
   roleId: "lil_monsta",
   effectSemantics: "info",
-  /** 能力标识符 */
   abilityId: "lil_monsta_pass",
-  /** 能力中文名 */
-  abilityName: "恶魔标记传递",
-
-  /** 触发时机：每夜 */
-  triggerTiming: [AbilityTriggerTiming.EVERY_NIGHT],
-  /** 唤醒优先级（早些唤醒让邪恶阵营投票） */
-  firstNightPriority: null,
+  abilityName: "照看小怪宝",
+  triggerTiming: [
+    AbilityTriggerTiming.FIRST_NIGHT,
+    AbilityTriggerTiming.EVERY_NIGHT,
+  ],
+  firstNightPriority: 32,
   otherNightPriority: 45,
-  /** 首夜也唤醒 */
   firstNightOnly: false,
-  /** 唤醒提示词 ID */
   wakePromptId: "role.lil_monsta.wake",
-
-  /**
-   * 目标选择配置
-   * min: 0, max: 0 — 标记传递由邪恶阵营投票决定
-   * 结果通过 storytellerInput.lilMonstaHolder 传入
-   */
   targetConfig: {
     min: 0,
     max: 0,
     allowSelf: false,
     allowDead: false,
   },
-
-  /** preCheck：无前置校验 */
   preCheck: [preCheck],
-  /** calculate：读取持有者投票结果 */
   calculate: [calculate],
-  /** stateUpdate：持久化 lilMonstaHolder */
   stateUpdate: [stateUpdate],
-  /** postProcess：日志与提示词 */
   postProcess: [postProcess],
 });

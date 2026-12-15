@@ -362,6 +362,22 @@ export function runConformanceAudit(input: AuditInput): ConformanceReport {
       const official = mapping.spec;
       const variant = isVariantMapping(mapping);
       mappedSpecs.add(official);
+      // 同一官方角色在规范里可能存在多个文档条目（如「将军」与「将军（实验角色）」）：
+      // 只要项目实现命中了其中一个，就应视为该角色的全部条目均已覆盖，
+      // 否则另一条会被 spec.role.unimplemented 误报为「未实现」。
+      const mappedEnKey = normalizeEnglishName(official.nameEn || "");
+      const mappedCnKey = stripChineseVariantSuffix(official.nameCn || "");
+      for (const sibling of spec.roles) {
+        if (sibling === official) continue;
+        const siblingEn = normalizeEnglishName(sibling.nameEn || "");
+        const siblingCn = stripChineseVariantSuffix(sibling.nameCn || "");
+        if (
+          (mappedEnKey && siblingEn === mappedEnKey) ||
+          (mappedCnKey && siblingCn === mappedCnKey)
+        ) {
+          mappedSpecs.add(sibling);
+        }
+      }
       mappedByMethod[mapping.matchedBy] =
         (mappedByMethod[mapping.matchedBy] ?? 0) + 1;
 

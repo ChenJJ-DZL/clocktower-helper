@@ -1,48 +1,79 @@
 /**
  * 将军（General）新引擎技能实现
  *
- * 【角色能力】"你可以得知己方阵营当前的局势优劣。"
+ * 【官方角色能力】"每个夜晚，你会得知说书人认为哪个阵营当前更有优势（善良/邪恶/均势）。"
  *
- * 将军可以感知己方阵营的局势，了解善良与邪恶阵营谁占优势。
+ * 将军可以感知场上双方阵营的当前局势优劣：
+ * - 正常清醒且无涡流干扰：返回真实局势（善良占优 / 邪恶占优 / 势均力敌）；
+ * - 受醉酒 / 中毒 / 涡流干扰（meta.abilityEffective === false）：返回确定性错误局势，
+ *   绝不直接泄漏真实对比结果，并登记到 ENGINE_SELF_FAKING_ROLE_IDS。
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
-import { isSeatTownsfolkOrOutsider } from "../../utils/seatAlignment";
+import { isSeatAlive } from "../../utils/seatAlive";
+import { isSeatEvil } from "../../utils/seatAlignment";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
+const GENERAL_STATUSES = ["善良占优", "邪恶占优", "势均力敌"] as const;
+type GeneralStatus = (typeof GENERAL_STATUSES)[number];
+
+/**
+ * 为受干扰（醉酒/中毒/涡流）下的将军生成确定性错位局势，
+ * 保证玩家得到的结论严格不同于真实局势。
+ */
+function pickFakeGeneralStatus(
+  trueStatus: GeneralStatus,
+  actorSeatId: number,
+  nightCount: number
+): GeneralStatus {
+  const alternatives = GENERAL_STATUSES.filter((s) => s !== trueStatus);
+  const rng = createDeterministicRandom(
+    `general-fake|${nightInfoSeed("general", actorSeatId, nightCount)}`
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+  return alternatives[Math.floor(rng() * alternatives.length)] ?? alternatives[0];
+}
+
+const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const seats = ctx.snapshot.seats;
-  const evil = seats.filter(
-    (s: any) =>
-      !s.isDead &&
-      s.role &&
-      (s.role.type === "minion" || s.role.type === "demon")
-  ).length;
-  const good = seats.filter(
-    (s: any) =>
-      !s.isDead &&
-      s.role &&
-      (isSeatTownsfolkOrOutsider(s))
-  ).length;
-  const status =
+  const seats = ctx.snapshot.seats ?? [];
+  const aliveSeats = seats.filter((s: any) => s?.role && isSeatAlive(s));
+  const evil = aliveSeats.filter((s: any) => isSeatEvil(s)).length;
+  const good = aliveSeats.filter((s: any) => !isSeatEvil(s)).length;
+
+  const trueStatus: GeneralStatus =
     evil > good ? "邪恶占优" : good > evil ? "善良占优" : "势均力敌";
+
+  const isEffective = ctx.meta.abilityEffective !== false;
+  const nightCount = Number(ctx.snapshot.nightCount ?? 1);
+  const status: GeneralStatus = isEffective
+    ? trueStatus
+    : pickFakeGeneralStatus(trueStatus, ctx.actionNode.seatId, nightCount);
+
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
-      abilityResult: { goodCount: good, evilCount: evil, status },
+      isCorrupted: !isEffective,
+      abilityResultTrue: trueStatus,
+      abilityResult: {
+        goodCount: good,
+        evilCount: evil,
+        status,
+        trueStatus,
+        isCorrupted: !isEffective,
+      },
     },
   };
 };
@@ -68,14 +99,28 @@ const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
-  const log = `[General] 将军感知局势：${r?.status ?? "未知"}（善${r?.goodCount ?? 0}:恶${r?.evilCount ?? 0}）`;
+  const status = r?.status ?? "未知";
+  const tag = r?.isCorrupted ? "【受干扰】" : "";
+  const trueNote =
+    r?.isCorrupted && r?.trueStatus ? `，真实：${r.trueStatus}` : "";
+  const log = `[General]${tag} 将军感知局势：${status}（善${r?.goodCount ?? 0}:恶${r?.evilCount ?? 0}${trueNote}）`;
+  const playerFacingLog = `当前局势：${status}`;
   console.log(log);
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
       abilityLog: log,
-      prompt: `唤醒${ctx.actionNode.seatId + 1}号【将军】，告知当前局势：${r?.status ?? "未知"}。`,
+      prompt: `唤醒${ctx.actionNode.seatId + 1}号【将军】，告知当前局势：${status}。`,
+      displayInfo: {
+        type: "general_info",
+        status,
+        goodCount: r?.goodCount ?? 0,
+        evilCount: r?.evilCount ?? 0,
+        isCorrupted: Boolean(r?.isCorrupted),
+        log,
+        playerFacingLog,
+      },
     },
   };
 };

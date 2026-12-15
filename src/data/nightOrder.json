@@ -499,6 +499,12 @@
       "description": "（在进入首个夜晚时立即通知赏金猎人转变的那个镇民他的阵营发生了变化）唤醒赏金猎人，对他指向一名邪恶玩家。"
     },
     {
+      "id": "night_watchman",
+      "chineseName": "守夜人",
+      "englishName": "nightwatchman",
+      "description": "唤醒守夜人，让他摇头不使用能力或选择一名玩家。如果他选择了一名玩家，唤醒该玩家，对其展示守夜人角色标记并指向守夜人。"
+    },
+    {
       "id": "cult_leader",
       "chineseName": "异教领袖",
       "englishName": "cultleader",
@@ -573,7 +579,7 @@
       "description": "唤醒掮客，让他选择两名玩家，如果这两名玩家阵营相同，放置“熟客”标记。"
     },
     {
-      "id": "night_watchman",
+      "id": "dagengren",
       "chineseName": "打更人",
       "englishName": "dagengren",
       "description": "唤醒打更人，让他进行猜测，并放置提示标记到对应玩家旁。"
@@ -1231,6 +1237,12 @@
       "chineseName": "赏金猎人",
       "englishName": "bountyhunter",
       "description": "如果赏金猎人之前得知的玩家死亡，唤醒赏金猎人，对他指向一名新的邪恶玩家。"
+    },
+    {
+      "id": "night_watchman",
+      "chineseName": "守夜人",
+      "englishName": "nightwatchman",
+      "description": "如果守夜人未使用过能力，唤醒守夜人，让他摇头不使用能力或选择一名玩家。如果他选择了一名玩家，唤醒该玩家，对其展示守夜人角色标记并指向守夜人。"
     },
     {
       "id": "cult_leader",

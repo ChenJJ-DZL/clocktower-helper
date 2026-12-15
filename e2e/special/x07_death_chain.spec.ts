@@ -350,11 +350,27 @@ test.describe("X07-12 全灭终局", () => {
         break;
       }
       const before = await snapNow(page);
-      const aliveGoods = (before?.seats ?? []).filter(
-        (s: any) => !s.isDead && !isMinionOrDemonRole(s.role)
+      const beforeSeats = before?.seats ?? [];
+      const grandmaSeat = beforeSeats.find(
+        (s: any) => s.role?.id === "grandmother"
       );
-      if (aliveGoods.length < 2) break;
-      const picks = aliveGoods.slice(0, 2).map((s: any) => s.id + 1);
+      const grandchildId = grandmaSeat?.grandchildId ?? null;
+      // 避开祖母孙子与带额外连带/免死的角色（只为构造稳定的 9→7→5→3 双杀序列，不混入连带死亡分支）
+      const aliveSafeGoods = beforeSeats.filter(
+        (s: any) =>
+          !s.isDead &&
+          !isMinionOrDemonRole(s.role) &&
+          !s.isGrandchild &&
+          s.id !== grandchildId &&
+          s.role?.id !== "sailor" &&
+          s.role?.id !== "fool"
+      );
+      const fallbackGoods = beforeSeats.filter(
+        (s: any) => !s.isDead && s.role?.type !== "demon" && !s.isGrandchild && s.id !== grandchildId
+      );
+      const pool = aliveSafeGoods.length >= 2 ? aliveSafeGoods : fallbackGoods;
+      if (pool.length < 2) break;
+      const picks = pool.slice(0, 2).map((s: any) => s.id + 1);
       const rep = await driveNight(page, [
         { role: "shabaloth", targets: picks, note: "每夜双杀" },
       ]);

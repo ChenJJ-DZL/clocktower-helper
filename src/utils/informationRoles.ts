@@ -38,6 +38,7 @@ export const INFORMATION_ROLE_IDS = new Set<string>([
   "minstrel",
   "alsaahir",
   "high_priestess",
+  "general",
   "village_idiot",
   "whisperer",
   // 非镇民的信息类

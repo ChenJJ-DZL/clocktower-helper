@@ -174,6 +174,9 @@ export function createSnapshotFromState(
     gossipStatementToday: state.gossipStatementToday,
     gossipTrueTonight: state.gossipTrueTonight,
     gossipSourceSeatId: state.gossipSourceSeatId,
+    lilMonstaHolder: state.lilMonstaHolder,
+    yaggababblePhrase: state.yaggababblePhrase,
+    yaggababbleSpokenCountToday: state.yaggababbleSpokenCountToday,
     timer: state.timer,
     startTime: state.startTime ? state.startTime.toISOString() : null,
     selectedRole: state.selectedRole,
@@ -635,6 +638,9 @@ export function buildRestoreUpdatesFromSnapshot(
     gossipStatementToday: migratedSnap.gossipStatementToday ?? "",
     gossipTrueTonight: migratedSnap.gossipTrueTonight ?? false,
     gossipSourceSeatId: migratedSnap.gossipSourceSeatId ?? null,
+    lilMonstaHolder: migratedSnap.lilMonstaHolder ?? null,
+    yaggababblePhrase: migratedSnap.yaggababblePhrase ?? "",
+    yaggababbleSpokenCountToday: migratedSnap.yaggababbleSpokenCountToday ?? 0,
     timer: migratedSnap.timer ?? 0,
     startTime: migratedSnap.startTime
       ? new Date(migratedSnap.startTime)

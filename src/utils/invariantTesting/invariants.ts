@@ -294,6 +294,7 @@ export const KNOWN_UNIMPLEMENTED = new Set([
   "pockmarked_witch",
   "tyrant",
   "rumor_monger",
+  "dagengren", // 华灯初上「打更人」，原错误复用 night_watchman ID，拆分后按未实现登记
 ]);
 
 /** 系统级步骤（非角色能力） */

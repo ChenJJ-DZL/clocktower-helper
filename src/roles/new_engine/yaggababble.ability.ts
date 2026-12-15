@@ -1,105 +1,191 @@
 /**
- * 亚加巴布（Yaggababble）新引擎技能实现
+ * 牙噶巴卜（Yaggababble）新引擎技能实现
  *
- * 【角色能力】"每夜，选择一名玩家。如果有咒语句被说出，该玩家死亡。"
+ * 【官方角色能力】"在你的首个夜晚，你会得知一段秘密短语。每次你在白天公开说出这段短语，当天便可能会有一名玩家在这之后死亡。"
  *
- * 每夜选择一名玩家作为目标。
- * 如果白天有咒语句（curse phrase）被玩家说出，该玩家在夜晚死亡。
- * 咒语句由说书人在 storytellerInput.curseSpoken 中传入。
+ * 规则与流程要点：
+ * - 首夜：向牙噶巴卜展示秘密短语（支持 `storytellerInput.phrase` / `snapshot.yaggababblePhrase` 或默认短语），不产生击杀；
+ * - 后续夜晚：依据今日白天公开说出短语的次数（`storytellerInput.curseSpoken` / `spokenCount` / `snapshot.yaggababbleSpokenCountToday`）
+ *   执行 0~spokenCount 名死亡（受中毒/醉酒 `abilityEffective === false`、士兵/僧侣保护与镇长弹刀约束）。
  */
-
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
+import { isSeatAlive } from "../../utils/seatAlive";
+import {
+  getDemonKillImmunityType,
+  isImmuneToDemonKill,
+  resolveMayorDemonKill,
+} from "../../utils/soldierImmunity";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
-// ─── 前置校验中间件 ────────────────────────────────────────────────────
+const DEFAULT_YAGGABABBLE_PHRASES = [
+  "这很可疑",
+  "今夜不太平",
+  "我觉得问题很大",
+  "你们怎么看",
+] as const;
 
-/**
- * preCheck：存活检测
- * 亚加巴布死亡时技能不应触发。
- */
+export function pickYaggababblePhrase(seatId: number): string {
+  const idx = Math.abs(seatId) % DEFAULT_YAGGABABBLE_PHRASES.length;
+  return DEFAULT_YAGGABABBLE_PHRASES[idx] ?? "这很可疑";
+}
+
 const preCheckAlive = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) {
-    return { ...ctx, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
-  return ctx;
+  return commonPreCheckAlive(ctx);
 };
 
-// ─── 计算中间件 ─────────────────────────────────────────────────────────
-
-/**
- * calculate：检测咒语句是否说出并确定目标
- *
- * 从 storytellerInput.curseSpoken 获取咒语句状态。
- * 如果咒语句已被说出，目标玩家死亡。
- * 即使咒语句未被说出，亚加巴布仍可选择目标（为后续轮次做准备）。
- */
 const calculateResult = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const targetId = ctx.targetIds?.[0];
-  if (targetId === undefined || targetId === null) {
-    return { ...ctx, aborted: true, abortReason: "亚加巴布未选择目标" };
+  const isFirstNight = Boolean(
+    ctx.snapshot.isFirstNight || Number(ctx.snapshot.nightCount ?? 1) === 1
+  );
+  const phrase = String(
+    (ctx.storytellerInput as any)?.phrase ||
+      (ctx.snapshot as any)?.yaggababblePhrase ||
+      pickYaggababblePhrase(ctx.actionNode.seatId)
+  );
+
+  // 首夜只得知秘密短语，不执行击杀
+  if (isFirstNight) {
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        abilityResult: {
+          firstNightPhrase: true,
+          phrase,
+          targetId: null,
+          targetIds: [],
+          killedIds: [],
+          curseSpoken: false,
+          spokenCount: 0,
+          willDie: false,
+          blockedReasons: [],
+        },
+      },
+    };
   }
 
-  const curseSpoken = !!(ctx.storytellerInput as any)?.curseSpoken;
+  const rawTargets = (ctx.targetIds ?? []).filter(
+    (id): id is number => id !== undefined && id !== null
+  );
+  const hasExplicitCurseInput =
+    (ctx.storytellerInput as any)?.curseSpoken !== undefined;
+  const spokenCountInput = (ctx.storytellerInput as any)?.spokenCount;
+  const snapshotSpokenCount = Number(
+    (ctx.snapshot as any)?.yaggababbleSpokenCountToday ?? 0
+  );
+
+  const curseSpoken = hasExplicitCurseInput
+    ? Boolean((ctx.storytellerInput as any).curseSpoken)
+    : snapshotSpokenCount > 0;
+  const spokenCount =
+    typeof spokenCountInput === "number"
+      ? spokenCountInput
+      : curseSpoken
+        ? Math.max(1, snapshotSpokenCount, rawTargets.length)
+        : 0;
+
+  const effective = ctx.meta.abilityEffective !== false;
+  const killedIds: number[] = [];
+  const blockedReasons: string[] = [];
+
+  if (curseSpoken && rawTargets.length > 0) {
+    if (!effective) {
+      blockedReasons.push("牙噶巴卜处于中毒/醉酒状态，本次短语不会造成死亡");
+    } else {
+      const cap = Math.max(1, spokenCount);
+      const selected = rawTargets.slice(0, cap);
+      const seats = ctx.snapshot.seats ?? [];
+      for (const tid of selected) {
+        const targetSeat = seats.find((s: any) => s.id === tid);
+        if (!targetSeat || !isSeatAlive(targetSeat)) {
+          blockedReasons.push(`${tid + 1}号无效或已死亡`);
+          continue;
+        }
+        if (isImmuneToDemonKill(targetSeat)) {
+          const immType = getDemonKillImmunityType(targetSeat);
+          blockedReasons.push(`${tid + 1}号受到保护（${immType}），免于死亡`);
+          continue;
+        }
+        const mayorResult = resolveMayorDemonKill(
+          seats,
+          targetSeat,
+          undefined,
+          undefined,
+          (ctx.storytellerInput as any)?.mayorSubstituteId,
+          `mayorKill|${(ctx.snapshot as any)?.nightCount ?? 0}|yaggababble|${tid}`
+        );
+        if (mayorResult.substituted && mayorResult.substituteSeat) {
+          if (!killedIds.includes(mayorResult.substituteSeat.id)) {
+            killedIds.push(mayorResult.substituteSeat.id);
+          }
+        } else if (!killedIds.includes(tid)) {
+          killedIds.push(tid);
+        }
+      }
+    }
+  }
 
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
-        targetId,
+        firstNightPhrase: false,
+        phrase,
+        targetId: rawTargets[0] ?? null,
+        targetIds: rawTargets,
+        killedIds,
         curseSpoken,
-        willDie: curseSpoken,
+        spokenCount,
+        willDie: killedIds.length > 0,
+        blockedReasons,
       },
     },
   };
 };
 
-// ─── 状态更新中间件 ────────────────────────────────────────────────────
-
-/**
- * stateUpdate：执行诅咒杀戮
- *
- * 如果咒语句已被说出，标记目标玩家为死亡。
- */
 const stateUpdateResult = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const abilityResult = ctx.meta.abilityResult as
-    | { targetId: number; curseSpoken: boolean; willDie: boolean }
-    | undefined;
-
+  const abilityResult = ctx.meta.abilityResult as any;
   if (!abilityResult) return ctx;
 
-  const { targetId, curseSpoken } = abilityResult;
-  const updatedSeats = [...ctx.snapshot.seats];
+  const { firstNightPhrase, phrase, targetId, killedIds, curseSpoken, willDie } =
+    abilityResult;
+  const nightCount = Number(ctx.snapshot.nightCount ?? 1);
+  let updatedSeats = [...(ctx.snapshot.seats ?? [])];
 
-  if (curseSpoken) {
-    const targetIdx = updatedSeats.findIndex((s: any) => s.id === targetId);
-    if (targetIdx !== -1) {
-      updatedSeats[targetIdx] = {
-        ...updatedSeats[targetIdx],
+  if (!firstNightPhrase && Array.isArray(killedIds) && killedIds.length > 0) {
+    updatedSeats = updatedSeats.map((s: any) => {
+      if (!killedIds.includes(s.id)) return s;
+      return {
+        ...s,
+        isDead: true,
         markedForDeath: true,
+        diedAtNight: nightCount,
         deathSource: "yaggababble_curse",
         deathSourceSeatId: ctx.actionNode.seatId,
       };
-    }
+    });
   }
 
   const record = {
+    firstNightPhrase: Boolean(firstNightPhrase),
+    phrase,
     targetId,
-    curseSpoken,
-    willDie: curseSpoken,
-    nightCount: ctx.snapshot.nightCount ?? 0,
+    killedIds: killedIds ?? [],
+    curseSpoken: Boolean(curseSpoken),
+    willDie: Boolean(willDie),
+    nightCount,
     timestamp: Date.now(),
   };
 
@@ -107,6 +193,7 @@ const stateUpdateResult = async (
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
+      yaggababblePhrase: phrase,
       seats: updatedSeats,
       _abilityResults: {
         ...((ctx.snapshot as any)._abilityResults ?? {}),
@@ -120,80 +207,91 @@ const stateUpdateResult = async (
   };
 };
 
-// ─── 后置处理中间件 ────────────────────────────────────────────────────
-
-/**
- * postProcess：生成日志和说书人提示词
- */
 const postProcessResult = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const record = ctx.meta.yaggaResult as
-    | { targetId: number; curseSpoken: boolean; willDie: boolean }
-    | undefined;
-
+  const r = ctx.meta.abilityResult as any;
+  const record = ctx.meta.yaggaResult as any;
   if (!record) return ctx;
 
-  const targetLabel = `${record.targetId + 1}号`;
-  const curseStatus = record.curseSpoken ? "已说出" : "未说出";
+  if (record.firstNightPhrase) {
+    const prompt = `唤醒${ctx.actionNode.seatId + 1}号【牙噶巴卜】，告知秘密短语：【${record.phrase}】。`;
+    const log = `[牙噶巴卜] 首夜得知秘密短语：【${record.phrase}】`;
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        prompt,
+        abilityLog: log,
+        displayInfo: {
+          type: "yaggababble_phrase",
+          phrase: record.phrase,
+          log,
+          playerFacingLog: `你的秘密短语是：【${record.phrase}】\n\n每个白天你每次公开说出这段短语，当天便可能会有一名玩家在这之后死亡。`,
+        },
+      },
+    };
+  }
 
-  const simLog = `[亚加巴布] ${record.curseSpoken ? `诅咒触发 — ${targetLabel} 将死亡` : `咒语句未说出 — ${targetLabel} 存活`}`;
-  const storytellerPrompt = `唤醒${ctx.actionNode.seatId + 1}号【亚加巴布】，选择一名玩家。（咒语句${curseStatus}，${record.curseSpoken ? `${targetLabel}将死亡` : "今夜无人因诅咒死亡"}）`;
-  const abilityLog = `亚加巴布选中【${targetLabel}】，咒语句${curseStatus}${record.curseSpoken ? `，【${targetLabel}】将死亡` : ""}`;
+  const killedLabels = (record.killedIds as number[]).map(
+    (id) => `${id + 1}号`
+  );
+  const blockedNote =
+    Array.isArray(r?.blockedReasons) && r.blockedReasons.length > 0
+      ? `（${r.blockedReasons.join("；")}）`
+      : "";
+  const curseStatus = record.curseSpoken
+    ? `已公开说出${r?.spokenCount ? ` ${r.spokenCount} 次` : ""}`
+    : "今日未说出";
 
-  console.log(simLog);
+  const abilityLog =
+    killedLabels.length > 0
+      ? `牙噶巴卜（短语【${record.phrase}】${curseStatus}），击杀：【${killedLabels.join("、")}】${blockedNote}`
+      : `牙噶巴卜（短语【${record.phrase}】${curseStatus}），今晚无人因该能力死亡${blockedNote}`;
+
+  console.log(`[亚加巴布] ${abilityLog}`);
 
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
-      prompt: storytellerPrompt,
+      prompt: `唤醒${ctx.actionNode.seatId + 1}号【牙噶巴卜】环节：短语【${record.phrase}】${curseStatus}。${killedLabels.length > 0 ? `${killedLabels.join("、")}死亡。` : "今晚无死亡。"}`,
       abilityLog,
       displayInfo: {
         type: "yaggababble_action",
         targetId: record.targetId,
-        targetLabel: record.targetId + 1,
+        killedIds: record.killedIds,
         curseSpoken: record.curseSpoken,
+        phrase: record.phrase,
         log: abilityLog,
+        playerFacingLog: "你的行动已记录，请闭眼入睡。",
+        storytellerCorrection:
+          Array.isArray(r?.blockedReasons) && r.blockedReasons.length > 0
+            ? r.blockedReasons.join("；")
+            : undefined,
       },
     },
   };
 };
 
-// ─── 导出能力注册 ─────────────────────────────────────────────────────
-
 export const yaggababbleAbility = createRoleAbility({
-  /** 角色标识符 */
   roleId: "yaggababble",
-  /** 能力标识符 */
   abilityId: "yaggababble_night_curse",
-  /** 能力中文名 */
-  abilityName: "诅咒咒杀",
-
-  /** 触发时机：每晚 */
+  abilityName: "秘密短语",
   triggerTiming: [
     AbilityTriggerTiming.FIRST_NIGHT,
     AbilityTriggerTiming.EVERY_NIGHT,
   ],
-  /** 唤醒优先级（恶魔级别） */
   firstNightPriority: 46,
   otherNightPriority: 59,
-  /** 首夜可行动 */
   firstNightOnly: false,
-  /** 唤醒提示词 ID */
   wakePromptId: "role.yaggababble.wake",
-
-  /**
-   * 目标选择配置
-   * 必须选择一名玩家作为诅咒目标。
-   */
   targetConfig: {
-    min: 1,
-    max: 1,
-    allowSelf: false,
+    min: 0,
+    max: 3,
+    allowSelf: true,
     allowDead: false,
   },
-
   preCheck: [preCheckAlive],
   calculate: [calculateResult],
   stateUpdate: [stateUpdateResult],

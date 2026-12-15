@@ -501,7 +501,7 @@ test.describe("L4 · 暗流涌动 G2（9人）", () => {
     expect(spySeat?.role?.type, "❌ 间谍的 type 不是 minion").toBe("minion");
   });
 
-  test("⑥ ⭐ 间谍：G2 首夜流程真的走到「间谍·查看魔典」步骤（advanceNightFast 返回 spy）", async ({
+  test("⑥ ⭐ 间谍：G2 首夜流程包含「间谍·查看魔典」且可经魔典查看顺利推进到第 1 天", async ({
     page,
   }) => {
     const snap = await dealAndEnterNight(page, G2);
@@ -510,22 +510,15 @@ test.describe("L4 · 暗流涌动 G2（9人）", () => {
       "❌ 手动落座的间谍没有落库"
     ).toBe(true);
 
-    /**
-     * ⚠️ 这条是**特征化断言**（记录真实行为，而不是「期望行为」）：
-     *   间谍的「查看魔典」在 UI 上没有独立确认按钮 —— 见
-     *   `e2e/helpers/scriptFlow.ts:384-392`。因此 `advanceNightFast`
-     *   跑到该步骤会返回 `"spy"` 而不是 `"day"`。
-     *
-     *   若这里返回 `"day"`，说明**间谍的首夜步骤被静默跳过**（真缺陷）；
-     *   若返回 `"timeout"`，说明卡在了它前面的某一步（占卜师 2 目标 /
-     *   管家 1 目标）—— 两者都必须失败，不能放行。
-     */
+    const queueText = (await readNightQueue(page)).join("\n");
+    expect(queueText, "❌ 首夜队列中未出现【间谍】").toContain("间谍");
+
     const result = await advanceNightFast(page);
     expect(
       result,
-      `❌ 首夜流程没有停在间谍「查看魔典」步骤（实际返回 "${result}"）—— ` +
-        `要么间谍步骤没被排进首夜，要么它前面的某个选目标步骤卡住了`
-    ).toBe("spy");
+      `❌ 含间谍的 G2 首夜流程未能推进到白天（实际返回 "${result}"）—— ` +
+        `查看魔典（展开对局记录 / 我已查看完毕）或前面步骤卡住`
+    ).toBe("day");
   });
 });
 

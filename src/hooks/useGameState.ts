@@ -86,6 +86,9 @@ export function useGameState() {
     gossipStatementToday,
     gossipTrueTonight,
     gossipSourceSeatId,
+    lilMonstaHolder,
+    yaggababblePhrase,
+    yaggababbleSpokenCountToday,
     currentModal,
     dayAbilityForm,
     baronSetupCheck,
@@ -519,6 +522,28 @@ export function useGameState() {
     (val: boolean) =>
       dispatch(gameActions.updateState({ fangGuConverted: val })),
     [dispatch]
+  );
+  const setLilMonstaHolder = useCallback(
+    (val: number | null) =>
+      dispatch(gameActions.updateState({ lilMonstaHolder: val })),
+    [dispatch]
+  );
+  const setYaggababblePhrase = useCallback(
+    (val: string) =>
+      dispatch(gameActions.updateState({ yaggababblePhrase: val })),
+    [dispatch]
+  );
+  const setYaggababbleSpokenCountToday = useCallback(
+    (val: number | ((prev: number) => number)) => {
+      const next =
+        typeof val === "function" ? val(state.yaggababbleSpokenCountToday) : val;
+      dispatch(
+        gameActions.updateState({
+          yaggababbleSpokenCountToday: Math.max(0, next),
+        })
+      );
+    },
+    [dispatch, state.yaggababbleSpokenCountToday]
   );
   const setJugglerGuesses = useCallback(
     (val: any) => dispatch(gameActions.updateState({ jugglerGuesses: val })),
@@ -1105,6 +1130,12 @@ export function useGameState() {
       setGossipTrueTonight,
       gossipSourceSeatId,
       setGossipSourceSeatId,
+      lilMonstaHolder,
+      setLilMonstaHolder,
+      yaggababblePhrase,
+      setYaggababblePhrase,
+      yaggababbleSpokenCountToday,
+      setYaggababbleSpokenCountToday,
 
       // ===========================
       //  统一的弹窗状态
