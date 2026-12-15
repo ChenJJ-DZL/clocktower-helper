@@ -166,9 +166,13 @@ export function NightActionPage({
       "keydown",
       "touchstart",
     ];
-    events.forEach((ev) => window.addEventListener(ev, arm));
+    events.forEach((ev) => {
+      window.addEventListener(ev, arm);
+    });
     return () => {
-      events.forEach((ev) => window.removeEventListener(ev, arm));
+      events.forEach((ev) => {
+        window.removeEventListener(ev, arm);
+      });
       if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       idleTimerRef.current = null;
     };

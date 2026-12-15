@@ -14,7 +14,7 @@ import { zombuulAbility } from "../../new_engine/zombuul.ability";
  *   文案对了不等于状态真的变了。
  *
  * 🔒 判据设计（本文件统一）：
- *   **差分**，不是终态。先深拷贝 `before`，跑完能力管道后比 `after`，
+ *   **差分**，不是终态。先深拷贝 `before`，跑完能力管道后比 `seatAfter`，
  *   要求「至少一个语义字段发生变化」，并额外断言**该角色的特征字段**。
  *   只看终态（如 `isDead === true`）无法区分「本能力杀的」和「开局就死的」⇒ 测不出回归。
  *
@@ -45,7 +45,7 @@ function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
-/** 比较某座位在 before/after 间发生变化的语义字段 */
+/** 比较某座位在 before/seatAfter 间发生变化的语义字段 */
 function changedKeys(beforeSeat: any, afterSeat: any): string[] {
   return SEMANTIC_KEYS.filter(
     (k) => JSON.stringify(beforeSeat?.[k]) !== JSON.stringify(afterSeat?.[k])
@@ -75,8 +75,8 @@ describe("L5 · 黯月初升 · 四恶魔因果链", () => {
     const keys = changedKeys(before[1], seatAfter(res, 1));
     expect(
       keys.length,
-      `❌ 僵怖在「白天无人被处决」的前提下选了目标，但目标状态**完全没变** ` +
-        `（changedKeys=[]）—— 技能在 UI 上可操作，状态却没落库`
+      "❌ 僵怖在「白天无人被处决」的前提下选了目标，但目标状态**完全没变** " +
+        "（changedKeys=[]）—— 技能在 UI 上可操作，状态却没落库"
     ).toBeGreaterThan(0);
   });
 
@@ -110,16 +110,16 @@ describe("L5 · 黯月初升 · 四恶魔因果链", () => {
     const keys = changedKeys(before[1], seatAfter(res, 1));
     expect(
       keys.length,
-      `❌ 僵怖在「白天无人被处决」前提下选了目标，但目标状态**完全没变** ` +
-        `（changedKeys=[]）—— 技能在 UI 上可操作，状态却没落库`
+      "❌ 僵怖在「白天无人被处决」前提下选了目标，但目标状态**完全没变** " +
+        "（changedKeys=[]）—— 技能在 UI 上可操作，状态却没落库"
     ).toBeGreaterThan(0);
 
     // 特征字段：僵怖击杀必须落 `zombuul_kill`
-    const after = seatAfter(res, 1);
-    if (after?.isDead === true) {
+    const afterSeat = seatAfter(res, 1);
+    if (afterSeat?.isDead === true) {
       expect(
-        after.deathSource,
-        `❌ 僵怖击杀的 2号 deathSource 必须是 zombuul_kill（实际 ${after.deathSource}）`
+        afterSeat.deathSource,
+        `❌ 僵怖击杀的 2号 deathSource 必须是 zombuul_kill（实际 ${afterSeat.deathSource}）`
       ).toBe("zombuul_kill");
     }
   });
@@ -139,8 +139,8 @@ describe("L5 · 黯月初升 · 四恶魔因果链", () => {
 
     expect(
       keys.length,
-      `❌ 普卡选了中毒目标，但目标状态完全没变 —— ` +
-        `普卡的机制是「先中毒、下夜死亡」，至少必须落下中毒状态或毒杀队列`
+      "❌ 普卡选了中毒目标，但目标状态完全没变 —— " +
+        "普卡的机制是「先中毒、下夜死亡」，至少必须落下中毒状态或毒杀队列"
     ).toBeGreaterThan(0);
   });
 
@@ -160,7 +160,7 @@ describe("L5 · 黯月初升 · 四恶魔因果链", () => {
     const chargedKeys = changedKeys(chargedBefore[1], seatAfter(resCharged, 1));
     expect(
       chargedKeys.length,
-      `❌ 珀在「已充能」状态下选了目标，目标状态却没变 —— 充能机制没生效或杀不死人`
+      "❌ 珀在「已充能」状态下选了目标，目标状态却没变 —— 充能机制没生效或杀不死人"
     ).toBeGreaterThan(0);
   });
 });

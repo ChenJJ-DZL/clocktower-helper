@@ -70,6 +70,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -167,7 +168,7 @@ export function isButlerVoteLegal(
    *   ⇒ 死亡是**第一优先级**：连主人标记都不再约束。
    *   （历史缺陷：旧实现只判 exile/醉毒/主人，死亡管家被判成仍然受限。）
    */
-  if ((butlerSeat as { isDead?: boolean }).isDead === true) return true;
+  if (isSeatDead((butlerSeat as { isDead?: boolean }))) return true;
 
   const masterId = getButlerMasterId(butlerSeat);
   if (masterId === null) return true;

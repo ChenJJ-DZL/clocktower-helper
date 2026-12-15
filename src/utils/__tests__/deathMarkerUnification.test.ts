@@ -127,14 +127,14 @@ describe("死亡标记统一护栏", () => {
     // (A) 零容忍
     expect(
       selfImpl,
-      `存活判定不得另起实现，请用 utils/seatAlive（isSeatAlive/isSeatDead）：\n` +
+      "存活判定不得另起实现，请用 utils/seatAlive（isSeatAlive/isSeatDead）：\n" +
         selfImpl.join("\n")
     ).toEqual([]);
     // (B) 棘轮
     expect(
       inlineNeg.length,
       `内联 \`!x.isDead\` 不得高于棘轮上限 ${INLINE_CEILING}（当前 ${inlineNeg.length}）。\n` +
-        `新增处请改用 utils/seatAlive 的 isSeatAlive/isSeatDead。`
+        "新增处请改用 utils/seatAlive 的 isSeatAlive/isSeatDead。"
     ).toBeLessThanOrEqual(INLINE_CEILING);
   }, 15000);
 

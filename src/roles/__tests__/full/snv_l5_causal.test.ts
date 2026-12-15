@@ -52,7 +52,7 @@ import { board, runRole, seat } from "../_tbHarness";
 
 const SAFE = ["chambermaid", "gossip", "grandmother", "tinker"];
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
-const after = (res: any, id: number): any =>
+const seatAfter = (res: any, id: number): any =>
   (res?.snapshot?.seats ?? []).find((s: any) => s.id === id);
 const snap = (res: any, key: string): any => res?.snapshot?.[key];
 
@@ -98,7 +98,7 @@ describe("L5 · 镇民 · 信息类", () => {
       expect(d, `❌ 1号小恶魔与2号投毒者相邻 ⇒ 距离应为 1（实际 ${d}）`).toBe(
         1
       );
-      expect(after(res, 0)?.isDead, "❌ 纯信息能力不得改变任何座位状态").toBe(
+      expect(seatAfter(res, 0)?.isDead, "❌ 纯信息能力不得改变任何座位状态").toBe(
         false
       );
     });
@@ -151,7 +151,7 @@ describe("L5 · 镇民 · 信息类", () => {
         res?.meta?.abilityResult,
         `❌ 无恶魔/爪牙时官方为「无事发生」，实现应为 0（实际 ${res?.meta?.abilityResult}）`
       ).toBe(0);
-      expect(after(res, 1)?.isDead).toBe(false);
+      expect(seatAfter(res, 1)?.isDead).toBe(false);
     });
   });
 
@@ -397,7 +397,7 @@ describe("L5 · 镇民 · 信息类", () => {
         "❌ 死亡的邪恶玩家应为 1 名"
       ).toBe(1);
       expect(res?.meta?.abilityResult?.finalCount).toBe(1);
-      expect(after(res, 0)?.isDead).toBe(false);
+      expect(seatAfter(res, 0)?.isDead).toBe(false);
     });
     it("② 差分：2 名死亡的邪恶 ⇒ 2；无死亡 ⇒ 0", async () => {
       const seats = board(["oracle", "imp", "witch", "chambermaid", "tinker"]);
@@ -816,7 +816,7 @@ describe("L5 · 外来者", () => {
       });
       expect(res?.aborted, "❌ 已死亡者不得发动能力").toBe(true);
       expect(snap(res, "mutantRevealed")).toBeUndefined();
-      expect(after(res, 1)?.isDead).toBe(before[1].isDead);
+      expect(seatAfter(res, 1)?.isDead).toBe(before[1].isDead);
     });
   });
 
@@ -829,7 +829,7 @@ describe("L5 · 外来者", () => {
         phase: "night",
         storytellerInput: { drunkTarget: 2 },
       });
-      const victim = after(res, 2);
+      const victim = seatAfter(res, 2);
       expect(victim?.isDrunk, "❌ 3号必须醉酒").toBe(true);
       expect(
         (victim?.statusEffects ?? []).some(
@@ -849,8 +849,8 @@ describe("L5 · 外来者", () => {
         phase: "night",
         storytellerInput: { drunkTarget: 3 },
       });
-      expect(after(res, 3)?.isDrunk, "❌ 4号必须醉酒").toBe(true);
-      expect(after(res, 2)?.isDrunk, "❌ 未被选中的 3号不得醉酒").toBe(false);
+      expect(seatAfter(res, 3)?.isDrunk, "❌ 4号必须醉酒").toBe(true);
+      expect(seatAfter(res, 2)?.isDrunk, "❌ 未被选中的 3号不得醉酒").toBe(false);
     });
     /**
      * ✅ 2026-10-23 语义修正：本用例原名「未指定目标 ⇒ 无人醉酒（不得随机选人）」。
@@ -876,7 +876,7 @@ describe("L5 · 外来者", () => {
       expect(drunk.length, "官方：必须恰好一名玩家醉酒").toBe(1);
       expect(drunk[0]?.id, "兜底应取座位号最小的存活非自己（2号）").toBe(1);
       expect(snap(res, "sweetheartDrunkTargetId")).toBe(1);
-      expect(after(res, 0)?.isDrunk, "❌ 不得醉自己（已死亡）").not.toBe(true);
+      expect(seatAfter(res, 0)?.isDrunk, "❌ 不得醉自己（已死亡）").not.toBe(true);
     });
 
     it("④ 确定性：同一输入连跑两次，醉酒者必须是同一人（防隐藏随机）", async () => {
@@ -906,11 +906,11 @@ describe("L5 · 外来者", () => {
         phase: "night",
         storytellerInput: { swapA: 1, swapB: 2 },
       });
-      expect(after(res, 1)?.role?.id, "❌ 2号应拿到 3号的角色 gossip").toBe(
+      expect(seatAfter(res, 1)?.role?.id, "❌ 2号应拿到 3号的角色 gossip").toBe(
         "gossip"
       );
       expect(
-        after(res, 2)?.role?.id,
+        seatAfter(res, 2)?.role?.id,
         "❌ 3号应拿到 2号的角色 chambermaid"
       ).toBe("chambermaid");
       expect(snap(res, "barberSwap")).toEqual({ a: 1, b: 2 });
@@ -923,8 +923,8 @@ describe("L5 · 外来者", () => {
         phase: "night",
         storytellerInput: { swapA: 2, swapB: 1 },
       });
-      expect(after(res, 1)?.role?.id).toBe("gossip");
-      expect(after(res, 2)?.role?.id).toBe("chambermaid");
+      expect(seatAfter(res, 1)?.role?.id).toBe("gossip");
+      expect(seatAfter(res, 2)?.role?.id).toBe("chambermaid");
       expect(snap(res, "barberSwap")).toEqual({ a: 2, b: 1 });
     });
     it("③ 负向对照：未指定交换 ⇒ 角色不得改动", async () => {
@@ -935,8 +935,8 @@ describe("L5 · 外来者", () => {
         night: 2,
         phase: "night",
       });
-      expect(after(res, 1)?.role?.id).toBe(before[1].role.id);
-      expect(after(res, 2)?.role?.id).toBe(before[2].role.id);
+      expect(seatAfter(res, 1)?.role?.id).toBe(before[1].role.id);
+      expect(seatAfter(res, 2)?.role?.id).toBe(before[2].role.id);
       expect(snap(res, "barberSwap")).toBeUndefined();
     });
   });
@@ -1005,7 +1005,7 @@ describe("L5 · 爪牙", () => {
       expect(pair?.evilSeatId, "❌ 邪恶方必然是行动者（0号）").toBe(0);
       expect(pair?.goodSeatId, "❌ 必须落说书人指定的对立双子").toBe(1);
       expect(
-        after(res, pair.goodSeatId)?.isGoodTwin,
+        seatAfter(res, pair.goodSeatId)?.isGoodTwin,
         "❌ 对立双子座位必须被标记"
       ).toBe(true);
       expect(res?.meta?.evilTwinResult?.twinRevealed).toBe(true);
@@ -1018,8 +1018,8 @@ describe("L5 · 爪牙", () => {
         storytellerInput: { twinId: 3 },
       });
       expect(snap(res, "evilTwinPair")?.goodSeatId).toBe(3);
-      expect(after(res, 3)?.isGoodTwin).toBe(true);
-      expect(after(res, 1)?.isGoodTwin, "❌ 未被指定的座位不得被标记").toBe(
+      expect(seatAfter(res, 3)?.isGoodTwin).toBe(true);
+      expect(seatAfter(res, 1)?.isGoodTwin, "❌ 未被指定的座位不得被标记").toBe(
         false
       );
     });
@@ -1044,7 +1044,7 @@ describe("L5 · 爪牙", () => {
         "❌ 说书人未指定时不得写入任何配对（尤其 goodSeatId:null），否则判胜会拿到伪证"
       ).toBeUndefined();
       expect(
-        after(res, 1)?.isGoodTwin,
+        seatAfter(res, 1)?.isGoodTwin,
         "❌ 无证据时不得把启发式猜测（首个镇民/外来者）写进座位标记"
       ).not.toBe(true);
       expect(
@@ -1063,9 +1063,9 @@ describe("L5 · 爪牙", () => {
         phase: "night",
         targets: [1],
       });
-      expect(after(res, 1)?.isCursed).toBe(true);
+      expect(seatAfter(res, 1)?.isCursed).toBe(true);
       expect(
-        (after(res, 1)?.statusEffects ?? []).some(
+        (seatAfter(res, 1)?.statusEffects ?? []).some(
           (e: any) => e.type === "cursed" && e.source === "witch"
         ),
         "❌ 必须落 cursed/source=witch 标记"
@@ -1083,7 +1083,7 @@ describe("L5 · 爪牙", () => {
       });
       expect(snap(res, "witchCurse")?.[2]).toBe(true);
       expect(
-        after(res, 1)?.isCursed,
+        seatAfter(res, 1)?.isCursed,
         "❌ 未被诅咒的座位不得带 isCursed"
       ).not.toBe(true);
     });
@@ -1101,7 +1101,7 @@ describe("L5 · 爪牙", () => {
         targets: [1],
       });
       expect(res?.aborted).toBe(true);
-      expect(after(res, 1)?.isCursed, "❌ 已失去能力者不得再诅咒").not.toBe(
+      expect(seatAfter(res, 1)?.isCursed, "❌ 已失去能力者不得再诅咒").not.toBe(
         true
       );
     });
@@ -1116,8 +1116,8 @@ describe("L5 · 爪牙", () => {
         targets: [1],
         storytellerInput: { roleName: "小恶魔" },
       });
-      expect(after(res, 1)?.isMad, "❌ 目标必须被标记需要疯狂").toBe(true);
-      expect(after(res, 1)?.cerenovusMadnessRole).toBe("小恶魔");
+      expect(seatAfter(res, 1)?.isMad, "❌ 目标必须被标记需要疯狂").toBe(true);
+      expect(seatAfter(res, 1)?.cerenovusMadnessRole).toBe("小恶魔");
       expect(snap(res, "madRoles")?.[1], "❌ 必须记账 madRoles[1]").toBe(
         "小恶魔"
       );
@@ -1130,7 +1130,7 @@ describe("L5 · 爪牙", () => {
         targets: [0],
       });
       expect(res?.aborted, "❌ 洗脑师不得选自己").toBe(true);
-      expect(after(res, 0)?.isMad, "❌ 中止后不得给自己上疯狂").toBeUndefined();
+      expect(seatAfter(res, 0)?.isMad, "❌ 中止后不得给自己上疯狂").toBeUndefined();
     });
     it("③ 负向对照（门控）：abilityEffective=false ⇒ 不得施加疯狂（P0 已修）", async () => {
       const seats = board(["cerenovus", ...SAFE]);
@@ -1142,7 +1142,7 @@ describe("L5 · 爪牙", () => {
         storytellerInput: { roleName: "小恶魔" },
       });
       expect(
-        after(res, 1)?.isMad,
+        seatAfter(res, 1)?.isMad,
         "❌ 受干扰的洗脑师不得施加疯狂"
       ).toBeUndefined();
       expect(
@@ -1161,7 +1161,7 @@ describe("L5 · 爪牙", () => {
         targets: [1],
         storytellerInput: { newRoleId: "soldier" },
       });
-      expect(after(res, 1)?.role?.id).toBe("soldier");
+      expect(seatAfter(res, 1)?.role?.id).toBe("soldier");
       expect(snap(res, "roleChanges")).toContainEqual({
         seatId: 1,
         newRole: "soldier",
@@ -1179,7 +1179,7 @@ describe("L5 · 爪牙", () => {
         targets: [1],
         storytellerInput: { newRoleId: "vortox" },
       });
-      expect(after(res, 1)?.role?.type).toBe("demon");
+      expect(seatAfter(res, 1)?.role?.type).toBe("demon");
       expect(snap(res, "isDemonCreatedByPitHag")).toBe(true);
       expect(snap(res, "deathDecidedByStoryteller")).toBe(true);
     });
@@ -1191,7 +1191,7 @@ describe("L5 · 爪牙", () => {
         targets: [1],
         storytellerInput: { newRoleId: "gossip" }, // gossip 已在 3 号位
       });
-      expect(after(res, 1)?.role?.id, "❌ 已在场角色不得被改写").toBe(
+      expect(seatAfter(res, 1)?.role?.id, "❌ 已在场角色不得被改写").toBe(
         "chambermaid"
       );
       expect(snap(res, "roleChanges"), "❌ 无事发生不得记账").toBeUndefined();
@@ -1211,8 +1211,8 @@ describe("L5 · 恶魔", () => {
         phase: "night",
         targets: [1],
       });
-      expect(after(res, 1)?.isDead).toBe(true);
-      expect(after(res, 1)?.deathSource).toBe("fang_gu_kill");
+      expect(seatAfter(res, 1)?.isDead).toBe(true);
+      expect(seatAfter(res, 1)?.deathSource).toBe("fang_gu_kill");
       expect(snap(res, "lastKill")?.demonRole).toBe("fang_gu");
     });
     it("② 主路径：击杀外来者 ⇒ 外来者变方古不死亡、原方古代替死亡（每局一次）", async () => {
@@ -1228,10 +1228,10 @@ describe("L5 · 恶魔", () => {
         phase: "night",
         targets: [1],
       });
-      expect(after(res, 1)?.role?.id).toBe("fang_gu");
-      expect(after(res, 1)?.isDead, "❌ 跳变后外来者不死").toBe(false);
-      expect(after(res, 0)?.isDead, "❌ 原方古必须代替死亡").toBe(true);
-      expect(after(res, 0)?.deathSource).toBe("fang_gu_jump");
+      expect(seatAfter(res, 1)?.role?.id).toBe("fang_gu");
+      expect(seatAfter(res, 1)?.isDead, "❌ 跳变后外来者不死").toBe(false);
+      expect(seatAfter(res, 0)?.isDead, "❌ 原方古必须代替死亡").toBe(true);
+      expect(seatAfter(res, 0)?.deathSource).toBe("fang_gu_jump");
       expect(snap(res, "fangGuHasJumped")).toBe(true);
     });
     it("③ 负向对照：已跳变过 ⇒ 再杀外来者不得跳变（官方「每局仅一次」）", async () => {
@@ -1248,11 +1248,11 @@ describe("L5 · 恶魔", () => {
         targets: [1],
         snapshot: { fangGuHasJumped: true },
       });
-      expect(after(res, 1)?.role?.id, "❌ 已跳变过不得再改目标角色").toBe(
+      expect(seatAfter(res, 1)?.role?.id, "❌ 已跳变过不得再改目标角色").toBe(
         "barber"
       );
-      expect(after(res, 1)?.isDead, "❌ 应改为正常击杀").toBe(true);
-      expect(after(res, 1)?.deathSource).toBe("fang_gu_kill");
+      expect(seatAfter(res, 1)?.isDead, "❌ 应改为正常击杀").toBe(true);
+      expect(seatAfter(res, 1)?.deathSource).toBe("fang_gu_kill");
     });
   });
 
@@ -1264,8 +1264,8 @@ describe("L5 · 恶魔", () => {
         phase: "night",
         targets: [1],
       });
-      expect(after(res, 1)?.isDead).toBe(true);
-      expect(after(res, 1)?.deathSource).toBe("vigormortis_kill");
+      expect(seatAfter(res, 1)?.isDead).toBe(true);
+      expect(seatAfter(res, 1)?.deathSource).toBe("vigormortis_kill");
       expect(
         snap(res, "vigormortisPoisonedTownsfolkId"),
         "❌ 击杀镇民不得置中毒目标"
@@ -1285,12 +1285,12 @@ describe("L5 · 恶魔", () => {
         targets: [1],
         storytellerInput: { poisonedTownsfolkId: 2 },
       });
-      expect(after(res, 1)?.isDead).toBe(true);
+      expect(seatAfter(res, 1)?.isDead).toBe(true);
       expect(
-        after(res, 1)?.keepsAbilityDead,
+        seatAfter(res, 1)?.keepsAbilityDead,
         "❌ 官方：被你杀死的爪牙保留能力"
       ).toBe(true);
-      expect(after(res, 2)?.isPoisoned).toBe(true);
+      expect(seatAfter(res, 2)?.isPoisoned).toBe(true);
       expect(snap(res, "vigormortisPoisonedTownsfolkId")).toBe(2);
     });
     /**
@@ -1315,10 +1315,10 @@ describe("L5 · 恶魔", () => {
         phase: "night",
         targets: [1],
       });
-      expect(after(res, 1)?.isDead).toBe(true);
+      expect(seatAfter(res, 1)?.isDead).toBe(true);
       // 被杀爪牙（1）的邻座 = 0（恶魔，非镇民）与 2（chambermaid，镇民）⇒ 只能是 2
       expect(
-        after(res, 2)?.isPoisoned,
+        seatAfter(res, 2)?.isPoisoned,
         "官方：被杀爪牙的邻近镇民之一必须中毒（强制效果）"
       ).toBe(true);
       expect(snap(res, "vigormortisPoisonedTownsfolkId")).toBe(2);
@@ -1338,13 +1338,13 @@ describe("L5 · 恶魔", () => {
         phase: "night",
         targets: [2],
       });
-      expect(after(res, 2)?.isDead).toBe(true);
+      expect(seatAfter(res, 2)?.isDead).toBe(true);
       expect(
         (res?.snapshot?.seats ?? []).some((s: any) => s.isPoisoned === true),
         "❌ 目标不是爪牙却出现中毒者"
       ).toBe(false);
       expect(
-        after(res, 2)?.hasAbilityEvenDead,
+        seatAfter(res, 2)?.hasAbilityEvenDead,
         "❌ 目标不是爪牙却拿到「死亡后仍可发动能力」"
       ).not.toBe(true);
     });
@@ -1358,11 +1358,11 @@ describe("L5 · 恶魔", () => {
         phase: "night",
         targets: [2],
       });
-      expect(after(res, 2)?.isDead).toBe(true);
-      expect(after(res, 2)?.deathSource).toBe("no_dashii_kill");
+      expect(seatAfter(res, 2)?.isDead).toBe(true);
+      expect(seatAfter(res, 2)?.deathSource).toBe("no_dashii_kill");
       expect(snap(res, "noDashiiPoisoned")).toEqual([1, 3]);
-      expect(after(res, 1)?.isPoisoned).toBe(true);
-      expect(after(res, 3)?.isPoisoned).toBe(true);
+      expect(seatAfter(res, 1)?.isPoisoned).toBe(true);
+      expect(seatAfter(res, 3)?.isPoisoned).toBe(true);
     });
     it("② 差分：恶魔邻居换人 ⇒ 中毒名单必须跟着变", async () => {
       const A = board(["no_dashii", ...SAFE]);
@@ -1420,8 +1420,8 @@ describe("L5 · 恶魔", () => {
         phase: "night",
         targets: [1],
       });
-      expect(after(res, 1)?.isDead).toBe(true);
-      expect(after(res, 1)?.deathSource).toBe("vortox_kill");
+      expect(seatAfter(res, 1)?.isDead).toBe(true);
+      expect(seatAfter(res, 1)?.deathSource).toBe("vortox_kill");
       expect(snap(res, "vortoxActive"), "❌ 涡流在场必须置 vortoxActive").toBe(
         true
       );
@@ -1436,13 +1436,13 @@ describe("L5 · 恶魔", () => {
         meta: { abilityEffective: false },
       });
       expect(
-        after(res, 1)?.isDead,
+        seatAfter(res, 1)?.isDead,
         "❌ 受干扰（中毒/醉酒）的涡流不得杀人"
       ).toBe(false);
       expect(snap(res, "lastKill")?.killed, "❌ 必须记账「未击杀」").toBe(
         false
       );
-      expect(after(res, 1)?.markedForDeath).not.toBe(true);
+      expect(seatAfter(res, 1)?.markedForDeath).not.toBe(true);
     });
     it("③ 负向对照：目标受保护 ⇒ 不得死亡", async () => {
       const seats = board(["vortox", ...SAFE]);
@@ -1452,7 +1452,7 @@ describe("L5 · 恶魔", () => {
         phase: "night",
         targets: [1],
       });
-      expect(after(res, 1)?.isDead, "❌ 受保护目标不得死亡").toBe(false);
+      expect(seatAfter(res, 1)?.isDead, "❌ 受保护目标不得死亡").toBe(false);
       expect(
         res?.meta?.vortoxResult?.blockedByProtection,
         "❌ 必须标记「被保护挡下」"
@@ -1479,11 +1479,11 @@ describe("L5 · 镇民 · 舞蛇人 snake_charmer", () => {
       targets: [1],
     });
     expect(res?.meta?.abilityResult?.swapTriggered).toBe(true);
-    expect(after(res, 0)?.role?.id, "❌ 舞蛇人应拿走恶魔角色").toBe("imp");
-    expect(after(res, 1)?.role?.id, "❌ 原恶魔应变成舞蛇人").toBe(
+    expect(seatAfter(res, 0)?.role?.id, "❌ 舞蛇人应拿走恶魔角色").toBe("imp");
+    expect(seatAfter(res, 1)?.role?.id, "❌ 原恶魔应变成舞蛇人").toBe(
       "snake_charmer"
     );
-    expect(after(res, 1)?.isPoisoned, "❌ 原恶魔必须中毒").toBe(true);
+    expect(seatAfter(res, 1)?.isPoisoned, "❌ 原恶魔必须中毒").toBe(true);
     expect(snap(res, "snakeCharmerSwapped")).toEqual({ selfId: 0, demonId: 1 });
   });
   it("② 负向对照：选中非恶魔 ⇒ 无事发生（不得交换）", async () => {
@@ -1500,10 +1500,10 @@ describe("L5 · 镇民 · 舞蛇人 snake_charmer", () => {
       targets: [2], // 侍女，不是恶魔
     });
     expect(res?.meta?.abilityResult?.swapTriggered).toBe(false);
-    expect(after(res, 0)?.role?.id, "❌ 未选中恶魔不得交换").toBe(
+    expect(seatAfter(res, 0)?.role?.id, "❌ 未选中恶魔不得交换").toBe(
       "snake_charmer"
     );
-    expect(after(res, 2)?.isPoisoned).toBe(false);
+    expect(seatAfter(res, 2)?.isPoisoned).toBe(false);
   });
   it("③ 差分：目标被标记为「恶魔继承者」⇒ 同样视为恶魔并触发交换", async () => {
     const seats = board([
@@ -1521,7 +1521,7 @@ describe("L5 · 镇民 · 舞蛇人 snake_charmer", () => {
     });
     expect(res?.meta?.abilityResult?.isDemon).toBe(true);
     expect(res?.meta?.abilityResult?.swapTriggered).toBe(true);
-    expect(after(res, 0)?.role?.id, "❌ 继承者同样应触发交换").toBe(
+    expect(seatAfter(res, 0)?.role?.id, "❌ 继承者同样应触发交换").toBe(
       "chambermaid"
     );
   });
@@ -1551,7 +1551,7 @@ describe("L5 · 镇民 · 哲学家 philosopher", () => {
     );
     expect(r?.used, "❌ 发动后 used 必须为 true").toBe(true);
 
-    const self = after(res, 0);
+    const self = seatAfter(res, 0);
     expect(
       (self?.acquiredAbilities ?? []).includes("soldier"),
       `❌ 官方：「哲学家获得该角色的能力」⇒ acquiredAbilities 必须含 soldier（实际 ${JSON.stringify(self?.acquiredAbilities)}）`
@@ -1589,7 +1589,7 @@ describe("L5 · 镇民 · 哲学家 philosopher", () => {
     expect(r?.roleInPlay, "❌ gossip 在场 ⇒ roleInPlay 必须为 true").toBe(true);
     expect(r?.duplicateSeatId, "❌ 必须定位到在场的 3 号位").toBe(2);
 
-    const dup = after(res, 2);
+    const dup = seatAfter(res, 2);
     expect(dup?.isDrunk, "❌ 官方：「该角色玩家变成酒鬼」").toBe(true);
     expect(
       (dup?.statusEffects ?? []).some(
@@ -1598,9 +1598,9 @@ describe("L5 · 镇民 · 哲学家 philosopher", () => {
       "❌ 必须落 drunk/source=philosopher 标记"
     ).toBe(true);
     // 未被选中的座位不得被牵连
-    expect(after(res, 1)?.isDrunk, "❌ 1 号未被牵连").not.toBe(true);
+    expect(seatAfter(res, 1)?.isDrunk, "❌ 1 号未被牵连").not.toBe(true);
     expect(
-      (after(res, 0)?.acquiredAbilities ?? []).includes("gossip"),
+      (seatAfter(res, 0)?.acquiredAbilities ?? []).includes("gossip"),
       "❌ 无论所选角色是否在场，哲学家都获得该能力"
     ).toBe(true);
   });
@@ -1615,11 +1615,11 @@ describe("L5 · 镇民 · 哲学家 philosopher", () => {
     expect(r?.used, "❌ 未指定角色 ⇒ used 必须为 false").toBe(false);
     expect(r?.chosenRoleId, "❌ 不得凭空获得某个角色能力").toBeNull();
     expect(
-      after(res, 0)?.philosopherGainedRole,
+      seatAfter(res, 0)?.philosopherGainedRole,
       "❌ 不得落 philosopherGainedRole"
     ).toBeUndefined();
     expect(
-      after(res, 0)?.acquiredAbilities,
+      seatAfter(res, 0)?.acquiredAbilities,
       "❌ 不得写入 acquiredAbilities"
     ).toBeUndefined();
     expect(snap(res, "philosopherGainedRole"), "❌ 快照不得记账").toBeNull();
@@ -1688,7 +1688,7 @@ describe("L5 · 镇民 · 哲学家 philosopher", () => {
       storytellerInput: { chosenRoleId: "soldier" },
     });
     expect(res?.aborted, "❌ 已死亡者不得发动能力").toBe(true);
-    expect(after(res, 0)?.philosopherGainedRole).toBeUndefined();
+    expect(seatAfter(res, 0)?.philosopherGainedRole).toBeUndefined();
   });
 });
 

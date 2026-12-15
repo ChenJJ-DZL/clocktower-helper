@@ -43,10 +43,10 @@ describe("applyInfoSeatMark · 数据层规则", () => {
 
   it("改派后旧座位标记被清掉", () => {
     const before = applyInfoSeatMark(seats(), "调查目标", [0, 2]);
-    const after = applyInfoSeatMark(before, "调查目标", [4]);
-    expect(markOf(after, 0)).toEqual([]);
-    expect(markOf(after, 2)).toEqual([]);
-    expect(markOf(after, 4)).toEqual(["调查目标"]);
+    const seatAfter = applyInfoSeatMark(before, "调查目标", [4]);
+    expect(markOf(seatAfter, 0)).toEqual([]);
+    expect(markOf(seatAfter, 2)).toEqual([]);
+    expect(markOf(seatAfter, 4)).toEqual(["调查目标"]);
   });
 
   it("三个信息角色的标记互不干扰", () => {
@@ -68,8 +68,8 @@ describe("applyInfoSeatMark · 数据层规则", () => {
 
   it("传空目标数组 = 清掉所有该标记（图书管理员 0 外来者场景）", () => {
     const before = applyInfoSeatMark(seats(), "图书目标", [1, 2]);
-    const after = applyInfoSeatMark(before, "图书目标", []);
-    expect(after.every((s) => !s.statusDetails.includes("图书目标"))).toBe(true);
+    const seatAfter = applyInfoSeatMark(before, "图书目标", []);
+    expect(seatAfter.every((s) => !s.statusDetails.includes("图书目标"))).toBe(true);
   });
 });
 

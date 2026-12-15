@@ -240,7 +240,7 @@ describe("孤儿角色 · 结算通道（选完目标后真实结算）", () => 
               log: [],
             };
 
-            let cell: SettleCell = {
+            const cell: SettleCell = {
               roleId, night, state, strategy,
               aborted: false, isCorrupted: false, abilityEffective: true,
               promptLen: 0, abilityLogLen: 0,

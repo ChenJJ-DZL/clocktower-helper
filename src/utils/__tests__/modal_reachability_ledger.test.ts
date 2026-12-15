@@ -154,8 +154,9 @@ function declaredTypes(): string[] {
   const src = readFileSync(MODAL_TYPES_FILE, "utf-8");
   const out = new Set<string>();
   const re = /\btype:\s*"([A-Z][A-Z0-9_]*)"/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(src))) out.add(m[1]);
+  for (let m = re.exec(src); m; m = re.exec(src)) {
+    out.add(m[1]);
+  }
   return [...out];
 }
 
@@ -206,7 +207,7 @@ describe("🛡️ 弹窗可达性台账", () => {
     );
     expect(
       unregistered,
-      `以下弹窗**永远不会被打开**，且没有登记台账：\n` +
+      "以下弹窗**永远不会被打开**，且没有登记台账：\n" +
         `${unregistered.join("\n")}\n` +
         `⇒ 要么补一个 setModal({type:"X"}) 生产点，要么在 LEGACY 里写明理由。`
     ).toEqual([]);

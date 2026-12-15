@@ -8,6 +8,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 前置校验：检查是否存活、是否醉酒/中毒
 const preCheckAliveAndStatus = async (
@@ -37,7 +38,7 @@ const calculateResult = async (
         snapshot.isVortoxWorld
     ) ||
     snapshot.seats.some(
-      (s: any) => s.role?.id === "vortox" && !s.isDead
+      (s: any) => s.role?.id === "vortox" && isSeatAlive(s)
     );
 
   const isCorrupted = !isAbilityActive || !abilityEffective || hasVortox;

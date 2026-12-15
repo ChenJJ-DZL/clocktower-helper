@@ -17,6 +17,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 /**
  * 醉酒/中毒/涡流时，随机给出一个 ≠ 真实值的错误数字。
@@ -70,7 +71,7 @@ const calculateResult = async (
   );
 
   // 检查场上是否有存活涡流
-  const hasVortox = snapshot.seats.some((s: Seat) => s.role?.id === "vortox" && !s.isDead);
+  const hasVortox = snapshot.seats.some((s: Seat) => s.role?.id === "vortox" && isSeatAlive(s));
 
   const isCorrupted = !abilityEffective || !isAbilityActive;
 

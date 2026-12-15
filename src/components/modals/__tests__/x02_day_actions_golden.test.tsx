@@ -314,7 +314,7 @@ describe("X02 · 白天行动弹窗 golden 基线（批 4）", () => {
     // —— 场景一：发起提名（右键菜单发起）——
     render(<DayActionModal modal={{ type: "nominate", sourceId: 0 }} />);
 
-    let t = assertRendered();
+    const t = assertRendered();
 
     // ① 标题逐字一致（源码三元兜底分支："🗣️ 发起提名"）
     expect(modalTitle()).toBe("🗣️ 发起提名");

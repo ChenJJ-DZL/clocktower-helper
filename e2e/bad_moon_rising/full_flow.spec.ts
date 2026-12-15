@@ -567,7 +567,7 @@ test.describe("L4 · 黯月初升 B9（9人）", () => {
     );
     expect(
       queuedTypes.every((t) => t === "minion" || t === "demon"),
-      `❌ 首夜队列里出现了非爪牙/恶魔的座位（本阵容镇民首夜均无行动位）：` +
+      "❌ 首夜队列里出现了非爪牙/恶魔的座位（本阵容镇民首夜均无行动位）：" +
         `座位=${JSON.stringify(domIds)} 类型=${JSON.stringify(queuedTypes)}`
     ).toBe(true);
   });
@@ -732,7 +732,7 @@ test.describe("L4 · 黯月初升 D12（12人）", () => {
     );
     expect(
       q0Roles.includes("pukka"),
-      `❌ 普卡(首夜 45) 没有被排进首夜队列 —— 官方「普卡首夜即下毒」无法发生\n` +
+      "❌ 普卡(首夜 45) 没有被排进首夜队列 —— 官方「普卡首夜即下毒」无法发生\n" +
         `队列座位→角色=${JSON.stringify(q0Roles)}`
     ).toBe(true);
 

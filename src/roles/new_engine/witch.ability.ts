@@ -13,6 +13,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (
   ctx: MiddlewareContext
@@ -25,7 +26,7 @@ const preCheck = async (
   );
   if (!seat) return { ...aliveCtx, aborted: true, abortReason: "已死亡" };
   // 三人局失去能力
-  const aliveCount = ctx.snapshot.seats.filter((s: any) => !s.isDead).length;
+  const aliveCount = ctx.snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
   if (aliveCount <= 3)
     return {
       ...aliveCtx,

@@ -17,6 +17,7 @@ import {
   isImmuneToDemonKill,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (
   ctx: MiddlewareContext
@@ -34,11 +35,11 @@ const calculate = async (
       : null;
   const isOutsider = target?.role?.type === "outsider";
   const hasAlreadyJumped = !!(ctx.snapshot as any).fangGuHasJumped;
-  const isTargetAlive = !target?.isDead;
+  const isTargetAlive = (target == null || isSeatAlive(target));
   const isProtected =
     target?.isProtected ||
     target?.statusEffects?.some((e: any) => e.type === "protected");
-  const aliveCount = ctx.snapshot.seats.filter((s: any) => !s.isDead).length;
+  const aliveCount = ctx.snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
   const isSoldierImmune = isImmuneToDemonKill(target, true, aliveCount);
 
   const blocked = isProtected || isSoldierImmune;
@@ -147,7 +148,7 @@ const stateUpdate = async (
       //   队列/判胜状态错乱 → 平安夜死局（SV 9 人局实测 P0）。
       seats: ctx.snapshot.seats.map((seat: any) => {
         // 原方古（行动者）：跳变时死亡
-        if (r.becomesFangGu && seat.id === fangGuSeatId && !seat.isDead) {
+        if (r.becomesFangGu && seat.id === fangGuSeatId && isSeatAlive(seat)) {
           return {
             ...seat,
             isDead: true,
@@ -175,7 +176,7 @@ const stateUpdate = async (
           };
         }
         // 普通击杀（非外来者）：目标死亡
-        if (seat.id === r.targetId && r.killed && !seat.isDead) {
+        if (seat.id === r.targetId && r.killed && isSeatAlive(seat)) {
           return {
             ...seat,
             isDead: true,

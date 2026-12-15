@@ -98,7 +98,7 @@ function readForcedLineup(
       warnedMismatch.add(playerCount);
       console.warn(
         `[quickStartGenerator] __CT_FORCE_LINEUP__ 长度 ${forced.length} ≠ 人数 ${playerCount}` +
-          ` ⇒ 本次调用按随机发牌（预览路径），实际发牌时人数必须相等`
+          " ⇒ 本次调用按随机发牌（预览路径），实际发牌时人数必须相等"
       );
     }
     return null;

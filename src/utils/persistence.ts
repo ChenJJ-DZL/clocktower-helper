@@ -90,7 +90,7 @@ export function saveGameRecord(record: GameRecord): void {
         break;
       } catch (quotaError) {
         if (records.length <= 1) throw quotaError;
-        records.length = records.length - 1;
+        records.length -= 1;
       }
     }
   } catch (error) {

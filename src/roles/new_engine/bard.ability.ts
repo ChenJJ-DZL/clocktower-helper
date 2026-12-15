@@ -11,6 +11,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 前置校验：由处决系统触发，仅在有爪牙被处决时继续
 const preCheckOnMinionExecution = async (
@@ -63,7 +64,7 @@ const stateUpdate = async (
       (seat: any) =>
         seat.id !== result.bardSeatId &&
         seat.roleType !== "traveler" &&
-        !seat.isDead
+        isSeatAlive(seat)
     )
     .map((seat: any) => seat.id);
 

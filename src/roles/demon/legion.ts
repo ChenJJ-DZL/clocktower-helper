@@ -135,8 +135,8 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:72-0!canonical and time
 
       const wake =
         `在场玩家（共 ${alive.length} 人）：\n${roster}\n` +
-        `——————\n` +
-        `说书人独立选择今晚死亡的玩家（军团玩家无需操作，由说书人代为决定）。\n` +
+        "——————\n" +
+        "说书人独立选择今晚死亡的玩家（军团玩家无需操作，由说书人代为决定）。\n" +
         `存活军团：${legionList}\n` +
         `可选目标：${seatNumberList}`;
 

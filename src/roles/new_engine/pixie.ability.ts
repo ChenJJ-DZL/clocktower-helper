@@ -26,6 +26,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 interface PixieRoleRef {
   id: string;
@@ -144,7 +145,7 @@ const preCheck = async (
         (s: any) => s.role?.id === seatMadRoleId
       );
       // 记录的镇民仍在场且存活 → 不触发继承
-      if (madRoleSeat && !madRoleSeat.isDead) {
+      if (madRoleSeat && isSeatAlive(madRoleSeat)) {
         return {
           ...aliveCtx,
           aborted: true,
@@ -172,7 +173,7 @@ const preCheck = async (
   const isVortox =
     (ctx.snapshot as any).vortoxWorld ||
     (ctx.snapshot as any).isVortoxWorld ||
-    ctx.snapshot.seats.some((s: any) => s.role?.id === "vortox" && !s.isDead);
+    ctx.snapshot.seats.some((s: any) => s.role?.id === "vortox" && isSeatAlive(s));
 
   const abilityEffective = !isDrunk && !isPoisoned && !isVortox;
 

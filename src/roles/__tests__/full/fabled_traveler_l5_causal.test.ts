@@ -439,14 +439,14 @@ describe("L5 · 旅行者负向因果（不占座位 / 不触发终局 / 不计�
     expect(s.travelers[0]?.id).toBe("beggar");
     const before = clone(s);
     // 旅行者「死亡」= 清空该旅行者座位
-    const after = gameReducer(
+    const seatAfter = gameReducer(
       s,
       gameActions.updateState({ travelers: setTravelerAt(s.travelers, 0, null) })
     );
-    expect(after.travelers[0]).toBeNull();
+    expect(seatAfter.travelers[0]).toBeNull();
     // 因果断言：终局状态与玩家座位零变化 —— 旅行者死亡不得触发终局
-    expect(after.winResult).toBeNull();
-    expect(JSON.stringify(after.seats)).toBe(JSON.stringify(before.seats));
+    expect(seatAfter.winResult).toBeNull();
+    expect(JSON.stringify(seatAfter.seats)).toBe(JSON.stringify(before.seats));
   });
 
   it("⭐ 旅行者不计入「存活 ≤ 2」邪恶获胜阈值：不进 seats ⇒ 判定输入集不含旅行者", () => {
@@ -461,7 +461,7 @@ describe("L5 · 旅行者负向因果（不占座位 / 不触发终局 / 不计�
     travelerRoles.forEach((t, i) => {
       list = setTravelerAt(list, i, t);
     });
-    let s = gameReducer(
+    const s = gameReducer(
       getInitialState(),
       gameActions.updateState({ travelers: list })
     );

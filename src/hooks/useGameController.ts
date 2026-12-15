@@ -1705,6 +1705,8 @@ export function useGameController() {
     handleDayAbilityTrigger,
     handleDayAbility,
     handleConjurerGuess,
+    handlePlagueDoctorMinionAbility,
+    handlePlagueDoctorMinionConfirm,
     handleViewDayAbilityResult,
   } = dayActions;
 
@@ -1912,7 +1914,6 @@ export function useGameController() {
       (gameState as any).triggerIntroLoading?.();
   }, [gamePhase, (gameState as any).triggerIntroLoading]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 夜间编排 effect 依赖引擎内部状态，超集收集会引发循环刷新
   useEffect(() => {
     if (gamePhase !== "firstNight" && gamePhase !== "night") return;
     if (currentWakeIndex >= (wakeQueueIds?.length || 0)) {
@@ -2550,7 +2551,6 @@ export function useGameController() {
     gameState.poppyGrowerDead,
   ]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 汇总对象按需透传，全量依赖会造成全页重渲染
   return useMemo(
     () => ({
       ...gameState,
@@ -2617,6 +2617,8 @@ export function useGameController() {
       handleDayAbilityTrigger,
       handleDayAbility,
       handleConjurerGuess,
+      handlePlagueDoctorMinionAbility,
+      handlePlagueDoctorMinionConfirm,
       handleContinueGame,
       registerVotes,
       confirmNightDeathReport,
@@ -2798,6 +2800,9 @@ export function useGameController() {
       getDisplayRoleType,
       getSeatRoleId,
       handleDayAbility,
+      handleConjurerGuess,
+      handlePlagueDoctorMinionAbility,
+      handlePlagueDoctorMinionConfirm,
       handleViewDayAbilityResult,
       handleContinueGame,
       handleDayAbilityTrigger,

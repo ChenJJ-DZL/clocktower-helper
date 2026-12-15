@@ -51,6 +51,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -293,7 +294,7 @@ const calculateResult = async (
       snapshot.globalEffects?.vortoxWorld ??
         snapshot.vortoxWorld ??
         snapshot.isVortoxWorld
-    ) || snapshot.seats.some((s: any) => s.role?.id === "vortox" && !s.isDead);
+    ) || snapshot.seats.some((s: any) => s.role?.id === "vortox" && isSeatAlive(s));
 
   const isCorrupted = !abilityEffective || hasVortox;
 

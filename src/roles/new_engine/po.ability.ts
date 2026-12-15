@@ -19,6 +19,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // 前置校验：检查是否存活，是否为恶魔
 const preCheckAlive = async (
@@ -74,7 +75,7 @@ const calculateKillTargets = async (
   // 验证所有目标是否存在且存活
   const validTargets = targetIds.filter((targetId) => {
     const targetSeat = snapshot.seats.find((s) => s.id === targetId);
-    return !targetSeat?.isDead;
+    return (targetSeat == null || isSeatAlive(targetSeat));
   });
 
   return {
@@ -171,7 +172,7 @@ const updateKillState = async (
   }
 
   // 生成新的状态快照（不可变）
-  const aliveCount = snapshot.seats.filter((s: any) => !s.isDead).length;
+  const aliveCount = snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
   let seats = snapshot.seats.map((seat) => seat); // 拷贝数组（元素引用不变，仅替换目标）
 
   // 按顺序结算目标（如遇莽夫，珀立即醉酒，后续目标存活）
@@ -181,7 +182,7 @@ const updateKillState = async (
   for (const tid of validTargets) {
     if (poIsDrunkNow) break;
     const targetSeat = seats.find((s: any) => s.id === tid);
-    if (!targetSeat || targetSeat.isDead) continue;
+    if (!targetSeat || isSeatDead(targetSeat)) continue;
 
     // 遇到莽夫：莽夫让珀立即醉酒，莽夫存活并转为邪恶
     if (targetSeat.role?.id === "goon") {

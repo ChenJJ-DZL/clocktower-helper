@@ -42,7 +42,7 @@ function collectSpecs(dir: string): string[] {
 }
 
 describe("🛡️ E2E 条件 skip 棘轮（防假绿扩大）", () => {
-  it(`条件 skip / describe.skip / test.fail 不得超出基线`, () => {
+  it("条件 skip / describe.skip / test.fail 不得超出基线", () => {
     const specs = collectSpecs(E2E_DIR);
     let totalSkip = 0;
     let totalDescribeSkip = 0;

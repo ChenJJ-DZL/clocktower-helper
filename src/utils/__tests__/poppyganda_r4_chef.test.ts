@@ -205,7 +205,7 @@ describe("R4 厨师 · 3夜 × 6状态矩阵", () => {
   });
 
   it("首夜各状态：常态/罂粟在场 = 真值；受干扰 = 假值 ≠ 真值", () => {
-    const rows: Array<[StateName, number, number]> = [];
+    const rows: [StateName, number, number][] = [];
     for (const state of STATES) {
       const seats = buildSeats(state);
       const info = infoFor(seats, 1, state);

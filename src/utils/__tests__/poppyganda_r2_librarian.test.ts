@@ -42,7 +42,7 @@ interface SeatLike {
 
 /** 构造座位；options 控制状态 */
 function mkSeats(
-  setup: Array<[number, string]>,
+  setup: [number, string][],
   opts: {
     dead?: number[];
     statusEffects?: Record<number, string[]>;
@@ -382,7 +382,7 @@ describe("R2-C 官方范例复现", () => {
 // ─── D. 提示预演 vs 引擎结算 一致性 ───────────────────────────────────
 
 describe("R2-D 提示预演 vs 引擎结算一致性（同夜必须一致）", () => {
-  const cases: Array<[string, SeatLike[], boolean]> = [
+  const cases: [string, SeatLike[], boolean][] = [
     ["常态-有外来者", base7(), false],
     ["中毒", mkSeats(
       [

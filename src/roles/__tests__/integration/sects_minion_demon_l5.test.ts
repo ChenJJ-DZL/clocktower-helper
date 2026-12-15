@@ -30,7 +30,7 @@ import { board, runRole, seat } from "../_tbHarness";
  *   ② **前提齐吗** —— 各角色读的 `ctx.storytellerInput.*` 与 `snapshot.*`
  *      见每个用例内注释；harness 默认 snapshot **不含**这些字段，
  *      凡用 `!== null` / truthy 判断的**必须显式传**（否则走 aborted 分支 ⇒ 假绿）。
- *   ③ **判据是差分吗** —— 先深拷贝 `before`，跑完比 `after`，要求
+ *   ③ **判据是差分吗** —— 先深拷贝 `before`，跑完比 `seatAfter`，要求
  *      「至少一个语义字段（座位级或快照级）发生变化」+ 该角色特征值。
  *      只看终态（`isDead === true`）分不清「本能力杀的」和「开局就死的」。
  *
@@ -77,14 +77,14 @@ function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
-/** 座位在 before/after 间变化的语义字段 */
+/** 座位在 before/seatAfter 间变化的语义字段 */
 function seatChanges(beforeSeat: any, afterSeat: any): string[] {
   return SEAT_KEYS.filter(
     (k) => JSON.stringify(beforeSeat?.[k]) !== JSON.stringify(afterSeat?.[k])
   );
 }
 
-/** 快照在 before/after 间变化的记账字段（beforeExtra 无该键 ⇒ 视为 undefined） */
+/** 快照在 before/seatAfter 间变化的记账字段（beforeExtra 无该键 ⇒ 视为 undefined） */
 function snapshotChanges(
   beforeExtra: Record<string, any>,
   afterSnap: any
@@ -140,14 +140,14 @@ describe("L5 · 梦殒春宵 · 四恶魔因果链（方古 / 亡骨魔 / 诺-�
       res
     );
 
-    const after = seatAfter(res, 1);
+    const afterSeat = seatAfter(res, 1);
     expect(
-      after?.isDead,
-      `❌ 方古击杀的目标必须死亡（实际 isDead=${after?.isDead}）`
+      afterSeat?.isDead,
+      `❌ 方古击杀的目标必须死亡（实际 isDead=${afterSeat?.isDead}）`
     ).toBe(true);
     expect(
-      after?.deathSource,
-      `❌ 方古击杀的 2号 deathSource 必须是 fang_gu_kill（实际 ${after?.deathSource}）`
+      afterSeat?.deathSource,
+      `❌ 方古击杀的 2号 deathSource 必须是 fang_gu_kill（实际 ${afterSeat?.deathSource}）`
     ).toBe("fang_gu_kill");
   });
 
@@ -219,14 +219,14 @@ describe("L5 · 梦殒春宵 · 四恶魔因果链（方古 / 亡骨魔 / 诺-�
       res
     );
 
-    const after = seatAfter(res, 1);
+    const afterSeat = seatAfter(res, 1);
     expect(
-      after?.isDead,
-      `❌ 亡骨魔的目标必须死亡（实际 ${after?.isDead}）`
+      afterSeat?.isDead,
+      `❌ 亡骨魔的目标必须死亡（实际 ${afterSeat?.isDead}）`
     ).toBe(true);
     expect(
-      after?.deathSource,
-      `❌ 亡骨魔击杀必须落 deathSource=vigormortis_kill（实际 ${after?.deathSource}）`
+      afterSeat?.deathSource,
+      `❌ 亡骨魔击杀必须落 deathSource=vigormortis_kill（实际 ${afterSeat?.deathSource}）`
     ).toBe("vigormortis_kill");
   });
 

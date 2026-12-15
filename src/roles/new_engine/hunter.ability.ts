@@ -40,6 +40,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -141,7 +142,7 @@ const calculateResult = async (
     }
   } else if (abilityEffective && targetIds?.[0] !== undefined) {
     const targetSeat = snapshot.seats.find((s: any) => s.id === targetIds[0]);
-    if (targetSeat && !targetSeat.isDead) {
+    if (targetSeat && isSeatAlive(targetSeat)) {
       targetSeatId = targetIds[0];
       targetDies = true;
     }

@@ -10,6 +10,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   return ctx;
@@ -72,8 +73,8 @@ const calculate = async (
     const nonDemons = ctx.snapshot.seats.filter(
       (s: any) => s.role?.type !== "demon" && s.id !== selfId
     );
-    const deadGood = nonDemons.filter((s: any) => s.isDead);
-    const aliveGood = nonDemons.filter((s: any) => !s.isDead);
+    const deadGood = nonDemons.filter((s: any) => isSeatDead(s));
+    const aliveGood = nonDemons.filter((s: any) => isSeatAlive(s));
     /**
      * 官方要求的组合是「一名死亡玩家 + 一名存活善良玩家」，按此顺序取；
      * 残局凑不齐时依次回落到存活善良、其余非恶魔，**不去重后只剩 1 个**（旧写法会）。

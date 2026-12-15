@@ -487,9 +487,9 @@ const NIGHT_FILLER = ["chef", "empath", "poisoner", "imp", "butler", "recluse"];
 
 function buildSeats(roleId: string): any[] {
   const seats = [hseat(0, roleId)];
-  NIGHT_FILLER.filter((f) => f !== roleId).forEach((rid, i) =>
-    seats.push(hseat(i + 1, rid))
-  );
+  NIGHT_FILLER.filter((f) => f !== roleId).forEach((rid, i) => {
+    seats.push(hseat(i + 1, rid));
+  });
   return seats;
 }
 
@@ -875,7 +875,7 @@ describe("L3 · §B 敏感信息不得泄漏（不得从 seats 反推）", () =>
 // ══════════════════════════════════════════════════════════════════════════
 describe("L3 · §C 日间主动技能按钮", () => {
   /** 官方日间能力角色 → 按钮文案（`mutant` 走独立仲裁弹窗，文案是「疯狂仲裁」） */
-  const DAY_ROLES: Array<[string, string]> = [
+  const DAY_ROLES: [string, string][] = [
     // ✅ 2026-09-22 移除：哲学家已按官方迁到**夜间**（选角色在夜间行动确认窗完成）
     ["artist", `使用 ${r("artist").name}`],
     ["juggler", `使用 ${r("juggler").name}`],
@@ -920,7 +920,7 @@ describe("L3 · §C 日间主动技能按钮", () => {
 
   it("⑧ 穷尽性：30 角色中**只有** artist / juggler / mutant 有日间按钮（哲学家 2026-09-22 已按官方迁到夜间）", () => {
     const WITH_DAY = new Set(["artist", "juggler", "mutant"]);
-    const seen: Array<[string, number]> = [];
+    const seen: [string, number][] = [];
     for (const id of ROSTER) {
       cleanup();
       mountConsole(layoutFor(id));

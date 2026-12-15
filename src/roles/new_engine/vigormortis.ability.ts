@@ -18,6 +18,7 @@ import {
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
 import { isSeatMinion, isSeatTownsfolk } from "../../utils/seatAlignment";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 /**
  * 🔴 2026-10-22 修复：官方「与你杀死的爪牙**邻近的两名镇民之一中毒**」。
@@ -34,7 +35,7 @@ function pickAdjacentTownsfolk(
   centerSeatId: number | null
 ): number | null {
   if (centerSeatId == null) return null;
-  const alive = seats.filter((s) => s && s.isDead !== true);
+  const alive = seats.filter((s) => s && isSeatAlive(s));
   if (alive.length === 0) return null;
   const n = seats.length;
   const order = seats.map((s) => s?.id).filter((x) => typeof x === "number") as number[];
@@ -46,7 +47,7 @@ function pickAdjacentTownsfolk(
   ];
   for (const id of candidates) {
     const seat = seats.find((s) => s.id === id);
-    if (seat && seat.isDead !== true && isSeatTownsfolk(seat)) return id;
+    if (seat && isSeatAlive(seat) && isSeatTownsfolk(seat)) return id;
   }
   return null;
 }
@@ -68,7 +69,7 @@ const calculate = async (
   const isProtected =
     target?.isProtected ||
     target?.statusEffects?.some((e: any) => e.type === "protected");
-  const aliveCount = ctx.snapshot.seats.filter((s: any) => !s.isDead).length;
+  const aliveCount = ctx.snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
   const isSoldierImmune = isImmuneToDemonKill(target, true, aliveCount);
 
   let mayorSaved = false;
@@ -187,7 +188,7 @@ const stateUpdate = async (
             deathSource: "mayor_substitute",
             deathSourceSeatId: (ctx.actionNode as any)?.seatId ?? null,
           };
-        } else if (seat.id === r.targetId && !seat.isDead) {
+        } else if (seat.id === r.targetId && isSeatAlive(seat)) {
           updated = {
             ...updated,
             isDead: true,

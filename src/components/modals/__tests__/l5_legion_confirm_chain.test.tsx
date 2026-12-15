@@ -50,7 +50,7 @@ afterEach(() => cleanup());
 
 /** 7 人局：3 军团（座位 0/2/4）+ 4 善良 */
 function legionSeats(): any[] {
-  const layout: Array<[number, string]> = [
+  const layout: [number, string][] = [
     [0, "legion"], [1, "mayor"], [2, "legion"], [3, "savant"],
     [4, "legion"], [5, "snitch"], [6, "farmer"],
   ];
@@ -71,7 +71,7 @@ function legionSeats(): any[] {
 
 /** 6 人善良局（无军团）—— 负向对照 */
 function townsfolkSeats(): any[] {
-  const layout: Array<[number, string]> = [
+  const layout: [number, string][] = [
     [0, "mayor"], [1, "savant"], [2, "snitch"], [3, "farmer"], [4, "chef"], [5, "monk"],
   ];
   return layout.map(([id, rid]) => ({

@@ -10,7 +10,9 @@ describe("ZZ stress probe", () => {
         const lines: string[] = [];
         for (const n of r.nights) {
           n.violations.forEach((msgs: string[], key: string) => {
-            msgs.forEach((m: string) => lines.push("  [" + key + "] " + String(m).slice(0, 150)));
+            msgs.forEach((m: string) => {
+              lines.push("  [" + key + "] " + String(m).slice(0, 150));
+            });
           });
         }
         console.log("[PROBE] seed=" + seed + " 违规 " + lines.length + " 条");

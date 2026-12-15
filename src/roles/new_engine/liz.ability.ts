@@ -20,6 +20,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -92,7 +93,7 @@ const calculateChoice = async (
   // 寻找存活爪牙
   const aliveMinions = context.snapshot.seats.filter((s: any) => {
     if (s.id === context.actionNode.seatId) return false;
-    if (s.isDead) return false;
+    if (isSeatDead(s)) return false;
     const roleType = s.role?.type ?? s.roleType ?? "";
     return roleType === "minion";
   });

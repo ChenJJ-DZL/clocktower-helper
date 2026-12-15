@@ -7,6 +7,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   return ctx;
@@ -37,7 +38,7 @@ const calculate = async (
     const seats = ctx.snapshot?.seats ?? [];
     const selfId = ctx.actionNode?.seatId;
     const fallback = seats
-      .filter((s: any) => s.id !== selfId && s.isDead !== true)
+      .filter((s: any) => s.id !== selfId && isSeatAlive(s))
       .sort((a: any, b: any) => a.id - b.id)[0];
     target = fallback?.id ?? null;
   }

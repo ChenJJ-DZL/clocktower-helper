@@ -131,8 +131,8 @@ describe("罂粟花开 · 能力通路真值表", () => {
         `  真值表登记：${PATH_TRUTH[roleId]}\n` +
         `  实际测得  ：${path}\n` +
         `  命中能力  ：${abilityIds.join(", ") || "(无新引擎能力)"}\n` +
-        `  ⇒ 若这是有意改动，请同步更新本文件 PATH_TRUTH 并复合其影响；\n` +
-        `     若是意外分叉（例如给 LEGACY 角色加了夜序优先级），很可能导致空唤醒/双执行。`
+        "  ⇒ 若这是有意改动，请同步更新本文件 PATH_TRUTH 并复合其影响；\n" +
+        "     若是意外分叉（例如给 LEGACY 角色加了夜序优先级），很可能导致空唤醒/双执行。"
     ).toBe(PATH_TRUTH[roleId]);
   });
 
@@ -150,7 +150,11 @@ describe("罂粟花开 · 能力通路真值表", () => {
     const allTimings = new Set<string>();
     for (const v of Object.values(map) as any[]) {
       const t = v.triggerTiming;
-      if (Array.isArray(t)) t.forEach((x: string) => allTimings.add(x));
+      if (Array.isArray(t)) {
+        t.forEach((x: string) => {
+          allTimings.add(x);
+        });
+      }
       else if (typeof t === "string") allTimings.add(t);
     }
     // 取值域收敛（防止有人悄悄加新 timing 但没人消费）

@@ -20,6 +20,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 /**
  * Fisher-Yates 洗牌（原实现用 `sort(() => Math.random() - 0.5)`，
@@ -133,7 +134,7 @@ const calculate = async (
 
   // 受推送的爪牙
   const minionSeats = (ctx.snapshot.seats as any[]).filter((s) => {
-    if (s.isDead) return false;
+    if (isSeatDead(s)) return false;
     if (s.role?.type !== "minion") return false;
     if (skipMarionette && s.id === marionetteId) return false;
     return true;

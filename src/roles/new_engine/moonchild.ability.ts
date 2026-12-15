@@ -8,6 +8,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 前置校验：月之子能力在死亡时触发
 const preCheckOnDeath = async (
@@ -36,7 +37,7 @@ const calculateResult = async (
    */
   if (
     !moonchildSeat ||
-    (moonchildSeat as { isDead?: boolean }).isDead !== true
+    isSeatAlive((moonchildSeat as { isDead?: boolean }))
   ) {
     return {
       ...context,

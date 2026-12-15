@@ -29,12 +29,12 @@ describe("投票资格判定（幽灵票自愈）", () => {
     expect(pruneInvalidVoters([4, 5], before as any).pruned).toEqual([]);
 
     // 之后（例如另一次提交消耗掉）幽灵票被翻成 false
-    const after = [seat(4, { isDead: true, hasGhostVote: false }), seat(5)];
-    const res = pruneInvalidVoters([4, 5], after as any);
+    const seatAfter = [seat(4, { isDead: true, hasGhostVote: false }), seat(5)];
+    const res = pruneInvalidVoters([4, 5], seatAfter as any);
     expect(res.pruned).toEqual([4]);
     expect(res.valid).toEqual([5]);
     // 剔除后剩余选择不再失效 → 确认按钮可重新启用（不再永久变灰）
-    expect(res.valid.every((id) => !isVoteInvalidSeat(after.find((s) => s.id === id) as any))).toBe(true);
+    expect(res.valid.every((id) => !isVoteInvalidSeat(seatAfter.find((s) => s.id === id) as any))).toBe(true);
   });
 
   it("座位不存在按失效处理（保守剔除）", () => {

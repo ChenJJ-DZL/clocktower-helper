@@ -103,8 +103,6 @@ export function VoteInputModalContent(props: {
   const voudonSlotId = props.voudonSlotId ?? null;
   const candidate = seats.find((s) => s.id === props.voterId);
 
-  if (props.voterId === null) return null;
-
   const aliveCore = seats.filter((s) => {
     if (!s.role) return false;
     const roleType = (s.role as any)?.type;
@@ -141,6 +139,8 @@ export function VoteInputModalContent(props: {
     setPrunedVoters(invalidIds);
     setSelectedVoters(validVoters);
   }, [invalidIds.length, seats]);
+
+  if (props.voterId === null) return null;
 
   // 🧳 旅行者举手单列（负数插槽 id；他们不占座位、也没有幽灵票概念）
   const selectedTravelerCount = selectedVoters.filter(isTravelerSlotId).length;

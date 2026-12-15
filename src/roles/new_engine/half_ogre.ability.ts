@@ -13,6 +13,7 @@ import {
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 // 前置校验：检查是否为除首夜外的夜晚
 const preCheckNightExceptFirst = async (
@@ -84,7 +85,7 @@ const stateUpdateAttack = async (
   const targetIdx = seats.findIndex((s) => s.id === targetId);
   if (targetIdx < 0) return context;
   const target = seats[targetIdx];
-  if (target.isDead || target.markedForDeath) return context;
+  if (isSeatDead(target) || target.markedForDeath) return context;
 
   const nextSeats = [...seats];
   nextSeats[targetIdx] = {

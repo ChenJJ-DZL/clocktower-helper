@@ -62,7 +62,7 @@ afterEach(() => cleanup());
 const allText = () => document.body.textContent ?? "";
 
 function buildSeats(roleId: string) {
-  const layout: Array<[number, string]> = [
+  const layout: [number, string][] = [
     [0, roleId],
     [1, "mayor"],
     [2, "snitch"],
@@ -208,7 +208,7 @@ describe("24 角色 × 通用弹窗 数据驱动 UI 渲染扫描", () => {
   });
 
   it("③ 军团/占卜师/厨师 三个信息类角色的结果页文案抽查（人工可读）", () => {
-    const samples: Array<[string, 1 | 2]> = [
+    const samples: [string, 1 | 2][] = [
       ["librarian", 1],
       ["chef", 1],
       ["oracle", 2],

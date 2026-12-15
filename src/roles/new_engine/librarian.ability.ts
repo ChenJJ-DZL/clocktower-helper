@@ -63,6 +63,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -146,7 +147,7 @@ function getOutsiderCandidates(
   const candidates: Array<{ seat: PlayerLookup; roleName: string }> = [];
 
   for (const seat of seats) {
-    if (seat.id === selfSeatId || seat.isDead || !seat.role) continue;
+    if (seat.id === selfSeatId || isSeatDead(seat) || !seat.role) continue;
 
     const realRole = seat.role;
 
@@ -263,7 +264,7 @@ export function generateRealInfo(
 
   const decoyPool = seats.filter(
     (s: any) =>
-      s.id !== targetSeat.id && s.id !== selfSeatId && !s.isDead && s.role
+      s.id !== targetSeat.id && s.id !== selfSeatId && isSeatAlive(s) && s.role
   );
   const decoySeat =
     decoyPool.length > 0
@@ -295,7 +296,7 @@ export function generateFakeInfo(
 ): LibrarianInfo {
   const outsiderRoles = getScriptOutsiderRoles(seats);
   const others = seats.filter(
-    (s: any) => s.id !== selfSeatId && !s.isDead && s.role
+    (s: any) => s.id !== selfSeatId && isSeatAlive(s) && s.role
   );
 
   if (others.length === 0) {

@@ -112,12 +112,12 @@ test.describe("罂粟花开 · 夜间流程点击流", () => {
     expect(withPoppy.queueText, "❌ 首夜队列为空").not.toBe("");
     expect(
       withPoppy.queueText,
-      `罂粟种植者在场且未受干扰时，首夜不得出现互认步骤` +
+      "罂粟种植者在场且未受干扰时，首夜不得出现互认步骤" +
         `（官方：不要进行“爪牙信息”和“恶魔信息”步骤）。实际：${withPoppy.queueText}`
     ).not.toContain("互认");
     expect(
       withPoppy.queueText,
-      `罂粟种植者在场时，恶魔那一步只剩「告知不在场角色」，队列里应出现「不在场角色」。` +
+      "罂粟种植者在场时，恶魔那一步只剩「告知不在场角色」，队列里应出现「不在场角色」。" +
         `实际：${withPoppy.queueText}`
     ).toContain("不在场角色");
 

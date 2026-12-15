@@ -18,6 +18,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 interface NobleInfo {
   seat1: number;
@@ -59,7 +60,7 @@ export function shuffleWith<T>(
  * goodCandidates 含真实善良 + 默认注册为善良的间谍。
  */
 export function getNobleCandidates(seats: any[], selfSeatId: number) {
-  const pool = seats.filter((s: any) => s.id !== selfSeatId && !s.isDead);
+  const pool = seats.filter((s: any) => s.id !== selfSeatId && isSeatAlive(s));
 
   const evilCandidates = pool.filter((s: any) => {
     if (s.role?.id === "recluse") {
@@ -156,7 +157,7 @@ const calculate = async (
         (ctx.snapshot as any).vortoxWorld ??
         (ctx.snapshot as any).isVortoxWorld
     ) ||
-    ctx.snapshot.seats.some((s: any) => s.role?.id === "vortox" && !s.isDead);
+    ctx.snapshot.seats.some((s: any) => s.role?.id === "vortox" && isSeatAlive(s));
 
   const isCorrupted =
     Boolean(ctx.meta.isPoisoned) ||

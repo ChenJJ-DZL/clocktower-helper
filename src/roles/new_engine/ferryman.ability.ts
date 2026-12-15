@@ -16,6 +16,7 @@ import {
   type DeterministicRandom,
   nightInfoSeed,
 } from "../core/deterministicRandom";
+import { isSeatDead } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   return ctx;
@@ -47,7 +48,7 @@ const calculate = async (
     )
   );
 
-  const deadSeats = ctx.snapshot.seats.filter((s: any) => s.isDead && s.role);
+  const deadSeats = ctx.snapshot.seats.filter((s: any) => isSeatDead(s) && s.role);
   const targetId =
     ctx.storytellerInput?.targetId ??
     ctx.actionNode.targetIds?.[0] ??

@@ -21,7 +21,7 @@ import { slayerAbility } from "../../new_engine/slayer.ability";
  * 沿用 §30.8 三问：
  *   ① 靶子安全 —— 目标用 `chambermaid`（侍女，无免疫）
  *   ② 前提齐 —— slayer 用 `phase:"day"`（其 `triggerTiming` 就是 DAY）
- *   ③ 判据差分 —— before/after 比语义字段；并**加对照组**（打非恶魔不得死）
+ *   ③ 判据差分 —— before/seatAfter 比语义字段；并**加对照组**（打非恶魔不得死）
  */
 
 function clone<T>(v: T): T {
@@ -47,11 +47,11 @@ describe("L5 · 暗流涌动", () => {
         targets: [DEMON_ID],
       });
 
-      const after = seatAfter(res, DEMON_ID);
+      const afterSeat = seatAfter(res, DEMON_ID);
       expect(
-        after?.isDead,
-        `❌ 猎手命中恶魔后，恶魔的 isDead 仍为 ${after?.isDead} —— ` +
-          `能力在 UI 上可发动、可确认，状态却没落库（跑通≠能玩）。` +
+        afterSeat?.isDead,
+        `❌ 猎手命中恶魔后，恶魔的 isDead 仍为 ${afterSeat?.isDead} —— ` +
+          "能力在 UI 上可发动、可确认，状态却没落库（跑通≠能玩）。" +
           `aborted=${res?.aborted} reason=${res?.abortReason ?? "无"}`
       ).toBe(true);
 
@@ -70,11 +70,11 @@ describe("L5 · 暗流涌动", () => {
         targets: [NON_DEMON_ID],
       });
 
-      const after = seatAfter(res, NON_DEMON_ID);
+      const afterSeat = seatAfter(res, NON_DEMON_ID);
       expect(
-        after?.isDead,
-        `❌ 猎手打中【非恶魔】的 2号，但该玩家竟然死亡了 —— ` +
-          `这是严重的规则错误（猎手只在命中恶魔时击杀）`
+        afterSeat?.isDead,
+        "❌ 猎手打中【非恶魔】的 2号，但该玩家竟然死亡了 —— " +
+          "这是严重的规则错误（猎手只在命中恶魔时击杀）"
       ).toBe(false);
     });
   });

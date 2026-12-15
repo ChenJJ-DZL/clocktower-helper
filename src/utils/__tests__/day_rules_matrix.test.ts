@@ -89,11 +89,11 @@ describe("投票取消 vs 投票结算：资格回退只允许前者", () => {
 
   it("🔴 投票已结算 ⇒ 资格**不得**回退（否则同一黄昏能再提名一次）", () => {
     const rec = appendNominationRecord(emptyNominationRecords(), 3, 5);
-    const after = revokeNominationOnVoteCancelled(rec, 3, 5, { voteSettled: true });
-    expect(canNominate(after, 3).ok, "结算后仍可再次发起提名 = 违反每黄昏一次").toBe(
+    const seatAfter = revokeNominationOnVoteCancelled(rec, 3, 5, { voteSettled: true });
+    expect(canNominate(seatAfter, 3).ok, "结算后仍可再次发起提名 = 违反每黄昏一次").toBe(
       false
     );
-    expect(canBeNominated(after, 5).ok, "结算后仍可再次被提名 = 违反每黄昏一次").toBe(
+    expect(canBeNominated(seatAfter, 5).ok, "结算后仍可再次被提名 = 违反每黄昏一次").toBe(
       false
     );
   });
@@ -109,7 +109,7 @@ describe("投票取消 vs 投票结算：资格回退只允许前者", () => {
 });
 
 describe("军团：全体邪恶投票 ⇒ 本次提名记 0 票", () => {
-  const seats = (ids: Array<[number, string]>) =>
+  const seats = (ids: [number, string][]) =>
     ids.map(([id, roleId]) => ({ id, role: { id: roleId, type: roleId === "legion" ? "demon" : "townsfolk" } }));
   const isEvil = (s: any) => s.role.id === "legion";
 

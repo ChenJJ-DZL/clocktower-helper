@@ -77,7 +77,7 @@ test.describe("L4 状态断言 · 罂粟花开：真实点击流必须产生真�
     expect(
       unassigned.length,
       `❌ 有 ${unassigned.length} 个座位在快照里没有 role.id —— ` +
-        `UI 上「已分配」只是文案，状态没落库`
+        "UI 上「已分配」只是文案，状态没落库"
     ).toBe(0);
 
     // ③ ⭐ gamePhase 必须已进入夜间（不是停留在 setup/check）
@@ -116,7 +116,7 @@ test.describe("L4 状态断言 · 罂粟花开：真实点击流必须产生真�
     expect(
       after?.gamePhase,
       `❌ 点击流走完夜晚后 gamePhase 仍为 "${after?.gamePhase}"（应为 day）` +
-        `—— UI 文案变了但引擎状态没跟上（假绿根源）`
+        "—— UI 文案变了但引擎状态没跟上（假绿根源）"
     ).toBe("day");
 
     // ④ 夜晚计数必须推进（首夜 → 第 1 天，nightCount 应 >= 1）
@@ -247,14 +247,14 @@ test.describe("L4 状态断言 · 罂粟花开：真实点击流必须产生真�
         casualties,
         `❌ 第二夜恶魔【${demonId}】是「每个夜晚必杀」类型，但无人死亡/待死 ` +
           `（dead=${deadSeats.length} marked=${marks.length}, nightCount=${snap2?.nightCount}）` +
-          `—— 恶魔未行动或状态未落库`
+          "—— 恶魔未行动或状态未落库"
       ).toBeGreaterThan(0);
     } else {
       // 军团等「可能不杀」的恶魔：只报告，不强断言
       expect(
         casualties >= 0,
         `（信息）恶魔【${demonId}】本局第二夜伤亡数 = ${casualties}` +
-          `（军团为「可能」杀人，无人死亡属合规）`
+          "（军团为「可能」杀人，无人死亡属合规）"
       ).toBe(true);
     }
 
@@ -292,7 +292,7 @@ test.describe("L4 状态断言 · 罂粟花开：真实点击流必须产生真�
     expect(
       badShape.length,
       `❌ 有 ${badShape.length} 个座位的 statusEffects 存在但非数组 —— ` +
-        `引擎状态被错误序列化，下游 clearExpiredNightEffects 会静默失效`
+        "引擎状态被错误序列化，下游 clearExpiredNightEffects 会静默失效"
     ).toBe(0);
 
     // 若某座位带 effects，其每一条都必须是对象且含 type（引擎契约）
@@ -319,7 +319,7 @@ test.describe("L4 状态断言 · 罂粟花开：真实点击流必须产生真�
       expect(
         s.isGood,
         `❌ ${s.id + 1}号 带了 seat.isGood —— 该字段在 Seat 上不存在（死字段），` +
-          `用它判定阵营必错`
+          "用它判定阵营必错"
       ).toBeUndefined();
       expect(s.isEvil, `❌ ${s.id + 1}号 带了 seat.isEvil（死字段）`).toBeUndefined();
     }

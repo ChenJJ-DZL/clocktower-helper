@@ -33,7 +33,7 @@ import { isImmuneToDemonKill } from "../../../utils/soldierImmunity";
  * 只回答一个问题：**「这个能力跑完之后，世界（或说书人收到的指令）真的变了吗？」**
  *
  * 🔒 判据设计
- *   · 差分：深拷贝 `before` → 跑管道 → 比对 `after`，要求语义字段真的变化；
+ *   · 差分：深拷贝 `before` → 跑管道 → 比对 `seatAfter`，要求语义字段真的变化；
  *     纯信息类改为断言「**信息的事实正确性**」+「改变配置 ⇒ 结果必须变」。
  *   · 特征字段：如 `deathSource === "imp_kill"`、`deathSource === "suicide"`、
  *     `protected.source === "monk"`、`poisoned.source === "poisoner"`。

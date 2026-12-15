@@ -76,7 +76,7 @@ const stateUpdateResult = async (
       politicianWon: true,
       statusDetails: [
         ...(updatedSeats[idx].statusDetails ?? []),
-        `政客对本阵营落败负最大责任，转变阵营并获胜`,
+        "政客对本阵营落败负最大责任，转变阵营并获胜",
       ],
     };
   }

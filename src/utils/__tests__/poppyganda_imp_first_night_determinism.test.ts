@@ -90,7 +90,9 @@ describe("【探针】imp 首夜 dialog 不在场角色稳定性", () => {
       outs.add(String(d.wake));
     }
     console.log(`[探针] 12 次独立调用产生 ${outs.size} 种不同输出`);
-    [...outs].slice(0, 4).forEach((o) => console.log("   ", o));
+    [...outs].slice(0, 4).forEach((o) => {
+      console.log("   ", o);
+    });
 
     // 注入确定性 rng 后，同夜同座位必须唯一 → 预演 == 结算
     expect(outs.size, "imp 首夜 dialog 输出应当唯一（走注入 rng）").toBe(1);
@@ -112,7 +114,9 @@ describe("【探针】imp 首夜 dialog 不在场角色稳定性", () => {
       outs.add(String(d.wake));
     }
     console.log(`[防假绿] 无 rng 时 120 次调用产生 ${outs.size} 种输出`);
-    [...outs].slice(0, 3).forEach((o) => console.log("   ", o));
+    [...outs].slice(0, 3).forEach((o) => {
+      console.log("   ", o);
+    });
 
     // ⭐ 关键：证明"输出唯一"这一属性确实由 rng 决定 —— 去掉它就会不唯一。
     expect(

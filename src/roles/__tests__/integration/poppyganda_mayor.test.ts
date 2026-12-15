@@ -96,9 +96,9 @@ describe("镇长：新引擎替死（座位状态真变更）", () => {
       meta: { isMayorDying: true },
     } as any);
 
-    const after = res.snapshot.seats as any[];
-    const mayor = after.find((s) => s.id === 0);
-    const substitute = after.find((s) => s.id === 1);
+    const seatAfter = res.snapshot.seats as any[];
+    const mayor = seatAfter.find((s) => s.id === 0);
+    const substitute = seatAfter.find((s) => s.id === 1);
 
     expect(
       mayor?.isDead,
@@ -134,13 +134,13 @@ describe("镇长：新引擎替死（座位状态真变更）", () => {
       meta: { isMayorDying: true, abilityEffective: false },
     } as any);
 
-    const after = res.snapshot.seats as any[];
+    const seatAfter = res.snapshot.seats as any[];
     expect(
-      after.find((s) => s.id === 0)?.isDead,
+      seatAfter.find((s) => s.id === 0)?.isDead,
       "醉酒镇长不得替死：镇长仍应死亡"
     ).toBe(true);
     expect(
-      after.find((s) => s.id === 1)?.isDead,
+      seatAfter.find((s) => s.id === 1)?.isDead,
       "醉酒镇长不得替死：无辜者不该死"
     ).toBe(false);
   });

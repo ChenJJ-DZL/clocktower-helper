@@ -76,6 +76,7 @@ import {
   buildDemonKillCorrection,
   getDemonPlayerFacingResultText,
 } from "../../utils/storytellerCorrection";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -161,7 +162,7 @@ function findAliveMinions(
 ): PlayerLookup[] {
   const minions = seats.filter((s: PlayerLookup) => {
     if (s.id === excludeId) return false;
-    if (s.isDead === true) return false;
+    if (isSeatDead(s)) return false;
     return getRoleType(s) === "minion";
   });
 
@@ -448,7 +449,7 @@ const stateUpdateResult = async (
       const isProtected =
         targetSeat.statusEffects?.some((e: any) => e.type === "protected") ||
         targetSeat.isProtected;
-      const aliveCount = updatedSeats.filter((s: any) => !s.isDead).length;
+      const aliveCount = updatedSeats.filter((s: any) => isSeatAlive(s)).length;
       const soldierImmune = isImmuneToDemonKill(targetSeat, true, aliveCount);
       const mayorRes = resolveMayorDemonKill(
         updatedSeats,
@@ -469,7 +470,7 @@ const stateUpdateResult = async (
        * 官方：对已死玩家选击杀**不产生任何效果**。
        * 同型缺陷 2026-09-21 已在 `shabaloth.ability.ts` 修过（本质一致，别再犯）。
        */
-      if (targetSeat.isDead) {
+      if (isSeatDead(targetSeat)) {
         record.log = record.log || {};
         (record.log as any).blockedByAlreadyDead = true;
         record.killed = false;
@@ -647,9 +648,12 @@ const postProcessResult = async (
   };
 
   const targetLabel = findLabel(record.targetId);
-  const isDeadTarget = context.snapshot.seats.find(
+  const targetSeatForDeath = context.snapshot.seats.find(
     (s: any) => s.id === record.targetId
-  )?.isDead;
+  );
+  const isDeadTarget = targetSeatForDeath
+    ? isSeatDead(targetSeatForDeath)
+    : false;
 
   // 英文 simulation log
   let simLog: string;
@@ -683,7 +687,7 @@ const postProcessResult = async (
     storytellerPrompt = `唤醒${selfSeatId + 1}号【小恶魔】，让他选择一名玩家杀死。（选择了自杀（${record.targetId + 1}号），已有一名存活爪牙继任恶魔）`;
     abilityLog = `小恶魔${tag}自杀了，恶魔血脉已传递给一名存活爪牙`;
     // 自杀是公开事实（恶魔自己做的选择），玩家面可如实显示。
-    playerFacingLog = `你选择了自杀，恶魔血脉已传递给一名存活爪牙`;
+    playerFacingLog = "你选择了自杀，恶魔血脉已传递给一名存活爪牙";
     storytellerCorrection = buildDemonKillCorrection({
       reason: "demon_self_kill",
       targetLabel,

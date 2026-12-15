@@ -24,7 +24,7 @@ import { seat } from "./_harness";
  */
 function makeHarness() {
   const logs: string[] = [];
-  const usedAbilityCalls: Array<[string, number]> = [];
+  const usedAbilityCalls: [string, number][] = [];
   const nominationRecordWrites: any[] = [];
   const nominationMapWrites: any[] = [];
 
@@ -137,10 +137,10 @@ describe("暗流涌动 · 白天提名/投票官方范例（生产 Hook 路径�
     expect(harness.nominationMapWrites, "不得写入提名映射").toEqual([]);
 
     // 贞洁者与死者状态均不变
-    const after = harness.seats();
-    expect(after[0].hasBeenNominated ?? false, "贞洁者未进入「已被提名」状态").toBe(
+    const seatAfter = harness.seats();
+    expect(seatAfter[0].hasBeenNominated ?? false, "贞洁者未进入「已被提名」状态").toBe(
       false
     );
-    expect(after[1].isDead, "死者状态不变").toBe(true);
+    expect(seatAfter[1].isDead, "死者状态不变").toBe(true);
   });
 });

@@ -28,6 +28,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // ─── 前置校验中间件 ────────────────────────────────────────────────────
 
@@ -69,7 +70,7 @@ function hasOutsiderDiedToday(snapshot: any): boolean {
   return seats.some(
     (s: any) =>
       s.role?.type === "outsider" &&
-      s.isDead &&
+      isSeatDead(s) &&
       (s.diedAtNight !== nightCount || s.executedToday === true)
   );
 }
@@ -86,7 +87,7 @@ export function pickRandomAlive(
   exclude: Set<number>,
   rng: DeterministicRandom = Math.random
 ): any | null {
-  const candidates = seats.filter((s) => !s.isDead && !exclude.has(s.id));
+  const candidates = seats.filter((s) => isSeatAlive(s) && !exclude.has(s.id));
   if (candidates.length === 0) return null;
   return candidates[Math.floor(rng() * candidates.length)];
 }

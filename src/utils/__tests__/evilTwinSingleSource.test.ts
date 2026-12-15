@@ -264,8 +264,7 @@ function importsOf(file: string): string[] {
   const code = codeOnly(read(file));
   const names: string[] = [];
   const re = /import\s*\{([^}]*)\}\s*from\s*["'][^"']*evilTwinHelper["']/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(code)) !== null) {
+  for (let m = re.exec(code); m !== null; m = re.exec(code)) {
     for (const raw of m[1].split(",")) {
       const name = raw
         .trim()

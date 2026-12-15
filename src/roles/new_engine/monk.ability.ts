@@ -61,6 +61,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -137,7 +138,7 @@ function validateTarget(
   if (!targetSeat) {
     return "目标玩家不存在";
   }
-  if (targetSeat.isDead) {
+  if (isSeatDead(targetSeat)) {
     return "目标玩家已死亡";
   }
   return null;

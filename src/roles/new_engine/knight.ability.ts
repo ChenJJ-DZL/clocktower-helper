@@ -43,6 +43,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 /** 骑士得知信息的数据结构 */
 interface KnightInfo {
@@ -118,7 +119,7 @@ function getNonDemonCandidates(
   selfSeatId: number
 ): PlayerSeat[] {
   return seats.filter((seat) => {
-    if (seat.id === selfSeatId || seat.isDead) return false;
+    if (seat.id === selfSeatId || isSeatDead(seat)) return false;
     const role = seat.role;
     if (!role) return false;
     // 陌客默认注册为恶魔（造成干扰），故不计为非恶魔候选
@@ -178,11 +179,11 @@ export function generateFakeInfo(
   const demons = seats.filter(
     (s: any) =>
       s.id !== selfSeatId &&
-      !s.isDead &&
+      isSeatAlive(s) &&
       (s.role?.type === "demon" || DEMON_IDS.has(s.role?.id))
   );
   const others = seats.filter(
-    (s: any) => s.id !== selfSeatId && !s.isDead && s.role
+    (s: any) => s.id !== selfSeatId && isSeatAlive(s) && s.role
   );
 
   if (demons.length > 0) {
@@ -220,7 +221,7 @@ function resolveKnightInfo(
       snapshot.globalEffects?.vortoxWorld ??
         snapshot.vortoxWorld ??
         snapshot.isVortoxWorld
-    ) || snapshot.seats.some((s: any) => s.role?.id === "vortox" && !s.isDead);
+    ) || snapshot.seats.some((s: any) => s.role?.id === "vortox" && isSeatAlive(s));
 
   const isCorrupted = !abilityEffective || hasVortox;
 

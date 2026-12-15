@@ -725,7 +725,7 @@ export function useInteractionHandler(deps: {
           (st) => st !== "能力已激活" && !st.startsWith("获得死去镇民能力:")
         );
         let pixieHasAbility = false;
-        let pixieCopiedRole = undefined;
+        let pixieCopiedRole: string | null = null;
         let acquiredAbilities: string[] = [];
 
         if (nextMad && isTargetDead && madRoleId) {

@@ -108,7 +108,7 @@ describe("单一事实来源护栏", () => {
     );
     expect(
       v,
-      `阵营判断不得内联读 .alignment（历史字段，生产从不写入）；` +
+      "阵营判断不得内联读 .alignment（历史字段，生产从不写入）；" +
         `请用 utils/seatAlignment 的 isSeatEvil/isSeatGood：\n${v.join("\n")}`
     ).toEqual([]);
   });
@@ -132,8 +132,7 @@ describe("单一事实来源护栏", () => {
       if (AUTHORITY_FILES.has(rel) || rel.includes("__tests__")) continue;
       const src = fs.readFileSync(file, "utf8");
       const re = /\?\s*["']good["']\s*:\s*["']evil["']/g;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(src)) !== null) {
+      for (let m = re.exec(src); m !== null; m = re.exec(src)) {
         const lineStart = src.lastIndexOf("\n", m.index) + 1;
         const lineEnd = src.indexOf("\n", m.index);
         const wholeLine = src.slice(lineStart, lineEnd < 0 ? src.length : lineEnd);
@@ -194,8 +193,7 @@ describe("单一事实来源护栏", () => {
       // 跨行也命中：\s* 包含换行
       const re =
         /["']townsfolk["']\s*\|\|\s*[\w$.?]*\.?type\s*===\s*["']outsider["']/g;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(src)) !== null) {
+      for (let m = re.exec(src); m !== null; m = re.exec(src)) {
         const lineStart = src.lastIndexOf("\n", m.index) + 1;
         const lineEnd = src.indexOf("\n", m.index);
         const wholeLine = src.slice(lineStart, lineEnd < 0 ? src.length : lineEnd);
@@ -206,8 +204,8 @@ describe("单一事实来源护栏", () => {
     }
     expect(
       violations,
-      `「镇民/外来者」判定必须走 utils/seatAlignment：\n` +
-        `  · 座位 → isSeatTownsfolkOrOutsider(seat)\n` +
+      "「镇民/外来者」判定必须走 utils/seatAlignment：\n" +
+        "  · 座位 → isSeatTownsfolkOrOutsider(seat)\n" +
         `  · 角色定义 → isTownsfolkOrOutsiderRole(role)\n${violations.join("\n")}`
     ).toEqual([]);
   });
@@ -237,8 +235,8 @@ describe("单一事实来源护栏", () => {
     expect(
       v.length,
       `角色类型内联判定数量不得高于棘轮上限 ${CEILING}（当前 ${v.length}）。\n` +
-        `新增判定请改用 utils/seatAlignment 的 isSeatTownsfolk/isSeatOutsider/` +
-        `isSeatTraveler/isSeatMinion/isSeatDemon；收口后请下调 CEILING。\n` +
+        "新增判定请改用 utils/seatAlignment 的 isSeatTownsfolk/isSeatOutsider/" +
+        "isSeatTraveler/isSeatMinion/isSeatDemon；收口后请下调 CEILING。\n" +
         `样例：\n${v.slice(0, 12).join("\n")}`
     ).toBeLessThanOrEqual(CEILING);
   });

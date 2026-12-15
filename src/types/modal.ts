@@ -342,6 +342,10 @@ export type ModalType =
   | { type: "ARTIST_RESULT"; data: { result: string } }
   | { type: "CONJURER_GUESS"; data: { seatId: number } }
   | {
+      type: "PLAGUE_DOCTOR_MINION";
+      data: { sourceSeatId: number; minionRoleId: string; minionRoleName: string };
+    }
+  | {
       type: "SAVANT_RESULT";
       data: { infoA?: string; infoB?: string; isReadOnly?: boolean };
     }

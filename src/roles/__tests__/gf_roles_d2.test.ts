@@ -206,9 +206,9 @@ describe("Wave D2 国风角色官方规则", () => {
         node.roleId === "snake_charmer" ? [1] : undefined
       );
       const act = r.actions.find((a) => a.node.roleId === "snake_charmer")!;
-      const after = r.finalSnapshot.seats;
-      const self = after.find((s: any) => s.id === 0);
-      const demon = after.find((s: any) => s.id === 1);
+      const seatAfter = r.finalSnapshot.seats;
+      const self = seatAfter.find((s: any) => s.id === 0);
+      const demon = seatAfter.find((s: any) => s.id === 1);
       // 舞蛇人变成恶魔
       expect(act.context.meta.abilityResult.swapTriggered).toBe(true);
       expect(self.role.id).toBe("imp");
@@ -254,9 +254,9 @@ describe("Wave D2 国风角色官方规则", () => {
       ];
       const r = shouldMorticianTransform(seats, 1, 0);
       expect(r.transformed).toBe(true);
-      const after = transformMorticianToDemon(seats, 0, "imp");
-      expect(after.find((s) => s.id === 0)?.role?.id).toBe("imp");
-      expect(after.find((s) => s.id === 0)?.role?.type).toBe("demon");
+      const seatAfter = transformMorticianToDemon(seats, 0, "imp");
+      expect(seatAfter.find((s) => s.id === 0)?.role?.id).toBe("imp");
+      expect(seatAfter.find((s) => s.id === 0)?.role?.type).toBe("demon");
     });
     it("处决后存活(旅行者除外)<4 → 失去能力不转化", () => {
       const seats = [
@@ -320,10 +320,10 @@ describe("Wave D2 国风角色官方规则", () => {
       expect(applyActorVictoryFlip("evil", seats)).toBe("good");
     });
     it("初始设置：所有善良角色变戏子，恶魔/爪牙不变", () => {
-      const after = actorSetupRoles(seatsFor("actor"));
-      expect(after.filter((s) => s.role?.id === "actor").length).toBe(3); // 0/3/4 号
-      expect(after.find((s) => s.id === 1)?.role?.id).toBe("imp");
-      expect(after.find((s) => s.id === 2)?.role?.id).toBe("poisoner");
+      const seatAfter = actorSetupRoles(seatsFor("actor"));
+      expect(seatAfter.filter((s) => s.role?.id === "actor").length).toBe(3); // 0/3/4 号
+      expect(seatAfter.find((s) => s.id === 1)?.role?.id).toBe("imp");
+      expect(seatAfter.find((s) => s.id === 2)?.role?.id).toBe("poisoner");
     });
   });
 });

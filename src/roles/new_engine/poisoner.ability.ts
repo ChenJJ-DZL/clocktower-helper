@@ -64,6 +64,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -162,7 +163,7 @@ const calculateResult = async (
     };
   }
 
-  if (targetSeat.isDead && abilityEffective) {
+  if (isSeatDead(targetSeat) && abilityEffective) {
     return {
       ...context,
       aborted: true,

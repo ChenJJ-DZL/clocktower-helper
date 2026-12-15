@@ -13,6 +13,7 @@ import {
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
 import { resolveMayorDemonKill } from "../../utils/soldierImmunity";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (
   ctx: MiddlewareContext
@@ -28,7 +29,7 @@ const calculate = async (
 
   // 找到拥有该角色的存活玩家
   const targetSeat = targetRoleId
-    ? seats.find((s: any) => s.role?.id === targetRoleId && !s.isDead)
+    ? seats.find((s: any) => s.role?.id === targetRoleId && isSeatAlive(s))
     : null;
 
   // 如果角色不在场，说书人手动指定目标
@@ -41,7 +42,7 @@ const calculate = async (
 
   if (finalTargetId != null) {
     const chosenSeat = seats.find((s: any) => s.id === finalTargetId);
-    const aliveCount = seats.filter((s: any) => !s.isDead).length;
+    const aliveCount = seats.filter((s: any) => isSeatAlive(s)).length;
     if (chosenSeat) {
       const mayorRes = resolveMayorDemonKill(
         seats,

@@ -123,7 +123,7 @@ describe("无上愉悦 · 巫毒师（旅行者）官方范例", () => {
   // 官方范例: 巫毒师#2
   it("巫毒师#2：死者 + 巫毒师 + 看似已死的僵怖共同投票，被提名者被处决", () => {
     // 官方：两名死者投票，随后巫毒师、已死的弄臣、看似已死的僵怖都投票。
-    const voters: Array<[boolean, boolean]> = [
+    const voters: [boolean, boolean][] = [
       [true, false], // 已死亡玩家
       [true, false], // 已死亡玩家
       [false, true], // 巫毒师本人

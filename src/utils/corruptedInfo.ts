@@ -265,9 +265,9 @@ export function pickFakeTargets(
     if (altPool.length > 0) {
       picked[0] = altPool[0];
     } else if (picked[0] > 0) {
-      picked[0] = picked[0] - 1;
+      picked[0] -= 1;
     } else {
-      picked[0] = picked[0] + 1;
+      picked[0] += 1;
     }
   }
   return picked;
@@ -277,8 +277,7 @@ export function pickFakeTargets(
 export function extractSeatNumbers(text: string | null | undefined): number[] {
   const out: number[] = [];
   const re = /(\d+)\s*号/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text || ""))) {
+  for (let m = re.exec(text || ""); m; m = re.exec(text || "")) {
     const n = Number(m[1]);
     if (!out.includes(n)) out.push(n);
   }

@@ -17,7 +17,7 @@ import { shabalothAbility } from "../../new_engine/shabaloth.ability";
  *   （对已死玩家再点一次本来就不产生击杀，唯一有意义的解释就是反刍。）
  */
 
-const after = (res: any, id: number): any =>
+const seatAfter = (res: any, id: number): any =>
   (res?.snapshot?.seats ?? []).find((s: any) => s.id === id);
 
 describe("沙巴洛斯 · 反刍（regurgitate）", () => {
@@ -37,12 +37,12 @@ describe("沙巴洛斯 · 反刍（regurgitate）", () => {
       },
     });
 
-    const revived = after(res, 1);
+    const revived = seatAfter(res, 1);
     expect(revived?.isDead, "官方：上一夜选过且当前死亡者可以被反刍 ⇒ 必须复活").toBe(false);
     expect(revived?.revivedAtNight, "复活必须记在当夜（黎明播报用）").toBe(2);
     expect(revived?.deathSource, "复活必须清掉旧的致死来源").toBeUndefined();
     // 同夜的另一名目标仍然正常死亡
-    expect(after(res, 2)?.isDead, "另一名目标应正常死亡").toBe(true);
+    expect(seatAfter(res, 2)?.isDead, "另一名目标应正常死亡").toBe(true);
   });
 
   it("② 反证：上一夜没选过该玩家 ⇒ 不得复活（只对已死玩家无效点击）", async () => {
@@ -61,10 +61,10 @@ describe("沙巴洛斯 · 反刍（regurgitate）", () => {
     });
 
     expect(
-      after(res, 1)?.isDead,
+      seatAfter(res, 1)?.isDead,
       "❌ 上一夜没选过的死者不得被反刍（否则等于凭空复活）"
     ).toBe(true);
-    expect(after(res, 1)?.revivedAtNight).toBeUndefined();
+    expect(seatAfter(res, 1)?.revivedAtNight).toBeUndefined();
   });
 
   it("③ 说书人显式指定时优先于推导（不走 fallback）", async () => {
@@ -83,9 +83,9 @@ describe("沙巴洛斯 · 反刍（regurgitate）", () => {
       },
     });
 
-    expect(after(res, 3)?.isDead, "显式指定的 4 号必须复活").toBe(false);
+    expect(seatAfter(res, 3)?.isDead, "显式指定的 4 号必须复活").toBe(false);
     expect(
-      after(res, 1)?.isDead,
+      seatAfter(res, 1)?.isDead,
       "显式指定优先 ⇒ 推导出来的 2 号不再被反刍，仍是死亡状态"
     ).toBe(true);
   });

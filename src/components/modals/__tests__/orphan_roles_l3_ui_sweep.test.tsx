@@ -98,10 +98,6 @@ describe("孤儿角色 · L3 UI 渲染全量扫描（59 角色）", () => {
     }
   });
 
-  afterEachCleanup: {
-    // 每用例结束统一清理（数据驱动循环内部手动 cleanup）
-  }
-
   it("① 每个被唤醒孤儿角色的【技能确认页】渲染非空 + 文案卫生", () => {
     const blank: string[] = [];
     const dirty: string[] = [];

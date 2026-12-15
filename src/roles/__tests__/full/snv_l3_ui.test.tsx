@@ -92,7 +92,7 @@ function seat(id: number, roleId: string, over: Partial<any> = {}): any {
 
 /** 7 人局：0 号位为被测角色，其余尽量用本剧本角色（避免跨剧本引用掩盖拼写错误） */
 function buildSeats(roleId: string) {
-  const layout: Array<[number, string]> = [
+  const layout: [number, string][] = [
     [0, roleId],
     [1, "chambermaid"],
     [2, "gossip"],

@@ -11,6 +11,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
@@ -18,7 +19,7 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   );
   if (!seat) return { ...ctx, aborted: true, abortReason: "不存在" };
   // 必须在死亡时触发
-  if (!seat.isDead) return { ...ctx, aborted: true, abortReason: "尚未死亡" };
+  if (isSeatAlive(seat)) return { ...ctx, aborted: true, abortReason: "尚未死亡" };
   return ctx;
 };
 

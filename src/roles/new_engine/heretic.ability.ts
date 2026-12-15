@@ -12,6 +12,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   // 异教徒的能力在处决后触发，此时玩家已死亡，因此不拦截
@@ -25,7 +26,7 @@ const calculate = async (
     (s: any) => s.id === ctx.actionNode.seatId
   );
   const isExecuted =
-    !!seat?.isDead &&
+    (seat != null && isSeatDead(seat)) &&
     ctx.snapshot.lastExecution?.seatId === ctx.actionNode.seatId;
   return {
     ...ctx,

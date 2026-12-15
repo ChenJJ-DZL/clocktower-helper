@@ -19,6 +19,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (
   ctx: MiddlewareContext
@@ -45,7 +46,7 @@ const calculate = async (
 
   // 所有戏子（存活）
   const actors = seats
-    .filter((s) => s.role?.id === "actor" && !s.isDead)
+    .filter((s) => s.role?.id === "actor" && isSeatAlive(s))
     .map((s) => s.id);
 
   // 所有邪恶玩家（恶魔/爪牙/被转化），不标注恶魔是谁（身份未知）

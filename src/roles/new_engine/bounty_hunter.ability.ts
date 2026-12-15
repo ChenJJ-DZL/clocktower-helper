@@ -30,6 +30,7 @@ import {
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助函数 ─────────────────────────────────────────────────────────
 
@@ -54,7 +55,7 @@ export function pickFakeBountyTargetId(
 ): number {
   const nonEvilAlive = seats.filter(
     (s: any) =>
-      !s.isDead &&
+      isSeatAlive(s) &&
       s.id !== selfSeatId &&
       !isSeatEvil(s) &&
       !aliveEvils.some((e: any) => e.id === s.id)
@@ -112,7 +113,7 @@ const rotationOnlyAfterKnownDeathCheck = async (
   const seat = snapshot.seats?.find((s: any) => s.id === current);
   const diedThisNight: number[] = snapshot.deadThisNight ?? [];
   const knownIsDead =
-    !seat || seat.isDead === true || diedThisNight.includes(current);
+    !seat || isSeatDead(seat) || diedThisNight.includes(current);
 
   if (knownIsDead) {
     // 因「已知目标死亡」而唤醒 → 标记为死亡轮转（日志/UI 会显示"（死亡轮转）"）
@@ -182,7 +183,7 @@ const calculateResult = async (
     // 排除：自己 + 已告知 + （默认）已死亡
     const aliveEvils = ctx.snapshot.seats.filter(
       (s: any) =>
-        !s.isDead &&
+        isSeatAlive(s) &&
         s.id !== ctx.actionNode.seatId &&
         !knownTargets.includes(s.id) &&
         isSeatEvil(s)

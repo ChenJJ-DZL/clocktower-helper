@@ -105,7 +105,9 @@ for (const entry of CASES) {
 
       // ② 每个座位最后一次出现 = 自身技能步骤位置
       const lastIndex = new Map<number, number>();
-      queue.forEach((seatId, i) => lastIndex.set(seatId, i));
+      queue.forEach((seatId, i) => {
+        lastIndex.set(seatId, i);
+      });
 
       const ranked = seats
         .filter((s: any) => RANK.has(s.role?.id))

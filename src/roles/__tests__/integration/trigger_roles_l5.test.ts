@@ -367,14 +367,14 @@ describe("L5 · 触发类 / PASSIVE 角色", () => {
       );
       const before = data.players.map((p) => p.roleId);
       const corrupted = corruptGrimoireData(data, createDeterministicRandom("c"));
-      const after = corrupted.players.map((p) => p.roleId);
+      const seatAfter = corrupted.players.map((p) => p.roleId);
 
       expect(corrupted.isCorrupted).toBe(true);
       expect(
-        [...after].sort(),
+        [...seatAfter].sort(),
         "❌ 混淆魔典只能换位，不得增删角色（角色多重集合必须守恒）"
       ).toEqual([...before].sort());
-      expect(after, "❌ 混淆后应至少有一名玩家的角色被换（否则等于没混淆）").not.toEqual(
+      expect(seatAfter, "❌ 混淆后应至少有一名玩家的角色被换（否则等于没混淆）").not.toEqual(
         before
       );
     });
@@ -435,10 +435,10 @@ describe("L5 · 触发类 / PASSIVE 角色", () => {
         snapshot: { gameWinner: "evil" },
         storytellerInput: { isMostResponsible: true },
       });
-      const after = seatAfter(res, 0);
+      const afterSeat = seatAfter(res, 0);
       expect(res.meta.abilityResult.politicianWon).toBe(true);
-      expect(after?.isEvilConverted, "❌ 政客转邪恶阵营未落库").toBe(true);
-      expect(after?.isGoodConverted).toBe(false);
+      expect(afterSeat?.isEvilConverted, "❌ 政客转邪恶阵营未落库").toBe(true);
+      expect(afterSeat?.isGoodConverted).toBe(false);
       expect(seats[0].isEvilConverted, "（前置）原座位不应被就地修改").toBeUndefined();
     });
 

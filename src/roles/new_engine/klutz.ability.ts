@@ -22,12 +22,13 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (seat && !seat.isDead) return { ...ctx, aborted: true, abortReason: "尚未死亡" };
+  if (seat && isSeatAlive(seat)) return { ...ctx, aborted: true, abortReason: "尚未死亡" };
   // 已触发过则不再触发
   if ((ctx.snapshot as any).klutzTriggered)
     return { ...ctx, aborted: true, abortReason: "已触发过" };

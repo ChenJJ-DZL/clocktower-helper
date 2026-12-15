@@ -174,12 +174,12 @@ describe("暗流涌动 · 夜晚击杀 / 保护 / 继任官方范例", () => {
       })
     );
     expect(res.aborted).toBe(false);
-    const after = res.snapshot.seats as any[];
-    expect(findSeat(after, 0).isDead, "原小恶魔必须死亡").toBe(true);
-    expect(findSeat(after, 1).role.id, "投毒者继任小恶魔").toBe(role("imp").id);
-    expect(findSeat(after, 1).isDemonSuccessor).toBe(true);
+    const seatAfter = res.snapshot.seats as any[];
+    expect(findSeat(seatAfter, 0).isDead, "原小恶魔必须死亡").toBe(true);
+    expect(findSeat(seatAfter, 1).role.id, "投毒者继任小恶魔").toBe(role("imp").id);
+    expect(findSeat(seatAfter, 1).isDemonSuccessor).toBe(true);
     // 恶魔血脉未断绝 ⇒ 游戏不结束
-    const verdict = judge(settleDeaths(after), "night_death");
+    const verdict = judge(settleDeaths(seatAfter), "night_death");
     expect(verdict.isGameOver).toBe(false);
   });
 
@@ -227,11 +227,11 @@ describe("暗流涌动 · 夜晚击杀 / 保护 / 继任官方范例", () => {
       ctx(seats, 0, "scarlet_woman")
     );
     expect(res.aborted).toBe(false);
-    const after = res.snapshot.seats as any[];
-    expect(findSeat(after, 1).isDead).toBe(true);
-    expect(findSeat(after, 0).role.id, "红唇女郎继任恶魔").toBe(role("imp").id);
-    expect(findSeat(after, 0).isDemonSuccessor).toBe(true);
-    const verdict = judge(after, "execution", 1);
+    const seatAfter = res.snapshot.seats as any[];
+    expect(findSeat(seatAfter, 1).isDead).toBe(true);
+    expect(findSeat(seatAfter, 0).role.id, "红唇女郎继任恶魔").toBe(role("imp").id);
+    expect(findSeat(seatAfter, 0).isDemonSuccessor).toBe(true);
+    const verdict = judge(seatAfter, "execution", 1);
     expect(verdict.isGameOver, "恶魔血脉已由红唇女郎继承 ⇒ 游戏继续").toBe(false);
   });
 
@@ -254,9 +254,9 @@ describe("暗流涌动 · 夜晚击杀 / 保护 / 继任官方范例", () => {
     );
     // 存活非旅行者不足 5 ⇒ 能力不生效（能力本身走"不触发"分支）
     expect(res.aborted, "红唇女郎不应在旅行者凑数的存活人数下继任").toBe(true);
-    const after = res.snapshot.seats as any[];
-    expect(findSeat(after, 0).role.id).toBe(role("scarlet_woman").id);
-    const verdict = judge(after, "execution", 1);
+    const seatAfter = res.snapshot.seats as any[];
+    expect(findSeat(seatAfter, 0).role.id).toBe(role("scarlet_woman").id);
+    const verdict = judge(seatAfter, "execution", 1);
     expect(verdict.isGameOver).toBe(true);
     expect(verdict.winner).toBe("Good");
     expect(verdict.reasonCode).toBe("DEMON_ALL_DEAD");
@@ -289,12 +289,12 @@ describe("暗流涌动 · 夜晚击杀 / 保护 / 继任官方范例", () => {
       })
     );
     expect(impRes.aborted).toBe(false);
-    const after = impRes.snapshot.seats as any[];
+    const seatAfter = impRes.snapshot.seats as any[];
     // 官方：受保护的小恶魔自杀「无事发生」——恶魔仍存活，且没有新恶魔被创造
-    expect(findSeat(after, 1).isDead, "受保护的小恶魔不得因自杀死亡").not.toBe(true);
-    expect(findSeat(after, 1).markedForDeath).toBeUndefined();
-    expect(findSeat(after, 2).role.id, "不得创造新的小恶魔").not.toBe(role("imp").id);
-    expect(findSeat(after, 2).isDemonSuccessor ?? false).toBe(false);
+    expect(findSeat(seatAfter, 1).isDead, "受保护的小恶魔不得因自杀死亡").not.toBe(true);
+    expect(findSeat(seatAfter, 1).markedForDeath).toBeUndefined();
+    expect(findSeat(seatAfter, 2).role.id, "不得创造新的小恶魔").not.toBe(role("imp").id);
+    expect(findSeat(seatAfter, 2).isDemonSuccessor ?? false).toBe(false);
     expect(impResult(impRes).killed, "受保护 ⇒ 未造成死亡").toBe(false);
   });
 
@@ -316,15 +316,15 @@ describe("暗流涌动 · 夜晚击杀 / 保护 / 继任官方范例", () => {
       })
     );
     expect(res.aborted).toBe(false);
-    const after = res.snapshot.seats as any[];
+    const seatAfter = res.snapshot.seats as any[];
     // 官方：因为士兵无法被恶魔杀死，当晚无人死亡（镇长也不死）
-    expect(findSeat(after, 0).isDead, "镇长本人不应死亡").not.toBe(true);
-    expect(findSeat(after, 0).markedForDeath).toBeUndefined();
+    expect(findSeat(seatAfter, 0).isDead, "镇长本人不应死亡").not.toBe(true);
+    expect(findSeat(seatAfter, 0).markedForDeath).toBeUndefined();
     expect(
-      findSeat(after, 1).markedForDeath,
+      findSeat(seatAfter, 1).markedForDeath,
       "士兵免死 ⇒ 不得被指定替死"
     ).toBeUndefined();
-    expect(findSeat(after, 1).isDead, "士兵不应死亡").not.toBe(true);
+    expect(findSeat(seatAfter, 1).isDead, "士兵不应死亡").not.toBe(true);
     expect(impResult(res).killed, "当晚无人死亡").toBe(false);
     expect(impResult(res).mayorSubstituted ?? false).toBe(false);
   });

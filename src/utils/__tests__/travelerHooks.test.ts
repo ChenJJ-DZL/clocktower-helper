@@ -939,7 +939,7 @@ describe("🎴 传奇角色 · 说书人状态与摆渡人真实效果", () => {
     expect(noF.seats.find((x) => x.id === 0)!.hasGhostVote).toBe(false);
 
     // ② 有摆渡人 ⇒ 所有死者 hasGhostVote = true（官方对单向锁存的合法豁免）
-    let s = gameReducer(withFabled("ferryman", seats), gameActions.ferrymanLastDay());
+    const s = gameReducer(withFabled("ferryman", seats), gameActions.ferrymanLastDay());
     expect(s.seats.find((x) => x.id === 0)!.hasGhostVote).toBe(true);
     expect(s.seats.find((x) => x.id === 1)!.hasGhostVote).toBe(true);
     // 活人不被改动

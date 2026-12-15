@@ -51,7 +51,7 @@ export function mulberry32(seed: number): () => number {
     a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    t ^= (t + Math.imul(t ^ (t >>> 7), 61 | t));
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
@@ -685,7 +685,7 @@ export async function advanceNightRandom(
           let need = m ? Number(m[1]) : 1;
           const maxM = hint.match(/最多(\d+)人/);
           const maxN = maxM ? Number(maxM[1]) : need;
-          if (maxN > need) need = need + Math.floor(rand() * (maxN - need + 1));
+          if (maxN > need) need += Math.floor(rand() * (maxN - need + 1));
           const cards = shuffled(btnsIn(dlg).filter((b) => /^\d+号/.test(norm(b)))).filter(
             (c) => !c.disabled
           );

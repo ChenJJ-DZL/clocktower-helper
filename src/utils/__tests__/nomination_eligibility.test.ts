@@ -128,10 +128,10 @@ describe("🗣️ 提名资格：每个黄昏「每名玩家最多提名 1 次 /
 
   it("appendNominationRecord 不修改入参（纯函数）", () => {
     const before = records([], []);
-    const after = appendNominationRecord(before, 0, 3);
+    const seatAfter = appendNominationRecord(before, 0, 3);
     expect(before.nominators.size).toBe(0);
     expect(before.nominees.size).toBe(0);
-    expect(after).not.toBe(before);
+    expect(seatAfter).not.toBe(before);
   });
 });
 

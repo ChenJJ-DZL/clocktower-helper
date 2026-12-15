@@ -40,7 +40,7 @@ const DEMON_KILL_SOURCES = new Set([
  */
 export function isDemonKillSource(
   source: string | null | undefined,
-  roles?: ReadonlyArray<Pick<Role, "id" | "type">> | null
+  roles?: readonly Pick<Role, "id" | "type">[] | null
 ): boolean {
   if (!source) return false;
   // 处决永远不算（哪怕被执行者是恶魔杀的假象）

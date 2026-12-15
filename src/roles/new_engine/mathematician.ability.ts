@@ -23,6 +23,7 @@ import {
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 /**
  * 醉酒/中毒时，随机给出一个 ≠ 真实值的错误数字（0~7）。
@@ -60,7 +61,7 @@ function computeAbnormalCount(snapshot: any): number {
 
   const seats = (snapshot.seats ?? []) as any[];
   const disabledActing = seats.filter((s: any) => {
-    if (s.role?.id === "mathematician" || s.isDead) return false;
+    if (s.role?.id === "mathematician" || isSeatDead(s)) return false;
     return (
       s.isPoisoned === true ||
       s.isDrunk === true ||

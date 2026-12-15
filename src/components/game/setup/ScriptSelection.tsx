@@ -518,6 +518,7 @@ export default function ScriptSelection({
               script.fabledIds?.includes(f.id)
             );
             return (
+              // biome-ignore lint/a11y/useSemanticElements: 整卡可点击且内含多层按钮/标签，保留卡片容器语义
               <div
                 key={script.id}
                 role="button"

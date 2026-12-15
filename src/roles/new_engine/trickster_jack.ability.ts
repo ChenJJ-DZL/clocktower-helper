@@ -20,6 +20,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 /**
  * 从「除自己以外的存活玩家」中随机挑一名交换对象。
@@ -30,7 +31,7 @@ export function pickSwapTargetId(
   selfSeatId: number,
   rng: DeterministicRandom = Math.random
 ): number | null {
-  const aliveOthers = seats.filter((s) => !s.isDead && s.id !== selfSeatId);
+  const aliveOthers = seats.filter((s) => isSeatAlive(s) && s.id !== selfSeatId);
   if (aliveOthers.length === 0) return null;
   return aliveOthers[Math.floor(rng() * aliveOthers.length)].id;
 }

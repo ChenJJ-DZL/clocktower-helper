@@ -103,17 +103,21 @@ export function findPlayerViewLeaksDeep(value: unknown): string[] {
   const walk = (v: unknown, depth: number) => {
     if (depth > 6 || v == null) return;
     if (typeof v === "string") {
-      findPlayerViewLeaks(v).forEach((t) => hits.add(t));
+      findPlayerViewLeaks(v).forEach((t) => {
+        hits.add(t);
+      });
       return;
     }
     if (Array.isArray(v)) {
-      v.forEach((item) => walk(item, depth + 1));
+      v.forEach((item) => {
+        walk(item, depth + 1);
+      });
       return;
     }
     if (typeof v === "object") {
-      Object.values(v as Record<string, unknown>).forEach((item) =>
-        walk(item, depth + 1)
-      );
+      Object.values(v as Record<string, unknown>).forEach((item) => {
+        walk(item, depth + 1);
+      });
     }
   };
   walk(value, 0);

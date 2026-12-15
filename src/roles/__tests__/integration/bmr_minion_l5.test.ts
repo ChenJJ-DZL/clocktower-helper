@@ -10,7 +10,7 @@ import { godfatherAbility } from "../../new_engine/godfather.ability";
  * 沿用 §30.8「写 L5 前的三问」：
  *   ① **靶子安全吗** —— 目标固定用 `chambermaid`（侍女，纯信息类，无免疫/免死）
  *   ② **前提齐吗** —— 各角色前提见用例内注释（先读 preCheck/calculate 得出）
- *   ③ **判据是差分吗** —— 深拷贝 before，跑完比 after，要求语义字段真的变化
+ *   ③ **判据是差分吗** —— 深拷贝 before，跑完比 seatAfter，要求语义字段真的变化
  *
  * ⚠️ 本文件**不预知**各角色的具体状态字段，用通用语义字段集做差分；
  *    特征值断言只在该角色确实产出该字段时才收紧（避免因字段名猜错而假红）。
@@ -63,20 +63,20 @@ describe("L5 · 黯月初升 · 爪牙因果链", () => {
     const keys = changedKeys(before[1], seatAfter(res, 1));
     expect(
       keys.length,
-      `❌ 刺客选定目标并确认后，目标状态**完全没变** —— ` +
-        `说书人在 UI 上能选人、能确认，但状态里什么都没落（跑通≠能玩）。` +
+      "❌ 刺客选定目标并确认后，目标状态**完全没变** —— " +
+        "说书人在 UI 上能选人、能确认，但状态里什么都没落（跑通≠能玩）。" +
         `aborted=${res?.aborted} reason=${res?.abortReason ?? "无"}`
     ).toBeGreaterThan(0);
 
     // 特征字段：刺客击杀必须落 isDead
-    const after = seatAfter(res, 1);
+    const afterSeat = seatAfter(res, 1);
     expect(
-      after?.isDead,
-      `❌ 刺客的目标必须死亡（实际 isDead=${after?.isDead}）`
+      afterSeat?.isDead,
+      `❌ 刺客的目标必须死亡（实际 isDead=${afterSeat?.isDead}）`
     ).toBe(true);
     expect(
-      after?.deathSource,
-      `❌ 刺客击杀必须落 deathSource（实际 ${after?.deathSource}）`
+      afterSeat?.deathSource,
+      `❌ 刺客击杀必须落 deathSource（实际 ${afterSeat?.deathSource}）`
     ).toBeTruthy();
   });
 
@@ -99,8 +99,8 @@ describe("L5 · 黯月初升 · 爪牙因果链", () => {
     const keys = changedKeys(before[1], seatAfter(res, 1));
     expect(
       keys.length,
-      `❌ 魔鬼代言人选定了保护目标，但目标状态**完全没变** —— ` +
-        `保护没有落库 ⇒ 白天该玩家仍会被处决（技能走空了）。` +
+      "❌ 魔鬼代言人选定了保护目标，但目标状态**完全没变** —— " +
+        "保护没有落库 ⇒ 白天该玩家仍会被处决（技能走空了）。" +
         `aborted=${res?.aborted} reason=${res?.abortReason ?? "无"}`
     ).toBeGreaterThan(0);
   });
@@ -134,15 +134,15 @@ describe("L5 · 黯月初升 · 爪牙因果链", () => {
 
     expect(
       res?.aborted,
-      `❌ 已满足前提（白天有外来者死亡），教父却仍然中止：` +
+      "❌ 已满足前提（白天有外来者死亡），教父却仍然中止：" +
         `${res?.abortReason ?? "无原因"}`
     ).toBeFalsy();
 
     const keys = changedKeys(before[1], seatAfter(res, 1));
     expect(
       keys.length,
-      `❌ 教父在满足前提后选定了目标，但目标状态**完全没变**（changedKeys=[]）` +
-        `—— 技能在 UI 上可操作，状态却没落库（跑通≠能玩）`
+      "❌ 教父在满足前提后选定了目标，但目标状态**完全没变**（changedKeys=[]）" +
+        "—— 技能在 UI 上可操作，状态却没落库（跑通≠能玩）"
     ).toBeGreaterThan(0);
   });
 });

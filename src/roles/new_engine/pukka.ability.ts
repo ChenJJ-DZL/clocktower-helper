@@ -10,6 +10,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // 前置校验：检查是否存活
 const preCheckAlive = async (
@@ -43,7 +44,7 @@ const calculatePoisonTargets = async (
     };
   }
 
-  if (targetSeat.isDead) {
+  if (isSeatDead(targetSeat)) {
     return {
       ...context,
       aborted: true,
@@ -93,7 +94,7 @@ const updatePoisonState = async (
        *   官方「当普卡恢复清醒，中毒效果会恢复，且会在**随后的夜晚**杀死该玩家」
        *   ⇒ 本次跳过即可，标记留着，等普卡恢复清醒的那晚再毒发。
        */
-      if (oldPoison && !seat.isDead && isAbilityEffective) {
+      if (oldPoison && isSeatAlive(seat) && isAbilityEffective) {
         const remainingEffects = (seat.statusEffects ?? []).filter(
           (e: any) => e?.source !== "pukka"
         );

@@ -58,8 +58,8 @@ export async function measureCenterHud(page: Page): Promise<CenterHudGeometry> {
     const pr = panel.getBoundingClientRect();
 
     const norm = (px: number, py: number, ax: number, ay: number) =>
-      Math.pow((px - cx) / ax, 2) + Math.pow((py - cy) / ay, 2);
-    const corners: Array<[number, number]> = [
+      ((px - cx) / ax) ** 2 + ((py - cy) / ay) ** 2;
+    const corners: [number, number][] = [
       [pr.left, pr.top],
       [pr.right, pr.top],
       [pr.left, pr.bottom],

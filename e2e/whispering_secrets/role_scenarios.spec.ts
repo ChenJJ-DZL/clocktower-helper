@@ -106,7 +106,7 @@ async function readWinReason(page: Page): Promise<string> {
         .filter(Boolean)
         .join("|")
     );
-  let text = await readAll();
+  const text = await readAll();
   if (/涡流|无人被处决|圣徒/.test(text)) return text;
   /**
    * ⚠️ `waitLive` 只看状态位（gameOverUi），可能比 React 提交终局弹窗更早；
@@ -784,7 +784,7 @@ test.describe("窃窃私语 · G8 珀的目标数", () => {
       .toBe("1");
 
     // 蓄力必须落到**座位**上（否则下一夜读不到）
-    let after2 = await snapNow(page);
+    const after2 = await snapNow(page);
     expect
       .soft(
         (after2?.seats ?? []).find((s: any) => s.id === poSeat)?.poCharged,

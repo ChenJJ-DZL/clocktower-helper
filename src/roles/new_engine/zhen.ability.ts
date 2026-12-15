@@ -25,6 +25,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 注册限次定义：每局限一次
 registerLimitedAbilityDefinition({
@@ -100,7 +101,7 @@ const stateUpdateResult = async (
   // 找该镇民角色的存活玩家（若多名在场，仅一名受鸩影响）
   const targetSeat = seats.find(
     (s: any) =>
-      !s.isDead && s.role?.id === roleId && s.role?.type === "townsfolk"
+      isSeatAlive(s) && s.role?.id === roleId && s.role?.type === "townsfolk"
   );
 
   const record: Record<string, any> = {

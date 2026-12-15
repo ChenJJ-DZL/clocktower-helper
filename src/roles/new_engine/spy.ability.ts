@@ -78,6 +78,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -170,7 +171,7 @@ const preCheckStatusOnly = async (
       isDrunk,
       isPoisoned,
       isAbilityActive: !(isDrunk || isPoisoned),
-      isDead: seat?.isDead,
+      isDead: (seat != null && isSeatDead(seat)),
     },
   };
 };
@@ -260,7 +261,7 @@ function buildGrimoireEntry(seat: PlayerLookup): GrimoirePlayerEntry {
     roleType: getRoleType(seat),
     alignment: isEvilAlignment(seat) ? "evil" : "good",
     alignmentFlipped: isAlignmentFlipped(seat),
-    isDead: seat.isDead === true,
+    isDead: isSeatDead(seat),
     statusEffects: extractStatusEffects(seat),
     reminderTokens: extractReminderTokens(seat),
   };
@@ -526,7 +527,7 @@ const postProcessGrimoire = async (
   if (!grimoireData) return context;
 
   const tag = meta.isCorrupted ? "【受干扰】" : "";
-  const isDeadTag = meta.isDead ? "【已死亡】" : "";
+  const isDeadTag = isSeatDead(meta) ? "【已死亡】" : "";
   const playerCount = grimoireData.players.length;
 
   // 魔典摘要统计
@@ -571,7 +572,7 @@ const postProcessGrimoire = async (
         type: "spy_grimoire",
         grimoire: grimoireData,
         isCorrupted: meta.isCorrupted ?? false,
-        isDead: meta.isDead ?? false,
+        isDead: isSeatDead(meta),
         nightCount: grimoireData.nightCount,
         log: abilityLog,
       },

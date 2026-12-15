@@ -219,7 +219,9 @@ const FILLER = ["chambermaid", "oracle", "clockmaker", "saint", "poisoner", "imp
 
 function buildSeats(roleId: string): any[] {
   const seats = [hseat(0, roleId)];
-  FILLER.forEach((rid, i) => seats.push(hseat(i + 1, rid)));
+  FILLER.forEach((rid, i) => {
+    seats.push(hseat(i + 1, rid));
+  });
   const dup = seats.findIndex((s: any, i) => i > 0 && s.role?.id === roleId);
   if (dup > 0) seats[dup].role = r("chambermaid");
   return seats;
@@ -531,7 +533,7 @@ describe("L3 · §B 敏感信息不得泄漏（不得从 seats 反推）", () =>
 // ══════════════════════════════════════════════════════════════════════════
 describe("L3 · §C 日间主动技能按钮", () => {
   /** 官方日间能力角色 → 按钮文案（`mutant` 走独立仲裁弹窗，文案是「疯狂仲裁」） */
-  const DAY_ROLES: Array<[string, string]> = [
+  const DAY_ROLES: [string, string][] = [
     ["gossip", `使用 ${r("gossip").name}`],
     ["artist", `使用 ${r("artist").name}`],
     ["juggler", `使用 ${r("juggler").name}`],

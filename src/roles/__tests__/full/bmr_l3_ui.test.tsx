@@ -64,7 +64,9 @@ function seat(id: number, roleId: string, over: Partial<any> = {}): any {
 function buildSeats(roleId: string): any[] {
   const others = ["chambermaid", "gossip", "grandmother", "tinker", "imp", "sailor"];
   const seats = [seat(0, roleId)];
-  others.forEach((rid, i) => seats.push(seat(i + 1, rid)));
+  others.forEach((rid, i) => {
+    seats.push(seat(i + 1, rid));
+  });
   // 避免与配角重名导致「被测角色不在 1 号」的错觉
   const dup = seats.findIndex((s: any, i) => i > 0 && s.role?.id === roleId);
   if (dup > 0) seats[dup].role = r("gossip");

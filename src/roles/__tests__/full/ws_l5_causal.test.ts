@@ -721,10 +721,10 @@ describe("L5 · 窃窃私语 + 无名之墓 · 32 角色因果链", () => {
       const seats = safeBoard("recluse");
       const before = JSON.stringify(seats.map((s) => ({ id: s.id, isDead: s.isDead })));
       const res = await runRole(recluseAbility, seats, 0, { phase: "night" });
-      const after = JSON.stringify(
+      const seatAfter = JSON.stringify(
         res.snapshot.seats.map((s: any) => ({ id: s.id, isDead: s.isDead }))
       );
-      expect(after, "❌ 陌客被动管道不应改死亡状态").toBe(before);
+      expect(seatAfter, "❌ 陌客被动管道不应改死亡状态").toBe(before);
       expect(res.meta.recluseActive).toBe(true);
       expect(at(res, 0).isDead).toBe(false);
     });

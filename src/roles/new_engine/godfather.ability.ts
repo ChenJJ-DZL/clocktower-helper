@@ -13,6 +13,7 @@ import {
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
 import { isSeatOutsider } from "../../utils/seatAlignment";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (
   ctx: MiddlewareContext
@@ -42,7 +43,7 @@ const calculate = async (
   if (isFirstNight) {
     const abilityEffective = ctx.meta.abilityEffective ?? true;
     const outsiders = ctx.snapshot.seats
-      .filter((s: any) => !s.isDead && isSeatOutsider(s))
+      .filter((s: any) => isSeatAlive(s) && isSeatOutsider(s))
       .map((s: any) => ({ id: s.id, name: s.role?.name ?? s.role?.id ?? "?" }));
     return {
       ...ctx,
@@ -137,7 +138,7 @@ const stateUpdate = async (
       },
       // 🔧 修复：教父击杀目标必须落地死亡标记（与三恶魔一致）。
       seats: ctx.snapshot.seats.map((seat: any) =>
-        seat.id === r.targetId && !seat.isDead
+        seat.id === r.targetId && isSeatAlive(seat)
           ? {
               ...seat,
               isDead: true,

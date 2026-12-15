@@ -192,7 +192,7 @@ describe("红唇女郎 · 继承恶魔后占卜师结果翻转（官方 红唇�
     expect(before.info, "爪牙不是恶魔 ⇒ 不得报「是」").toBe(false);
 
     // 小恶魔死亡 ⇒ 红唇女郎变成小恶魔（座位角色改写，与生产 `isDemonSuccessor` 同义）
-    const after = await run(
+    const seatAfter = await run(
       "fortune_teller",
       [
         seat(0, "fortune_teller"),
@@ -202,7 +202,7 @@ describe("红唇女郎 · 继承恶魔后占卜师结果翻转（官方 红唇�
       ],
       { night: 3, targets: [1, 2] }
     );
-    expect(after.info, "继承恶魔后 ⇒ 必须报「是」").toBe(true);
+    expect(seatAfter.info, "继承恶魔后 ⇒ 必须报「是」").toBe(true);
   });
 });
 

@@ -12,6 +12,7 @@ import { gameActions, useGameContext } from "../../contexts/GameContext";
 import { useGameState } from "../../hooks/useGameState";
 import { useHistoryController } from "../../hooks/useHistoryController";
 import { resolveDamselGuess } from "../../utils/damselRule";
+import { getPlagueDoctorMinionTargetConfig } from "../../utils/plagueDoctorMinion";
 import { showAlert } from "../../utils/nativeDialogShim";
 import { markVoteSettled } from "../../utils/nominationEligibility";
 import {
@@ -56,6 +57,7 @@ import { NightDeathReportModal } from "../modals/NightDeathReportModal";
 import { NightOrderPreviewModal } from "../modals/NightOrderPreviewModal";
 import { PacifistConfirmModal } from "../modals/PacifistConfirmModal";
 import { PitHagModal } from "../modals/PitHagModal";
+import { PlagueDoctorMinionModal } from "../modals/PlagueDoctorMinionModal";
 import { PoisonConfirmModal } from "../modals/PoisonConfirmModal";
 import { PoisonEvilConfirmModal } from "../modals/PoisonEvilConfirmModal";
 import { RangerModal } from "../modals/RangerModal";
@@ -227,6 +229,8 @@ export function GameModals() {
     currentModal?.type === "JUGGLER_JUDGE" ? currentModal.data : null;
   const conjurerGuessModal =
     currentModal?.type === "CONJURER_GUESS" ? currentModal.data : null;
+  const plagueDoctorMinionModal =
+    currentModal?.type === "PLAGUE_DOCTOR_MINION" ? currentModal.data : null;
   const nightDeathReportModal =
     currentModal?.type === "NIGHT_DEATH_REPORT" ? currentModal.data : null;
   const hadesiaKillModal =
@@ -1346,6 +1350,30 @@ export function GameModals() {
           onClose={() => actions.setCurrentModal(null)}
         />
       )}
+
+      {plagueDoctorMinionModal && (() => {
+        const cfg = getPlagueDoctorMinionTargetConfig(
+          plagueDoctorMinionModal.minionRoleId
+        );
+        return (
+          <PlagueDoctorMinionModal
+            sourceSeatId={plagueDoctorMinionModal.sourceSeatId}
+            minionRoleId={plagueDoctorMinionModal.minionRoleId}
+            minionRoleName={plagueDoctorMinionModal.minionRoleName}
+            seats={seats}
+            minTargets={cfg.min ?? 0}
+            maxTargets={cfg.max ?? 1}
+            allowDead={Boolean(cfg.allowDead)}
+            onConfirm={(targetIds) => {
+              void actions.handlePlagueDoctorMinionConfirm?.(
+                plagueDoctorMinionModal.sourceSeatId,
+                targetIds
+              );
+            }}
+            onCancel={() => actions.setCurrentModal(null)}
+          />
+        );
+      })()}
 
       {conjurerGuessModal && (
         <ConjurerGuessModal

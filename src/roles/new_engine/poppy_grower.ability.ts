@@ -37,6 +37,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // ─── 前置校验中间件 ────────────────────────────────────────────────────
 
@@ -91,7 +92,7 @@ const calculateResult = async (
     ) ||
     ctx.meta.abilityEffective === false;
 
-  const poppyGrowerAlive = poppySeat?.isDead !== true && !turnedFarmer; // 活着才算 active
+  const poppyGrowerAlive = (poppySeat == null || isSeatAlive(poppySeat)) && !turnedFarmer; // 活着才算 active
   const poppyGrowerActive =
     (!!poppySeat || turnedFarmer) && poppyGrowerAlive && !isPoppyDisabled;
 

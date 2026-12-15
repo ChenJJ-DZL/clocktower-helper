@@ -302,7 +302,7 @@ test.describe("L4 · 暗流涌动 G1（7人）", () => {
     expect(
       domIds,
       `❌ DOM 队列座位 ${JSON.stringify(domIds)} 与快照 wakeQueueIds ${JSON.stringify(snapIds)} 不一致` +
-        ` —— UI 与引擎状态分叉（假绿根源）`
+        " —— UI 与引擎状态分叉（假绿根源）"
     ).toEqual(snapIds);
 
     // 队列里的每个座位都必须已发牌（否则唤醒了「空座位」）
@@ -431,7 +431,7 @@ test.describe("L4 · 暗流涌动 G1（7人）", () => {
     expect(
       marks.length + dead.length,
       `❌ 第二夜小恶魔必杀，却无人死亡/待死（dead=${dead.length} marked=${marks.length}）` +
-        ` —— 恶魔未行动或状态未落库`
+        " —— 恶魔未行动或状态未落库"
     ).toBeGreaterThan(0);
 
     // 死者的死因字段必须真实落库（防「幽灵死亡」）
@@ -517,7 +517,7 @@ test.describe("L4 · 暗流涌动 G2（9人）", () => {
     expect(
       result,
       `❌ 含间谍的 G2 首夜流程未能推进到白天（实际返回 "${result}"）—— ` +
-        `查看魔典（展开对局记录 / 我已查看完毕）或前面步骤卡住`
+        "查看魔典（展开对局记录 / 我已查看完毕）或前面步骤卡住"
     ).toBe("day");
   });
 });
@@ -627,7 +627,7 @@ test.describe("L4 · 暗流涌动 G3（12人）", () => {
     expect(
       typeof butler?.masterId,
       `❌ 管家选主人后 masterId 未落库（实际 ${JSON.stringify(butler?.masterId)}）` +
-        ` —— 说书人点过确认，状态却没写`
+        " —— 说书人点过确认，状态却没写"
     ).toBe("number");
     expect(
       butler?.masterId >= 0 && butler?.masterId < seats.length,

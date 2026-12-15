@@ -112,7 +112,7 @@ function seat(id: number, roleId: string, over: Partial<any> = {}): any {
  *    （掺入会掩盖「剧本角色引用拼写错误」这类缺陷）。
  */
 function buildSeats(roleId: string) {
-  const layout: Array<[number, string]> = [
+  const layout: [number, string][] = [
     [0, roleId],
     [1, "mayor"],
     [2, "soldier"],
@@ -272,7 +272,7 @@ describe("暗流涌动 · §A 22 角色 × 通用弹窗 数据驱动 UI 渲染�
   });
 
   it("③ 信息类角色结果页可读抽查（洗衣妇/图书管理员/调查员/厨师/共情者）", () => {
-    const samples: Array<[string, 1 | 2]> = [
+    const samples: [string, 1 | 2][] = [
       ["washerwoman", 1],
       ["librarian", 1],
       ["investigator", 1],

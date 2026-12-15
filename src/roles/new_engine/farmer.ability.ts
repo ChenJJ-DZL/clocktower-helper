@@ -22,6 +22,7 @@ import {
   type DeterministicRandom,
   nightInfoSeed,
 } from "../core/deterministicRandom";
+import { isSeatDead } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
@@ -45,7 +46,7 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
     ctx.snapshot.gamePhase === "firstNight";
   const diedAtNight =
     isNight &&
-    (seat.isDead ||
+    (isSeatDead(seat) ||
       (ctx.snapshot.deadThisNight ?? []).includes(seat.id) ||
       (ctx.actionNode as any).diedAtNight === true);
 

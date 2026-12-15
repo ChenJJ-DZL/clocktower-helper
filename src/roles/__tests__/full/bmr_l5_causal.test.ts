@@ -348,7 +348,7 @@ describe("L5 · 侍女(chambermaid)", () => {
     expect(res.meta.abilityResult.isDrunk, "❌ 醉酒标记应为 true").toBe(true);
     expect(
       res.meta.abilityResult.wokenCount !== 0,
-      `❌ 醉酒侍女报了真值 0（官方：干扰时必须给 100% 错误信息）`
+      "❌ 醉酒侍女报了真值 0（官方：干扰时必须给 100% 错误信息）"
     ).toBe(true);
     expect(res.meta.abilityResult.wokenCount, "❌ 兜底假信息应为 1").toBe(1);
   });

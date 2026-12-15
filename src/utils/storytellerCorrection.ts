@@ -85,20 +85,20 @@ export function buildDemonKillCorrection(params: {
     mayor_substitution: `镇长替死触发：${targetLabel}存活`,
     taowu_substitution: `梼杌替死触发：${targetLabel}存活`,
     target_already_dead: `${targetLabel}已死亡，今晚无新增伤亡`,
-    demon_self_kill: `恶魔自杀，血脉已传递`,
-    no_kill_other: `今晚无人死亡`,
+    demon_self_kill: "恶魔自杀，血脉已传递",
+    no_kill_other: "今晚无人死亡",
   };
 
   const details: Record<string, string> = {
     monk_protection:
       `⛪ ${who}选择了【${targetLabel}】，但该玩家当晚受到**僧侣保护**，` +
-      `恶魔的负面能力对其无效 ⇒ **今晚无人因此死亡**。\n\n` +
-      `⚠️ 说书人请注意：官方规定恶魔**不知道**哪名玩家受到了保护 —— ` +
-      `请勿向恶魔透露本条信息。`,
+      "恶魔的负面能力对其无效 ⇒ **今晚无人因此死亡**。\n\n" +
+      "⚠️ 说书人请注意：官方规定恶魔**不知道**哪名玩家受到了保护 —— " +
+      "请勿向恶魔透露本条信息。",
     soldier_immunity:
       `🛡️ ${who}选择了【${targetLabel}】，但该玩家是**士兵**，` +
-      `免疫恶魔的击杀 ⇒ **今晚无人因此死亡**。\n\n` +
-      `⚠️ 说书人请注意：士兵的免疫同样不告知恶魔。`,
+      "免疫恶魔的击杀 ⇒ **今晚无人因此死亡**。\n\n" +
+      "⚠️ 说书人请注意：士兵的免疫同样不告知恶魔。",
     mayor_substitution:
       `🎩 ${who}攻击了**镇长**【${targetLabel}】，触发镇长替死：` +
       `${extraNote ?? "另一名存活镇民替代死亡"}。`,
@@ -107,8 +107,8 @@ export function buildDemonKillCorrection(params: {
       `${extraNote ?? "一名爪牙失去能力"}。`,
     target_already_dead:
       `💀 ${who}选择了已死亡的【${targetLabel}】，今晚无新增伤亡` +
-      `（可用于伪装成士兵/僧侣挡杀）。`,
-    demon_self_kill: `☠️ 恶魔自杀，恶魔血脉已传递给一名存活爪牙。`,
+      "（可用于伪装成士兵/僧侣挡杀）。",
+    demon_self_kill: "☠️ 恶魔自杀，恶魔血脉已传递给一名存活爪牙。",
     no_kill_other: `🌙 ${who}选择了【${targetLabel}】，但今晚无人死亡。`,
   };
 

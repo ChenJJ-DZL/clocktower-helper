@@ -21,6 +21,7 @@ import {
 } from "../core/roleAbility.types";
 
 import { isProtectedByTeaLady } from "../../utils/bmrMechanics";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // 前置校验：检查是否存活，是否为恶魔
 const preCheckAlive = async (
@@ -157,14 +158,14 @@ const updateKillState = async (
    */
   const derivedRegurgitate = (validTargets ?? []).find((tid: number) => {
     const seat = snapshot.seats.find((s: any) => s.id === tid);
-    if (seat?.isDead !== true) return false;
+    if ((seat == null || isSeatAlive(seat))) return false;
     if (seat.diedAtNight !== snapshot.nightCount - 1) return false;
     return /shabaloth/i.test(String(seat.deathSource ?? seat.killedBy ?? ""));
   });
   const regurgitateTargetId = statedRegurgitate ?? derivedRegurgitate ?? null;
 
   // 生成新的状态快照（不可变）
-  const aliveCount = snapshot.seats.filter((s: any) => !s.isDead).length;
+  const aliveCount = snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
   let seats = snapshot.seats.map((seat) => seat); // 拷贝数组（元素引用不变，仅替换目标）
 
   // 🔧 镇长替死机制判定（5%自己死亡，95%存活镇民替代死亡）
@@ -216,7 +217,7 @@ const updateKillState = async (
     ...snapshot,
     seats: seats.map((seat) => {
       // 检查反刍复活
-      if (regurgitateTargetId != null && seat.id === regurgitateTargetId && seat.isDead) {
+      if (regurgitateTargetId != null && seat.id === regurgitateTargetId && isSeatDead(seat)) {
         return {
           ...seat,
           isDead: false,
@@ -253,7 +254,7 @@ const updateKillState = async (
          *   ⇒ 用「本夜复活」这个座位级标记排除，语义上也正是官方「反刍 = 不死亡」。
          */
         if (seat.revivedAtNight === snapshot.nightCount) return seat;
-        if (seat.isDead) return seat;
+        if (isSeatDead(seat)) return seat;
 
         // 🔧 梼杌替死成功 → 不死亡
         if (taowuSavedIds.has(seat.id)) return seat;
@@ -321,7 +322,7 @@ const updateKillState = async (
   const actuallyKilled = (validTargets ?? []).filter((tid: number) => {
     const before = snapshot.seats.find((s: any) => s.id === tid);
     const after = newSnapshot.seats.find((s: any) => s.id === tid);
-    return !!before && !!after && !before.isDead && after.isDead === true;
+    return !!before && !!after && isSeatAlive(before) && isSeatDead(after);
   });
   newSnapshot.lastKill = {
     demonId: (context.actionNode as any)?.seatId ?? null,

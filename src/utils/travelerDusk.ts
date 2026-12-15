@@ -93,7 +93,7 @@ export interface TwilightStep {
 
 /** 是否为「暮色旅行者」 */
 export function isTwilightTraveler(roleId: string | undefined | null): boolean {
-  return !!roleId && Object.prototype.hasOwnProperty.call(TWILIGHT_TRAVELERS, roleId);
+  return !!roleId && Object.hasOwn(TWILIGHT_TRAVELERS, roleId);
 }
 
 /** 该旅行者在指定夜晚是否行动 */

@@ -94,6 +94,8 @@ interface GameConsoleProps {
   yaggababbleSpokenCountToday?: number;
   onUpdateYaggababblePhrase?: (phrase: string) => void;
   onUpdateYaggababbleSpokenCount?: (delta: number | "reset") => void;
+  /** 瘟疫医生：说书人代使已获得的爪牙能力（打开目标选择面板） */
+  onUsePlagueDoctorMinion?: (sourceSeatId: number) => void;
 
   // Seat patch updater
   onUpdateSeat?: (
@@ -135,6 +137,7 @@ export const GameConsole = React.memo(function GameConsole({
   yaggababbleSpokenCountToday = 0,
   onUpdateYaggababblePhrase,
   onUpdateYaggababbleSpokenCount,
+  onUsePlagueDoctorMinion,
   onUpdateSeat,
 }: GameConsoleProps) {
   const getPhaseLabel = () => {
@@ -395,14 +398,27 @@ export const GameConsole = React.memo(function GameConsole({
           );
           if (!granted) return null;
           return (
-            <div className="rounded-xl border border-lime-500/60 bg-lime-950/30 p-3 shadow-lg flex items-center gap-2 text-lime-200 text-xs font-bold">
+            <div
+              data-testid="plague-doctor-granted-banner"
+              className="rounded-xl border border-lime-500/60 bg-lime-950/30 p-3 shadow-lg flex items-center gap-2 text-lime-200 text-xs font-bold"
+            >
               <span className="text-base">🩺</span>
-              <span>
+              <span className="flex-1">
                 已获瘟疫医生爪牙能力：【
                 {granted.storytellerGrantedMinionName ??
                   granted.storytellerGrantedMinion}
                 】（{granted.id + 1}号 死亡时获得）
               </span>
+              {onUsePlagueDoctorMinion && (
+                <button
+                  type="button"
+                  data-testid="plague-doctor-use-granted-minion"
+                  onClick={() => onUsePlagueDoctorMinion(granted.id)}
+                  className="px-2.5 py-1.5 rounded-lg bg-lime-600 hover:bg-lime-500 text-white text-xs font-black shadow transition whitespace-nowrap"
+                >
+                  使用【{granted.storytellerGrantedMinionName ?? granted.storytellerGrantedMinion}】
+                </button>
+              )}
             </div>
           );
         })()}

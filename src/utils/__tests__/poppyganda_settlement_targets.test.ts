@@ -86,7 +86,7 @@ interface SettleCell {
 
 /** 罂粟花开 7 人局（被测角色固定 0 号） */
 function buildSeats(roleId: string, state: StateName): any[] {
-  const layout: Array<[number, string]> = [
+  const layout: [number, string][] = [
     [0, roleId],
     [1, "mayor"],
     [2, "snitch"],

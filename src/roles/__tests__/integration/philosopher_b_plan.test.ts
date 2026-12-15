@@ -420,9 +420,9 @@ describe("哲学家 · actorId 路由（能力执行时认出继承者）", () =
 
     await executeViaNewEngine(context, "artist");
 
-    const after = updatedSeats.find((s: any) => s.id === 0);
+    const seatAfter = updatedSeats.find((s: any) => s.id === 0);
     expect(
-      after?.inheritedAbilityConsumed,
+      seatAfter?.inheritedAbilityConsumed,
       "⭐ 代打后未标记消耗 → 队列层会反复唤醒一次性能力（空唤醒）"
     ).toContain("artist");
   });

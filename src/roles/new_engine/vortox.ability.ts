@@ -17,6 +17,7 @@ import {
   isImmuneToDemonKill,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (
   ctx: MiddlewareContext
@@ -42,7 +43,7 @@ const calculate = async (
   const isProtected =
     targetSeat?.isProtected ||
     targetSeat?.statusEffects?.some((e: any) => e.type === "protected");
-  const aliveCount = ctx.snapshot.seats.filter((s: any) => !s.isDead).length;
+  const aliveCount = ctx.snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
   const isSoldierImmune = isImmuneToDemonKill(targetSeat, true, aliveCount);
 
   let mayorSaved = false;
@@ -165,7 +166,7 @@ const stateUpdate = async (
           };
         }
         // 正常被涡流击杀
-        if (r?.killed && seat.id === r.targetId && !seat.isDead) {
+        if (r?.killed && seat.id === r.targetId && isSeatAlive(seat)) {
           return {
             ...seat,
             isDead: true,

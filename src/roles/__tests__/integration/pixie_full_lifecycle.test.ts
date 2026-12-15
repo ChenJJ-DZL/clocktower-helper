@@ -38,7 +38,7 @@ function makeSeat(
 
 describe("小精灵 (Pixie) 全生命周期综合测试", () => {
   it("首夜技能确认页：无需选人目标，确认后展示得知在场镇民信息", async () => {
-    let seats: Seat[] = [
+    const seats: Seat[] = [
       makeSeat(0, "pixie", "小精灵", "townsfolk"),
       makeSeat(1, "chef", "厨师", "townsfolk"),
       makeSeat(2, "imp", "小恶魔", "demon"),

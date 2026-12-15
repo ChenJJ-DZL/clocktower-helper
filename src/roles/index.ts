@@ -180,6 +180,7 @@ import { philosopher } from "./townsfolk/philosopher";
 import { pilgrim } from "./townsfolk/pilgrim";
 import { pixie } from "./townsfolk/pixie";
 import { poppy_grower } from "./townsfolk/poppy_grower";
+import { high_priestess } from "./townsfolk/high_priestess";
 import { priestess } from "./townsfolk/priestess";
 import { princess } from "./townsfolk/princess";
 import { professor } from "./townsfolk/professor";
@@ -253,6 +254,7 @@ export const roleRegistry: Map<string, RoleDefinition> = new Map([
   [pixie.id, pixie],
   [princess.id, princess],
   [priestess.id, priestess],
+  [high_priestess.id, high_priestess],
   [poppy_grower.id, poppy_grower],
   [professor.id, professor],
   [ranger.id, ranger],

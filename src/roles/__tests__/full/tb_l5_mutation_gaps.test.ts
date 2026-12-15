@@ -407,7 +407,7 @@ describe("L5 补强 · 变异检验反推的盲点（12 条）", () => {
     expect(
       changed,
       `❌ 8 人魔典应打乱 floor(8/2)=4 对（8 席全部换位），实际只换了 ${changed} 席` +
-        ` —— 对数算错（spy.ability.ts:321）`
+        " —— 对数算错（spy.ability.ts:321）"
     ).toBe(8);
     expect(out.players.length, "❌ 打乱不得增删玩家").toBe(src.players.length);
     expect(

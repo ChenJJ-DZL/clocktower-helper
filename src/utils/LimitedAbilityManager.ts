@@ -173,8 +173,8 @@ function resolveDef(abilityId: string, custom?: LimitedAbilityDefinition) {
   if (!def) {
     console.warn(
       `[LimitedAbilityManager] ⚠️ 未注册的限次能力 id: "${abilityId}" —— ` +
-        `本次按「无限制」放行（不记账）。` +
-        `这通常意味着调用方 id 与定义表不一致，请核对 predefinedDefinitions / 自注册。`
+        "本次按「无限制」放行（不记账）。" +
+        "这通常意味着调用方 id 与定义表不一致，请核对 predefinedDefinitions / 自注册。"
     );
   }
   return def;

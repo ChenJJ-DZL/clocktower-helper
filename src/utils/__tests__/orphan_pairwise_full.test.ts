@@ -113,7 +113,7 @@ interface PairRun {
   violations: Array<{ pair: string; details: string[] }>;
 }
 
-async function runPairBatch(pairs: Array<[string, string]>): Promise<PairRun> {
+async function runPairBatch(pairs: [string, string][]): Promise<PairRun> {
   const fullNightOrder = buildFullNightOrder();
   const abilityMap = buildAbilityMap();
   const out: PairRun = { pairs: 0, skipped: 0, violations: [] };
@@ -249,8 +249,8 @@ const SCRIPT_ROLE_SET = new Set(
 );
 const ORPHANS = POOL.map((r) => r.id).filter((id) => !SCRIPT_ROLE_SET.has(id));
 
-function pairsOf(ids: string[]): Array<[string, string]> {
-  const out: Array<[string, string]> = [];
+function pairsOf(ids: string[]): [string, string][] {
+  const out: [string, string][] = [];
   for (let i = 0; i < ids.length; i++) {
     for (let j = i + 1; j < ids.length; j++) {
       out.push([ids[i], ids[j]]);
@@ -289,10 +289,10 @@ function assertBatch(batchName: string, run: PairRun) {
 describe("全量 Pairwise 组合穷尽（15 人局 × 3 夜 × I1-I11）", () => {
   // 大批次（③④ 各 4~5 千对）需要放宽 vitest 默认 5s 超时
   vi.setConfig({ testTimeout: 300_000 });
-  it("⓪ 池自检：150 常规角色 / 9 剧本池 / 孤儿 66（含 king + W0-5 P3 7 角色）", () => {
-    expect(POOL.length).toBe(150);
+  it("⓪ 池自检：151 常规角色 / 9 剧本池 / 孤儿 67（含 king + W0-5 P3 7 角色 + 女祭司实验角色）", () => {
+    expect(POOL.length).toBe(151);
     expect(SCRIPT_POOLS.length).toBe(9);
-    expect(ORPHANS.length).toBe(66); // 66 孤儿含 king + W0-5 P3 7 角色
+    expect(ORPHANS.length).toBe(67); // 67 孤儿含 king + W0-5 P3 7 角色 + high_priestess
   });
 
   // ── ① 按剧本分批（9 剧本内 pairwise）──
@@ -312,7 +312,7 @@ describe("全量 Pairwise 组合穷尽（15 人局 × 3 夜 × I1-I11）", () =>
   // ── ③ 孤儿 × 剧本角色 ──
   it(`③ 孤儿×剧本角色 pairwise（${ORPHANS.length}×${SCRIPT_ROLE_SET.size}）`, async () => {
     const scriptIds = [...SCRIPT_ROLE_SET];
-    const pairs: Array<[string, string]> = [];
+    const pairs: [string, string][] = [];
     for (const o of ORPHANS) {
       for (const s of scriptIds) pairs.push([o, s]);
     }
@@ -322,7 +322,7 @@ describe("全量 Pairwise 组合穷尽（15 人局 × 3 夜 × I1-I11）", () =>
 
   // ── ④ 跨剧本角色 pairwise（不同剧本的两两交叉）──
   it("④ 跨剧本角色 pairwise", async () => {
-    const pairs: Array<[string, string]> = [];
+    const pairs: [string, string][] = [];
     const seen = new Set<string>();
     for (let i = 0; i < SCRIPT_POOLS.length; i++) {
       for (let j = i + 1; j < SCRIPT_POOLS.length; j++) {
@@ -349,7 +349,7 @@ describe("全量 Pairwise 组合穷尽（15 人局 × 3 夜 × I1-I11）", () =>
       demonSet.has(a) && demonSet.has(b);
 
     // 全量枚举（C(143,2)）
-    const allPossible: Array<[string, string]> = pairsOf(POOL.map((r) => r.id));
+    const allPossible: [string, string][] = pairsOf(POOL.map((r) => r.id));
     // 非双恶魔对 = 必须被批次并集覆盖的目标
     const required = allPossible.filter(([a, b]) => !isDoubleDemon(a, b));
     const requiredKeys = new Set(

@@ -12,13 +12,14 @@ import {
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const EVIL_TYPES = new Set(["minion", "demon"]);
 
 function calcDirection(seats: any[], selfId: number): string {
   const alive = seats.filter(
     (s: any) =>
-      s.id !== selfId && !s.isDead && s.role && EVIL_TYPES.has(s.role.type)
+      s.id !== selfId && isSeatAlive(s) && s.role && EVIL_TYPES.has(s.role.type)
   );
   if (alive.length === 0) return "无邪恶玩家";
 

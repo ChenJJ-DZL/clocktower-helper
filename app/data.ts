@@ -1503,6 +1503,17 @@ export const roles: Role[] = [
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E7%A5%AD%E5%8F%B8",
   },
   {
+    id: "high_priestess",
+    name: "女祭司（实验角色）",
+    type: "townsfolk",
+
+    ability: "每个夜晚，你会得知一名说书人认为你最应该与其交流的玩家。",
+    fullDescription: "女祭司（实验角色）每夜得知一名说书人认为最值得交流的玩家。",
+    script: "扩展",
+    docRef:
+      "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E7%A5%AD%E5%8F%B8",
+  },
+  {
     id: "knight",
     name: "骑士",
     type: "townsfolk",

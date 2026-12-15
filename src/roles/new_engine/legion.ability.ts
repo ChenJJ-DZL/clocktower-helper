@@ -20,6 +20,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 const preCheck = async (
   ctx: MiddlewareContext
@@ -63,7 +64,7 @@ const calculate = async (
 
   const seats = ctx.snapshot.seats;
   const target = seats.find((s: any) => s.id === targetId);
-  if (!target || target.isDead) {
+  if (!target || isSeatDead(target)) {
     return {
       ...ctx,
       meta: {

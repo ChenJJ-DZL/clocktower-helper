@@ -289,7 +289,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                           `畸形秀演员【${pendingMutantSeats
                             .map((id) => `${id + 1}号`)
                             .join("、")}】的白天技能【疯狂仲裁】尚未完成。\n` +
-                            `请到右侧控制台的「⚡️ 可用主动技能」中点击「疯狂仲裁」进行裁定。`
+                            "请到右侧控制台的「⚡️ 可用主动技能」中点击「疯狂仲裁」进行裁定。"
                         );
                       }}
                       className="w-full mb-2 py-2 bg-rose-700 hover:bg-rose-600 rounded-xl font-bold text-sm shadow-md"

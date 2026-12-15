@@ -38,7 +38,7 @@ export function parseInfoResult(
     if (closeCount > openCount) {
       clean = clean.replace(/[）)]+$/, "");
     } else if (openCount > closeCount) {
-      clean = clean + "）";
+      clean += "）";
     }
     // 清理如 "管家（9号）选择" 为 "选择" (若前缀已有角色名) 或 "管家选择"
     if (roleName) {
@@ -124,7 +124,7 @@ export function parseInfoResult(
             if (/选择了\s*\d+\s*号位/.test(line)) {
               return line.trim().replace(/[。.\s]+$/, "");
             }
-            let clean = line.replace(
+            const clean = line.replace(
               /^(?:(?:\d+号[-_])?[^:：\n]{1,10}?(?:获得信息|得知信息|得知结果|得知))\s*[:：]\s*/,
               ""
             );
@@ -311,8 +311,7 @@ function splitSingleLine(line: string): string[] {
   // 2. 无冒号（或冒号在 20 字之后）时，在其他标点（，。；、！？,;!?）之后切分
   const punctRe = /[，。；、！？,;!?]/g;
   const breakPoints: number[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = punctRe.exec(trimmed)) !== null) {
+  for (let m = punctRe.exec(trimmed); m !== null; m = punctRe.exec(trimmed)) {
     const idx = m.index + 1;
     if (idx > 0 && idx < trimmed.length) breakPoints.push(idx);
   }

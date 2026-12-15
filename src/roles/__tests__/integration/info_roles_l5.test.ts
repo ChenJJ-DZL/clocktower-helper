@@ -42,7 +42,7 @@ describe("L5 · 信息类角色（差分判据）", () => {
     expect(
       na,
       `❌ 共情者结果不是 number（实际 ${JSON.stringify(ra?.meta?.abilityResult)}）—— ` +
-        `说书人在 UI 上看不到有效信息`
+        "说书人在 UI 上看不到有效信息"
     ).not.toBeNull();
     expect(
       nb,
@@ -52,7 +52,7 @@ describe("L5 · 信息类角色（差分判据）", () => {
     expect(
       na !== nb,
       `❌ 两种**邻座邪恶数不同**的配置下，共情者给出完全相同的数字（A=${na} B=${nb}）` +
-        `—— 说明它没有真正读取邻座的阵营 ⇒ 信息是假的`
+        "—— 说明它没有真正读取邻座的阵营 ⇒ 信息是假的"
     ).toBe(true);
   });
 
@@ -88,7 +88,7 @@ describe("L5 · 信息类角色（差分判据）", () => {
     expect(
       va !== vb,
       `❌ 「目标无恶魔」与「目标含恶魔」两种情况给出相同结果（都是 ${va}）` +
-        `—— 占卜师没在读目标阵营（或干扰项逻辑把结果恒定了）`
+        "—— 占卜师没在读目标阵营（或干扰项逻辑把结果恒定了）"
     ).toBe(true);
   });
 
@@ -137,7 +137,7 @@ describe("L5 · 信息类角色（差分判据）", () => {
       va.deadEvilCount !== vb.deadEvilCount,
       `❌ 让一名**邪恶**玩家死亡后，deadEvilCount 没有变化（A=${va.deadEvilCount} ` +
         `B=${vb.deadEvilCount}）—— 说明它没有真正统计「死亡的邪恶玩家」` +
-        `（官方：神谕者得知有多少名死亡的玩家是邪恶的）`
+        "（官方：神谕者得知有多少名死亡的玩家是邪恶的）"
     ).toBe(true);
 
     expect(
@@ -163,7 +163,7 @@ describe("L5 · 信息类角色（差分判据）", () => {
 
     expect(
       r,
-      `❌ 送葬者在「今日有人被处决」的前提下没有产出结果 ` +
+      "❌ 送葬者在「今日有人被处决」的前提下没有产出结果 " +
         `（aborted=${res?.aborted} reason=${res?.abortReason ?? "无"}）`
     ).toBeTruthy();
 
@@ -177,7 +177,7 @@ describe("L5 · 信息类角色（差分判据）", () => {
     expect(
       hasIdentity,
       `❌ 送葬者结果里没有「被处决者角色名」（实际字段：${JSON.stringify(r)}）` +
-        `—— 玩家拿不到信息`
+        "—— 玩家拿不到信息"
     ).toBe(true);
   });
 });

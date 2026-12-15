@@ -33,8 +33,9 @@ function emittedActions(): string[] {
   const src = readSource(MENU_FILE);
   const out = new Set<string>();
   const re = /handleMenuAction\(\s*"([A-Za-z_]+)"\s*\)/g;
-  let m;
-  while ((m = re.exec(src))) out.add(m[1]);
+  for (let m = re.exec(src); m; m = re.exec(src)) {
+    out.add(m[1]);
+  }
   return [...out].sort();
 }
 
@@ -43,8 +44,7 @@ function handledBranches(): Map<string, string> {
   const src = readSource(HANDLER_FILE);
   const out = new Map<string, string>();
   const re = /action === "([A-Za-z_]+)"/g;
-  let m;
-  while ((m = re.exec(src))) {
+  for (let m = re.exec(src); m; m = re.exec(src)) {
     const name = m[1];
     // 分支体 = 从该比较到下一个 `} else if (`（或 useCallback 结束）
     const start = m.index;

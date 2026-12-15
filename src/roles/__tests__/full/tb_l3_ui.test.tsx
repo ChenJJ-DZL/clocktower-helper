@@ -226,7 +226,9 @@ function buildSeats(roleId: string): any[] {
     "imp",
   ];
   const seats = [hseat(0, roleId)];
-  others.forEach((rid, i) => seats.push(hseat(i + 1, rid)));
+  others.forEach((rid, i) => {
+    seats.push(hseat(i + 1, rid));
+  });
   // 避免与被测角色重名（会让「被测角色不在 1 号」的判断失真）
   const dup = seats.findIndex((s: any, i) => i > 0 && s.role?.id === roleId);
   if (dup > 0) seats[dup].role = r("chambermaid");

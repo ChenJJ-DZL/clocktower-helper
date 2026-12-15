@@ -301,7 +301,7 @@ function initializeBoon(
   //  （`useGameFlow.proceedToCheckPhase` / `proceedToFirstNight` 写座位标记），
   //  能力本身**无权决定谁是红罗刹**。
   console.warn(
-    `[FortuneTeller] 座位无红罗刹标记 → 本次不启用干扰项误报（不发明红罗刹）。` +
+    "[FortuneTeller] 座位无红罗刹标记 → 本次不启用干扰项误报（不发明红罗刹）。" +
       `FT=${fortuneTellerSeatId}, 候选=${seats.length} 人`
   );
 }

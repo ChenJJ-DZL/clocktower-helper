@@ -119,7 +119,7 @@ function buildSeats(
   const outsiderId =
     roleType === "outsider" ? null : pickExcluding(ROSTER.outsider as any, roleId);
 
-  const layout: Array<[number, string | null]> = [
+  const layout: [number, string | null][] = [
     [0, roleId],
     [1, pickExcluding([C_T1, C_T2, C_T3, "soldier", "empath"], roleId)],
     [2, outsiderId],
@@ -558,4 +558,5 @@ describe("罂粟花开 · 全角色 × 状态 批量矩阵", () => {
   });
 });
 
+// biome-ignore lint/suspicious/noExportsInTest: 配对矩阵测试复用本文件夹具
 export { cells, baselineWake, baselineAbilityWake };

@@ -15,13 +15,14 @@ import {
 } from "../core/roleAbility.types";
 import { grantStorytellerMinionAbility } from "../../utils/expansionMechanics";
 import { roles } from "../../../app/data";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
   // 必须处于死亡状态才结算死亡获得爪牙能力
-  if (seat && !seat.isDead) {
+  if (seat && isSeatAlive(seat)) {
     return { ...ctx, aborted: true, abortReason: "瘟疫医生尚未死亡" };
   }
   return ctx;

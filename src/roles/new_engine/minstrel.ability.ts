@@ -8,6 +8,7 @@ import {
   createRoleAbility,
 } from "../core/roleAbility.types";
 import { isDrunkOrPoisoned } from "../../utils/bmrMechanics";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 前置校验：吟游诗人的能力在爪牙被处决时触发
 const preCheckOnExecution = async (
@@ -89,8 +90,8 @@ const stateUpdate = async (
       (seat) =>
         seat.id !== result.minstrelSeatId &&
         seat.roleType !== "traveler" &&
-        !seat.isDead &&
-        ((seat as any).isDead !== true)
+        isSeatAlive(seat) &&
+        (isSeatAlive((seat as any)))
     )
     .map((seat) => seat.id);
 

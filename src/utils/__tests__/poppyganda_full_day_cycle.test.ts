@@ -60,7 +60,7 @@ function baseSeats(): any[] {
 
 /** 建立「第 1 夜开始前」的初始状态 */
 function newGame(seats: any[]) {
-  let s: any = gameReducer(
+  const s: any = gameReducer(
     getInitialState(),
     gameActions.updateState({
       seats,

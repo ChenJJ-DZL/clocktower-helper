@@ -22,6 +22,7 @@ import {
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 前置校验：杂耍艺人只能在首个白天猜测（官方 Wiki）
 const firstDayOnlyCheck = async (
@@ -129,7 +130,7 @@ const calculate = async (
       ctx.snapshot.globalEffects?.vortoxWorld ??
         ctx.snapshot.vortoxWorld ??
         ctx.snapshot.isVortoxWorld
-    ) || ctx.snapshot.seats.some((s: any) => s.role?.id === "vortox" && !s.isDead);
+    ) || ctx.snapshot.seats.some((s: any) => s.role?.id === "vortox" && isSeatAlive(s));
   const isCorrupted = !isAbilityActive || hasVortox;
 
   // 🎲 确定性随机：同一夜、同一角色的重复计算（提示预演 / 实际执行）必须一致

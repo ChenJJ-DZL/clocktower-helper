@@ -16,6 +16,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
@@ -41,7 +42,7 @@ export function pickExecutionerVictim(
   rng: DeterministicRandom = Math.random
 ): any | null {
   const others = seats.filter(
-    (s: any) => s.id !== executionerSeatId && !s.isDead
+    (s: any) => s.id !== executionerSeatId && isSeatAlive(s)
   );
   if (others.length === 0) return null;
   return others[Math.floor(rng() * others.length)];

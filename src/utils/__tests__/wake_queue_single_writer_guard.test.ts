@@ -61,8 +61,7 @@ function extractCalls(src: string): string[] {
   //    类型声明写作 `insertIntoWakeQueueAfterCurrent: (seatId: number, …) => void`
   //    （名字与括号之间有 `:`），不能被当成调用点。
   const callRe = /insertIntoWakeQueueAfterCurrent\s*(?:\?\.)?\s*\(/g;
-  let m: RegExpExecArray | null;
-  while ((m = callRe.exec(src))) {
+  for (let m = callRe.exec(src); m; m = callRe.exec(src)) {
     const open = m.index + m[0].length - 1;
     let depth = 0;
     let j = open;

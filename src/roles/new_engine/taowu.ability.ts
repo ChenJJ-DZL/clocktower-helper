@@ -22,6 +22,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // ─── 前置校验中间件 ────────────────────────────────────────────────────
 
@@ -91,7 +92,7 @@ const stateUpdateResult = async (
       target.statusEffects?.some((e: any) => e.type === "protected") ||
       (target as any).isProtected;
     // 士兵/镇长免疫
-    const aliveCount = seats.filter((s: any) => !s.isDead).length;
+    const aliveCount = seats.filter((s: any) => isSeatAlive(s)).length;
     const immune = isImmuneToDemonKill(target, true, aliveCount);
 
     if (protected_ || immune) {

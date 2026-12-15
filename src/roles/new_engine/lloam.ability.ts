@@ -13,6 +13,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -71,7 +72,7 @@ const findPoisonedTargets = async (
 
   const poisonedTargets = snapshot.seats
     .filter((s: any) => {
-      if (s.isDead) return false;
+      if (isSeatDead(s)) return false;
       const effects = s.statusEffects ?? snapshot.statusEffects?.[s.id] ?? [];
       return effects.some((e: any) => e.type === "poisoned");
     })

@@ -268,6 +268,7 @@ describe("涡流契约 C：所有信息类角色文件必须挂假信息钩子�
       const guarded =
         /role\?\.id === "vortox" && !s\.isDead/.test(src) ||
         /role\?\.id === "vortox" && !.*isDead/.test(src) ||
+        /role\?\.id === "vortox" && isSeatAlive\(/.test(src) ||
         src.includes("isVortoxWorldActive");
       if (inline && !guarded) offenders.push(f);
     }

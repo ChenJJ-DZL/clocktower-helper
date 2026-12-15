@@ -90,6 +90,7 @@ const firstNightOrderList: string[] = [
   "cult_leader",
   "ogre",
   "priestess",
+  "high_priestess",
   "shugenja",
   "qintianjian",
   "general",
@@ -211,6 +212,7 @@ const otherNightOrderList: string[] = [
   "cult_leader",
   "spy",
   "priestess",
+  "high_priestess",
   "general",
   "fangshi",
   "shiguan", // 史官

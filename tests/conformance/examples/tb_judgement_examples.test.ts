@@ -65,9 +65,9 @@ describe("暗流涌动 · 判胜语义官方范例", () => {
       ctx(seats, 0, "slayer", { phase: "day", targets: [1] })
     );
     expect(res.aborted).toBe(false);
-    const after = res.snapshot.seats as any[];
-    expect(after[1].isDead, "恶魔必须死亡").toBe(true);
-    const verdict = judge(after, "check_phase");
+    const seatAfter = res.snapshot.seats as any[];
+    expect(seatAfter[1].isDead, "恶魔必须死亡").toBe(true);
+    const verdict = judge(seatAfter, "check_phase");
     expect(verdict.isGameOver).toBe(true);
     expect(verdict.winner).toBe("Good");
     expect(verdict.reasonCode).toBe("DEMON_ALL_DEAD");
@@ -88,9 +88,9 @@ describe("暗流涌动 · 判胜语义官方范例", () => {
       ctx(seats, 0, "slayer", { phase: "day", targets: [1] })
     );
     expect(res.aborted).toBe(false);
-    const after = res.snapshot.seats as any[];
-    expect(after[1].isDead, "被当作恶魔的陌客会被猎手杀死").toBe(true);
-    const verdict = judge(after, "check_phase");
+    const seatAfter = res.snapshot.seats as any[];
+    expect(seatAfter[1].isDead, "被当作恶魔的陌客会被猎手杀死").toBe(true);
+    const verdict = judge(seatAfter, "check_phase");
     expect(verdict.isGameOver, "真正的小恶魔仍存活 ⇒ 游戏继续").toBe(false);
   });
 

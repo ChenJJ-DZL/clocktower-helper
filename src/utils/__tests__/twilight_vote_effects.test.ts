@@ -102,14 +102,14 @@ describe("官员 / 窃贼结算口径（纯函数）", () => {
       targets.bureaucratTargetId != null &&
       voters.includes(targets.bureaucratTargetId)
     ) {
-      next = next + 2;
+      next += 2;
       logs.push(`官员:${targets.bureaucratTargetId}+2`);
     }
     if (
       targets.thiefTargetId != null &&
       voters.includes(targets.thiefTargetId)
     ) {
-      next = next - 2;
+      next -= 2;
       logs.push(`窃贼:${targets.thiefTargetId}-2`);
     }
     return { v: next, logs };
@@ -181,11 +181,11 @@ describe("官员 / 窃贼结算接线（源码级）", () => {
   });
 
   it("⑩ 官员判据 = 目标在投票者中 ⇒ +2（三票）", () => {
-    expect(SRC).toMatch(/bureaucratTargetId[\s\S]{0,200}v\s*=\s*v\s*\+\s*2/);
+    expect(SRC).toMatch(/bureaucratTargetId[\s\S]{0,200}v\s*(?:\+=\s*2|=\s*v\s*\+\s*2)/);
   });
 
   it("⑪ 窃贼判据 = 目标在投票者中 ⇒ -2（净 -1）", () => {
-    expect(SRC).toMatch(/thiefTargetId[\s\S]{0,200}v\s*=\s*v\s*-\s*2/);
+    expect(SRC).toMatch(/thiefTargetId[\s\S]{0,200}v\s*(?:-=\s*2|=\s*v\s*-\s*2)/);
   });
 
   it("⑫ 假规则不得复活：源码里不得再出现「乞丐计 2 票」", () => {

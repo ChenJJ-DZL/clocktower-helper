@@ -127,7 +127,7 @@ const L3 = ["chef", "baron", "mayor", "imp", "mutant", "snitch"];
 /** 真值 2：三名邪恶连排（小恶魔-投毒者-男爵） */
 const L4 = ["chef", "imp", "poisoner", "baron", "mutant", "snitch"];
 
-const LAYOUTS: Array<[string, string[], number]> = [
+const LAYOUTS: [string, string[], number][] = [
   ["L1", L1, 1],
   ["L3", L3, 0],
   ["L4", L4, 2],

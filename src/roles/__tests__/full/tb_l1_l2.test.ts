@@ -375,10 +375,10 @@ const SEAT_KEYS = [
   "executedToday",
 ] as const;
 
-function changedSeats(before: any[], after: any[]): string[] {
+function changedSeats(before: any[], seatAfter: any[]): string[] {
   const out = new Set<string>();
   for (const b of before) {
-    const a = after.find((x: any) => x.id === b.id);
+    const a = seatAfter.find((x: any) => x.id === b.id);
     if (!a) continue;
     for (const k of SEAT_KEYS) {
       if (JSON.stringify(b?.[k]) !== JSON.stringify(a?.[k])) {
@@ -419,7 +419,7 @@ describe("L1 · 暗流涌动 · 静态数据层（22 角色）", () => {
         `❌ app/data 中 ${spec.id} 的名字是「${r(spec.id)?.name}」，期望「${spec.docsName}」`
       ).toBe(spec.docsName);
       expect(
-        Object.prototype.hasOwnProperty.call(officialRoleDocs, spec.docsName),
+        Object.hasOwn(officialRoleDocs, spec.docsName),
         `❌ officialRoleDocs.json 缺少「${spec.docsName}」条目（${spec.id}）`
       ).toBe(true);
       expect(

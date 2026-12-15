@@ -14,6 +14,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -104,7 +105,7 @@ const calculateExecution = async (
       abilityResult: {
         targetId,
         isEvil,
-        isDead: target.isDead,
+        isDead: isSeatDead(target),
       },
     },
   };
@@ -131,7 +132,7 @@ const updateState = async (
 
   // 如果目标存活，标记死亡
   const updatedSeats = snapshot.seats.map((seat: any) => {
-    if (seat.id === r.targetId && !seat.isDead) {
+    if (seat.id === r.targetId && isSeatAlive(seat)) {
       return {
         ...seat,
         markedForDeath: true,
@@ -185,7 +186,7 @@ const postProcess = async (
   const targetLabel = `${r.targetId + 1}号`;
 
   // 如果目标已死亡（空刀），则无人死亡
-  const executionNote = !r.isDead
+  const executionNote = isSeatAlive(r)
     ? `，${targetLabel}将在今晚被处决`
     : `，但${targetLabel}已死亡（无人被处决）`;
 

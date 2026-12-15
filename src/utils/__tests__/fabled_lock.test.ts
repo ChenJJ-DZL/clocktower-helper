@@ -108,7 +108,7 @@ describe("不变量 2：旅行者数量上限为 4（位置化）", () => {
 });
 
 describe("不变量 3：锁定语义 —— 9 个 GamePhase 逐一断言", () => {
-  const CASES: Array<[GamePhase, boolean]> = [
+  const CASES: [GamePhase, boolean][] = [
     ["scriptSelection", true],
     ["setup", true],
     ["check", false],
@@ -147,10 +147,10 @@ describe("不变量 4：传奇 / 旅行者不占用玩家的 15 个座位（锚�
   it("dispatch SET_ACTIVE_FABLED 不改写 state.seats（长度与内容不变）", () => {
     const before = getInitialState();
     const seatsJsonBefore = JSON.stringify(before.seats);
-    const after = gameReducer(before, gameActions.setActiveFabled([R1]));
-    expect(after.seats.length).toBe(before.seats.length);
-    expect(JSON.stringify(after.seats)).toBe(seatsJsonBefore);
-    expect(after.activeFabled.map((r) => r.id)).toEqual(["r1"]);
+    const seatAfter = gameReducer(before, gameActions.setActiveFabled([R1]));
+    expect(seatAfter.seats.length).toBe(before.seats.length);
+    expect(JSON.stringify(seatAfter.seats)).toBe(seatsJsonBefore);
+    expect(seatAfter.activeFabled.map((r) => r.id)).toEqual(["r1"]);
   });
 
   it("setTravelerAt 只改 travelers，不触碰 seats", () => {
@@ -161,12 +161,12 @@ describe("不变量 4：传奇 / 旅行者不占用玩家的 15 个座位（锚�
     // 纯函数不接触 seats：before.seats 内容不变
     expect(JSON.stringify(before.seats)).toBe(seatsJsonBefore);
     // 写回 state 后 seats 依旧不变
-    const after = gameReducer(
+    const seatAfter = gameReducer(
       before,
       gameActions.updateState({ travelers: nextTravelers })
     );
-    expect(JSON.stringify(after.seats)).toBe(seatsJsonBefore);
-    expect(after.travelers[1]?.id).toBe("r2");
+    expect(JSON.stringify(seatAfter.seats)).toBe(seatsJsonBefore);
+    expect(seatAfter.travelers[1]?.id).toBe("r2");
   });
 
   it("快照往返：activeFabled / travelers 保留（刷新恢复不丢选择）", () => {

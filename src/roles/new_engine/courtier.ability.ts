@@ -14,6 +14,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 前置校验：死亡玩家不能发动能力；已使用过能力的不能再次发动
 const preCheckAliveAndUnused = async (
@@ -60,7 +61,7 @@ const calculate = async (
 
   if (targetRoleId) {
     const matchedSeat = ctx.snapshot.seats.find(
-      (s: any) => s.role?.id === targetRoleId && !s.isDead
+      (s: any) => s.role?.id === targetRoleId && isSeatAlive(s)
     );
     if (matchedSeat) {
       targetSeatId = matchedSeat.id;
@@ -151,7 +152,7 @@ const postProcess = async (
     ...ctx,
     meta: {
       ...ctx.meta,
-      prompt: `侍臣选择一个角色使其醉酒3天3夜。`,
+      prompt: "侍臣选择一个角色使其醉酒3天3夜。",
       abilityLog: log,
     },
   };

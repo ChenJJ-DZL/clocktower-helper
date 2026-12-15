@@ -151,7 +151,7 @@ export function buildMatrixSeats(
 
   const tPool = c.townsfolkPool;
 
-  const layout: Array<[number, string | null]> = [
+  const layout: [number, string | null][] = [
     [0, roleId],
     [1, pickExcluding(tPool, roleId)],
     [2, outsiderId],

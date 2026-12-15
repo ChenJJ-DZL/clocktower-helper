@@ -91,7 +91,7 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     const na = expectNumber(
       ra?.meta?.abilityResult,
       `❌ 钟表匠结果不是 number（实际 ${JSON.stringify(ra?.meta?.abilityResult)}）` +
-        `—— 说书人拿不到可读的距离数字`
+        "—— 说书人拿不到可读的距离数字"
     );
     const nb = expectNumber(
       rb?.meta?.abilityResult,
@@ -101,7 +101,7 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     expect(
       na !== nb,
       `❌ 两种「恶魔↔爪牙距离不同」的配置给出相同数字（A=${na} B=${nb}）` +
-        `—— 说明它没在真正计算环形距离（官方：邻座距离为 1）`
+        "—— 说明它没在真正计算环形距离（官方：邻座距离为 1）"
     ).toBe(true);
   });
 
@@ -176,13 +176,13 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     expect(
       a.hasVoted !== b.hasVoted,
       `❌ 「恶魔没投票」与「恶魔投了票」给出相同结论（都是 ${a.hasVoted}）` +
-        `—— 卖花女孩没在读 snapshot.demonVotedToday`
+        "—— 卖花女孩没在读 snapshot.demonVotedToday"
     ).toBe(true);
 
     expect(
       c.hasVoted !== a.hasVoted,
       `❌ 涡流在场时信息没有反转（普通局=${a.hasVoted}，涡流局=${c.hasVoted}）` +
-        `—— 官方：涡流世界中镇民获得错误信息`
+        "—— 官方：涡流世界中镇民获得错误信息"
     ).toBe(true);
   });
 
@@ -227,7 +227,7 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     expect(
       va.targetId1 === 1 && va.targetId2 === 2,
       `❌ 结果里记录的目标与传入的 [1,2] 不一致（实际 ${va.targetId1},${va.targetId2}）` +
-        `—— UI 会把信息挂到错误座位上`
+        "—— UI 会把信息挂到错误座位上"
     ).toBe(true);
   });
 
@@ -253,7 +253,7 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     expect(
       typeof va?.question === "string" && "answer" in (va ?? {}),
       `❌ 艺术家结果里没有「问题/答案」字段（实际 ${JSON.stringify(va)}）` +
-        `—— 玩家看不到自己问了什么、得到了什么`
+        "—— 玩家看不到自己问了什么、得到了什么"
     ).toBe(true);
 
     expect(
@@ -263,7 +263,7 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     expect(
       va.answer !== vb.answer,
       `❌ 说书人把答案从「是」改成「否」，结果却没跟着变（都=${JSON.stringify(va.answer)}）` +
-        `—— 艺术家没在透传说书人的回答`
+        "—— 艺术家没在透传说书人的回答"
     ).toBe(true);
   });
 
@@ -304,19 +304,19 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     expect(
       vc.found === false && Array.isArray(vc.targetIds) && vc.targetIds.length === 0,
       `❌ 非「被恶魔杀死」时不应给出线索（实际 ${JSON.stringify(vc)}）` +
-        `—— 官方：贤者死于处决时不会获取信息`
+        "—— 官方：贤者死于处决时不会获取信息"
     ).toBe(true);
 
     // 锚在布局事实：给出的两名玩家里必须包含真正的恶魔座位
     expect(
       va.targetIds.includes(1),
       `❌ 恶魔坐在 2 号位（id=1），哲人给出的名单却没包含它（实际 ${JSON.stringify(va.targetIds)}）` +
-        `—— 官方：其中一名是杀死你的那个恶魔`
+        "—— 官方：其中一名是杀死你的那个恶魔"
     ).toBe(true);
     expect(
       vb.targetIds.includes(3) && !vb.targetIds.includes(1),
       `❌ 恶魔换到 4 号位（id=3）后，哲人的名单没有跟着换（实际 ${JSON.stringify(vb.targetIds)}）` +
-        `—— 说明它没在读场上恶魔的位置`
+        "—— 说明它没在读场上恶魔的位置"
     ).toBe(true);
   });
 
@@ -349,13 +349,13 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     expect(
       selfAfter?.role?.id === "imp",
       `❌ 舞蛇人选中恶魔后未交换角色（自己仍是 ${selfAfter?.role?.id}）` +
-        `—— 官方：你和他交换角色和阵营`
+        "—— 官方：你和他交换角色和阵营"
     ).toBe(true);
     expect(
       demonAfter?.isPoisoned === true ||
         (demonAfter?.statusEffects ?? []).some((e: any) => e.type === "poisoned"),
       `❌ 原恶魔没有被标记中毒（isPoisoned=${demonAfter?.isPoisoned}）` +
-        `—— 官方：然后他中毒`
+        "—— 官方：然后他中毒"
     ).toBe(true);
     expect(
       demonAfter?.role?.id === "snake_charmer",
@@ -405,7 +405,7 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     expect(
       va.targetId !== vb.targetId,
       `❌ 引入「上夜已得知镇民」的记录后，指向的玩家没变（A=${va.targetId} B=${vb.targetId}）` +
-        `—— 官方：必须得知与上个夜晚类型不同的玩家`
+        "—— 官方：必须得知与上个夜晚类型不同的玩家"
     ).toBe(true);
     expect(
       vb.targetRoleType !== "townsfolk",
@@ -455,9 +455,9 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
 
     expect(
       ra?.aborted === false && rc?.aborted === true,
-      `❌ 「国王被恶魔杀死」与「国王没被恶魔杀死」都走了同一条路` +
+      "❌ 「国王被恶魔杀死」与「国王没被恶魔杀死」都走了同一条路" +
         `（前者 aborted=${ra?.aborted}，后者 aborted=${rc?.aborted}）` +
-        `—— 官方：恶魔未杀死国王时唱诗男孩不会得知恶魔是谁`
+        "—— 官方：恶魔未杀死国王时唱诗男孩不会得知恶魔是谁"
     ).toBe(true);
 
     expect(
@@ -507,7 +507,7 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
           (e: any) => e.type === "drunk" && e.source === "sweetheart"
         ),
       `❌ 被选中的 3 号玩家没有真正进入醉酒状态（isDrunk=${targetA?.isDrunk}）` +
-        `—— 官方：一名玩家会在剩余的游戏时间里醉酒`
+        "—— 官方：一名玩家会在剩余的游戏时间里醉酒"
     ).toBe(true);
     expect(
       targetB?.isDrunk === true && !untouched?.isDrunk,
@@ -553,26 +553,26 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
     ).toBe("boolean");
     expect(
       ra?.aborted === false && rc?.aborted === true,
-      `❌ 「已死亡的笨蛋」与「尚未死亡的笨蛋」走了同一条路` +
+      "❌ 「已死亡的笨蛋」与「尚未死亡的笨蛋」走了同一条路" +
         `（前者 aborted=${ra?.aborted}，后者 aborted=${rc?.aborted}）`
     ).toBe(true);
 
     expect(
       va.evilWins === false && vb.evilWins === true,
       `❌ 选人阵营判定错误（选善良=${va.evilWins}，选邪恶=${vb.evilWins}）` +
-        `—— 官方：选中邪恶玩家则你的阵营落败`
+        "—— 官方：选中邪恶玩家则你的阵营落败"
     ).toBe(true);
 
     // 状态真的落库：落败必须写入终局标记
     expect(
       rb?.snapshot?.gameOver === true && rb?.snapshot?.winner === "evil",
-      `❌ 选中邪恶玩家后没有把终局写进快照` +
+      "❌ 选中邪恶玩家后没有把终局写进快照" +
         `（gameOver=${rb?.snapshot?.gameOver} winner=${rb?.snapshot?.winner}）`
     ).toBe(true);
     expect(
       ra?.snapshot?.gameOver !== true &&
         ra?.snapshot?.klutzTriggered === true,
-      `❌ 选中善良玩家不应结束游戏，但必须标记「笨蛋已触发」` +
+      "❌ 选中善良玩家不应结束游戏，但必须标记「笨蛋已触发」" +
         `（gameOver=${ra?.snapshot?.gameOver} klutzTriggered=${ra?.snapshot?.klutzTriggered}）`
     ).toBe(true);
   });

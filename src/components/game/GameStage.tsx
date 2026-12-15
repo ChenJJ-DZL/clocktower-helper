@@ -503,9 +503,9 @@ export const GameStage = () => {
           showConfirm({
             title: "🕊️ 说书人发起提名（主教规则）",
             message:
-              `主教在场：只有说书人可以发起提名。\n` +
+              "主教在场：只有说书人可以发起提名。\n" +
               `确定由【说书人】提名【${formatSeatLabel(seatId, clickedSeat?.playerName)}】吗？\n` +
-              `（确认后将自动触发角色技能检测并进入投票计票）`,
+              "（确认后将自动触发角色技能检测并进入投票计票）",
             onConfirm: () => {
               handlePerformNomination(STORYTELLER_NOMINATOR_ID, seatId);
             },
@@ -1508,6 +1508,11 @@ export const GameStage = () => {
             yaggababblePhrase={yaggababblePhrase}
             yaggababbleSpokenCountToday={yaggababbleSpokenCountToday}
             onUpdateYaggababblePhrase={setYaggababblePhrase}
+            onUsePlagueDoctorMinion={(sourceSeatId) =>
+              (controller as any).handlePlagueDoctorMinionAbility?.(
+                sourceSeatId
+              )
+            }
             onUpdateYaggababbleSpokenCount={(action) => {
               if (action === "reset") {
                 setYaggababbleSpokenCountToday(0);

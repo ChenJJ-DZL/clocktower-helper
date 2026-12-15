@@ -19,6 +19,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 前置校验：检查是否存活、是否醉酒/中毒
 const preCheckAliveAndStatus = async (
@@ -28,7 +29,7 @@ const preCheckAliveAndStatus = async (
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
 
   const actorAlive = seat
-    ? !(seat as any).isDead || (seat as any).hasAbilityEvenDead === true
+    ? isSeatAlive((seat as any)) || (seat as any).hasAbilityEvenDead === true
     : false;
   if (!actorAlive) {
     return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
@@ -122,7 +123,7 @@ const calculateResult = async (
 
     if (grandchildId === undefined || grandchildId === null) {
       const candidates = snapshot.seats.filter(
-        (s: any) => s.id !== actionNode.seatId && !s.isDead && isSeatGood(s)
+        (s: any) => s.id !== actionNode.seatId && isSeatAlive(s) && isSeatGood(s)
       );
       grandchildId =
         candidates.length > 0

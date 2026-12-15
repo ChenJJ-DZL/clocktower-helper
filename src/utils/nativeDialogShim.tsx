@@ -47,7 +47,7 @@ let installed = false;
  *      因此**调用顺序（ensureHost 前后）完全不影响**。
  * ⚠️ `renderDialog` 这个「经 effect 中转」的间接层已彻底删除，禁止恢复。
  */
-let dialogQueue: Array<Exclude<DialogState, null>> = [];
+let dialogQueue: Exclude<DialogState, null>[] = [];
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {

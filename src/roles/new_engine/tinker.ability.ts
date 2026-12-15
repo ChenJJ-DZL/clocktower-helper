@@ -11,6 +11,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // 前置校验：修补匠是被动能力，主要由说书人手动触发
 const preCheckPassive = async (
@@ -18,7 +19,7 @@ const preCheckPassive = async (
 ): Promise<MiddlewareContext> => {
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s: any) => s.id === actionNode.seatId);
-  if (!seat || (seat.isDead && !(seat as any).hasAbilityEvenDead)) {
+  if (!seat || (isSeatDead(seat) && !(seat as any).hasAbilityEvenDead)) {
     return { ...context, aborted: true, abortReason: "修补匠已死亡" };
   }
   // 修补匠的能力是被动的，主要由说书人在需要时手动触发
@@ -50,7 +51,7 @@ const calculateResult = async (
       ...context.meta,
       abilityResult: {
         tinkerSeatId: actionNode.seatId,
-        isDead: tinkerSeat?.isDead === true,
+        isDead: (tinkerSeat != null && isSeatDead(tinkerSeat)),
         isProtected,
         shouldDie,
       },
@@ -96,7 +97,7 @@ const stateUpdate = async (
   if (!result?.shouldDie) return context;
 
   const seats = snapshot.seats.map((seat) => {
-    if (seat.id === result.tinkerSeatId && !seat.isDead) {
+    if (seat.id === result.tinkerSeatId && isSeatAlive(seat)) {
       return {
         ...seat,
         isDead: true,

@@ -29,6 +29,7 @@ import {
   isSeatMinion,
   isSeatTraveler,
 } from "../utils/seatAlignment";
+import { executePlagueDoctorMinionAbility } from "../utils/plagueDoctorMinion";
 import { isSeatDead } from "../utils/seatAlive";
 import { hasTravelerRole } from "../utils/travelerHooks";
 
@@ -1684,6 +1685,85 @@ export function useDayActions(deps: DayActionsDeps) {
     ]
   );
 
+  const handlePlagueDoctorMinionAbility = useCallback(
+    (sourceSeatId: number) => {
+      const sourceSeat = seats.find((s) => s.id === sourceSeatId);
+      const minionRoleId = (sourceSeat as any)?.storytellerGrantedMinion as
+        | string
+        | undefined;
+      if (!sourceSeat || !minionRoleId) {
+        showAlert("尚未获得瘟疫医生爪牙能力。");
+        return;
+      }
+      const minionRoleName =
+        (sourceSeat as any).storytellerGrantedMinionName ??
+        roles.find((r) => r.id === minionRoleId)?.name ??
+        minionRoleId;
+      setCurrentModal({
+        type: "PLAGUE_DOCTOR_MINION",
+        data: { sourceSeatId, minionRoleId, minionRoleName },
+      });
+    },
+    [seats, roles, setCurrentModal]
+  );
+
+  const handlePlagueDoctorMinionConfirm = useCallback(
+    async (sourceSeatId: number, targetIds: number[]) => {
+      const sourceSeat = seats.find((s) => s.id === sourceSeatId);
+      const minionRoleId = (sourceSeat as any)?.storytellerGrantedMinion as
+        | string
+        | undefined;
+      if (!sourceSeat || !minionRoleId) {
+        showAlert("尚未获得瘟疫医生爪牙能力。");
+        setCurrentModal(null);
+        return;
+      }
+      const minionRoleName =
+        (sourceSeat as any).storytellerGrantedMinionName ??
+        roles.find((r) => r.id === minionRoleId)?.name ??
+        minionRoleId;
+      saveHistory();
+      const res = await executePlagueDoctorMinionAbility({
+        seats,
+        roles,
+        sourceSeatId,
+        minionRoleId,
+        targetIds,
+        gamePhase,
+        nightCount: nightCount ?? 0,
+        vortoxWorld: seats.some(
+          (s) => s.role?.id === "vortox" && !isSeatDead(s)
+        ),
+      });
+      setCurrentModal(null);
+      if (!res.success) {
+        addLog(
+          `🩺 [瘟疫医生] 说书人代行【${minionRoleName}】未能生效：${res.abortReason ?? "管道中止"}`
+        );
+        return;
+      }
+      setSeats(res.seats);
+      const targetLabel =
+        targetIds.length > 0
+          ? targetIds.map((id) => `${id + 1}号`).join("、")
+          : "（无目标）";
+      addLog(
+        `🩺 ${sourceSeatId + 1}号【瘟疫医生】遗赠的说书人爪牙能力【${minionRoleName}】已代行：目标 ${targetLabel}`
+      );
+      if (res.abilityLog) addLog(res.abilityLog);
+    },
+    [
+      seats,
+      roles,
+      gamePhase,
+      nightCount,
+      saveHistory,
+      setSeats,
+      addLog,
+      setCurrentModal,
+    ]
+  );
+
   return useMemo(
     () => ({
       executeNomination,
@@ -1695,6 +1775,8 @@ export function useDayActions(deps: DayActionsDeps) {
       handleDayAbilityTrigger,
       handleDayAbility,
       handleConjurerGuess,
+      handlePlagueDoctorMinionAbility,
+      handlePlagueDoctorMinionConfirm,
       handleViewDayAbilityResult,
     }),
     [
@@ -1707,6 +1789,8 @@ export function useDayActions(deps: DayActionsDeps) {
       handleDayAbilityTrigger,
       handleDayAbility,
       handleConjurerGuess,
+      handlePlagueDoctorMinionAbility,
+      handlePlagueDoctorMinionConfirm,
       handleViewDayAbilityResult,
     ]
   );

@@ -62,6 +62,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -135,7 +136,7 @@ function getTownsfolkCandidates(
   const candidates: Array<{ seat: PlayerLookup; roleName: string }> = [];
 
   for (const seat of seats) {
-    if (seat.id === selfSeatId || seat.isDead || !seat.role) continue;
+    if (seat.id === selfSeatId || isSeatDead(seat) || !seat.role) continue;
 
     const realRole = seat.role;
     const displayRole = seat.effectiveRole ?? seat.charadeRole ?? realRole;
@@ -221,7 +222,7 @@ export function generateRealInfo(
   // 极端情况：无镇民候选
   if (townsfolkCandidates.length === 0) {
     const otherAlive = seats.filter(
-      (s: any) => s.id !== selfSeatId && !s.isDead && s.role
+      (s: any) => s.id !== selfSeatId && isSeatAlive(s) && s.role
     );
     const target = otherAlive[Math.floor(rng() * otherAlive.length)];
     const ids = shuffleArray([selfSeatId, target?.id ?? selfSeatId], rng);
@@ -236,7 +237,7 @@ export function generateRealInfo(
   // 选择干扰项（不能与真实目标相同，不能是自身）
   const decoyPool = seats.filter(
     (s: any) =>
-      s.id !== targetSeat.id && s.id !== selfSeatId && !s.isDead && s.role
+      s.id !== targetSeat.id && s.id !== selfSeatId && isSeatAlive(s) && s.role
   );
   const decoySeat =
     decoyPool.length > 0
@@ -267,7 +268,7 @@ export function generateFakeInfo(
 ): WasherwomanInfo {
   const townsfolkRoles = getScriptTownsfolkRoles(seats);
   const others = seats.filter(
-    (s: any) => s.id !== selfSeatId && !s.isDead && s.role
+    (s: any) => s.id !== selfSeatId && isSeatAlive(s) && s.role
   );
 
   const shuffled = shuffleArray(others, rng);

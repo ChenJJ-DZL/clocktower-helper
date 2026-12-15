@@ -8,6 +8,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 // 前置校验：赌徒必须存活（或保有死后能力）且首夜不行动
 const preCheckNightly = async (
@@ -15,7 +16,7 @@ const preCheckNightly = async (
 ): Promise<MiddlewareContext> => {
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
-  if (!seat || (seat.isDead && !(seat as any).hasAbilityEvenDead)) {
+  if (!seat || (isSeatDead(seat) && !(seat as any).hasAbilityEvenDead)) {
     return {
       ...context,
       aborted: true,
@@ -156,7 +157,7 @@ const stateUpdate = async (
   }
 
   const seats = snapshot.seats.map((seat) => {
-    if (seat.id === result.gamblerSeatId && !seat.isDead) {
+    if (seat.id === result.gamblerSeatId && isSeatAlive(seat)) {
       return {
         ...seat,
         isDead: true,

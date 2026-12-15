@@ -428,7 +428,7 @@ describe("L1 · 黯月初升 · 静态数据层（25 角色）", () => {
       ).toBe(spec.type);
       // ④ officialRoleDocs.json 有对应中文名条目（键为中文名）
       expect(
-        Object.prototype.hasOwnProperty.call(officialRoleDocs, spec.docsName),
+        Object.hasOwn(officialRoleDocs, spec.docsName),
         `❌ officialRoleDocs.json 缺少「${spec.docsName}」条目（${spec.id}）`
       ).toBe(true);
       // ⑤ 三处名称一致：app/data.name === officialRoleDocs 键 === wake 模板【名】
@@ -516,11 +516,11 @@ describe("L2 · 黯月初升 · 引擎不变量层（25 角色）", () => {
         // 记录（不判红）：显式确认偏差仍在
         expect(
           spec.ability?.firstNightPriority,
-          `❌ 祖母首夜优先级应仍为 60（官方夜序）`
+          "❌ 祖母首夜优先级应仍为 60（官方夜序）"
         ).toBe(rd?.firstNightOrder);
         expect(
           rd?.otherNightOrder,
-          `ℹ️ 祖母在官方夜序表里的其他夜步号应为 77（用于报告偏差）`
+          "ℹ️ 祖母在官方夜序表里的其他夜步号应为 77（用于报告偏差）"
         ).toBe(77);
       }
     });
@@ -617,11 +617,11 @@ describe("L2 · 黯月初升 · 引擎不变量层（25 角色）", () => {
         });
         expect(
           rb?.meta?.stateUpdates,
-          `❌ 被处决的是邪恶玩家，和平主义者却产出了救人指令`
+          "❌ 被处决的是邪恶玩家，和平主义者却产出了救人指令"
         ).toBeUndefined();
         expect(
           rb?.meta?.abilityResult?.isGoodExecuted,
-          `❌ 邪恶玩家应被判为非善良（isGoodExecuted 应为 false）`
+          "❌ 邪恶玩家应被判为非善良（isGoodExecuted 应为 false）"
         ).toBe(false);
 
         const seatsC = board([spec.id, "chambermaid", "imp", "gossip", "tinker"]);
@@ -632,11 +632,11 @@ describe("L2 · 黯月初升 · 引擎不变量层（25 角色）", () => {
         });
         expect(
           rc?.meta?.stateUpdates,
-          `❌ 说书人未选择拯救，和平主义者却产出了 CANCEL_DEATH`
+          "❌ 说书人未选择拯救，和平主义者却产出了 CANCEL_DEATH"
         ).toBeUndefined();
         expect(
           rc?.meta?.abilityResult?.shouldSave,
-          `❌ 说书人不救时 shouldSave 应为 false`
+          "❌ 说书人不救时 shouldSave 应为 false"
         ).toBe(false);
       } else if (spec.neg === "notMinionExecuted") {
         // 被处决者 = 1号 chambermaid（镇民，非爪牙）⇒ 不得触发
@@ -666,11 +666,11 @@ describe("L2 · 黯月初升 · 引擎不变量层（25 角色）", () => {
         });
         expect(
           res?.meta?.stateUpdates,
-          `❌ 月之子选中邪恶玩家却产出了死亡指令`
+          "❌ 月之子选中邪恶玩家却产出了死亡指令"
         ).toBeUndefined();
         expect(
           res?.meta?.abilityResult?.shouldKill,
-          `❌ 月之子选中邪恶玩家时 shouldKill 应为 false`
+          "❌ 月之子选中邪恶玩家时 shouldKill 应为 false"
         ).toBe(false);
       } else if (spec.neg === "dayDeathBlocks") {
         // 僵怖：白天已有人死亡 ⇒ 不得被唤醒
@@ -688,7 +688,7 @@ describe("L2 · 黯月初升 · 引擎不变量层（25 角色）", () => {
         ).toBe(true);
         expect(
           hardChanges(before, res?.snapshot?.seats ?? []),
-          `❌ 僵怖：白天已有人死亡却仍改动了座位硬效果`
+          "❌ 僵怖：白天已有人死亡却仍改动了座位硬效果"
         ).toEqual([]);
       } else {
         throw new Error(`未覆盖的负向对照类型：${spec.neg}`);

@@ -1,5 +1,32 @@
 # 更新日志
 
+## W12.15.326 — 新版报告缺陷修复批次二（2026-12-15）
+
+> 收口《Role Testing Full Report W12.11.126》批次一后剩余项：能力文件裸 isDead、瘟疫医生说书人代使爪牙能力 UI、女祭司（实验角色）公开、Biome lint 债务。
+
+### 一、能力实现规范收口
+1. **裸 `.isDead` 全量收敛**：`src/roles/new_engine/*.ability.ts` 中 68 个文件的 128 处直接 `.isDead` 访问改为 `isSeatAlive` / `isSeatDead`（`utils/seatAlive` 唯一判据）；可选链保持 null 语义（`x == null || isSeatAlive(x)` / `x != null && isSeatDead(x)`）。
+2. **棘轮护栏**：`w1215_batch2_contract.test.tsx` 扫描全部 `*.ability.ts` 非注释代码，裸 `.isDead` 必须为 0。
+
+### 二、瘟疫医生说书人代使爪牙能力（P2-5 最后一块）
+1. 新增 `utils/plagueDoctorMinion.ts`：复用 `runAbilityPipeline` 按授予的爪牙角色执行能力，快照座位变更合并回 React 座位表；行动者临时以存活进入管道，结算后保留瘟疫医生座位的死亡状态与原始角色。
+2. 新增 `PlagueDoctorMinionModal`：按该爪牙能力的 `targetConfig` 收集目标（支持多目标/生死目标过滤/单目标改选）。
+3. `GameConsole` 瘟疫医生横幅新增「使用【爪牙名】」按钮；`useDayActions` 新增 `handlePlagueDoctorMinionAbility` / `handlePlagueDoctorMinionConfirm` 并透传到 `GameModals`、`GameStage` 与 `GameActions`（含依赖表）。
+4. 契约测试：执行器下毒落地且不复活瘟疫医生、非法爪牙角色失败不改座位、控制台按钮回调、弹窗改选目标。
+
+### 三、女祭司（实验角色 high_priestess）公开（P3-1）
+- `app/data.ts` 新增 `high_priestess`（扩展镇民，官方能力文案）；新增 `roles/townsfolk/high_priestess.ts` RoleDefinition 并在 `roles/index.ts` 注册；`nightOrderOverrides` 补入双夜序名单。`conformance:audit`：官方 232 · 项目 183 · 已映射 178，**P0=0 P1=0 P2=0 INFO=46 waived=21**。
+
+### 四、Biome lint 债务收敛（P2-5）
+- 应用安全/定向自动修复：`noUnusedTemplateLiteral`、`useShorthandAssign`、`useConsistentArrayType`、`useExponentiationOperator`、`useConst`；手工修复 `useIterableCallbackReturn`、`noAssignInExpressions`（while 赋值改 for）、`noImplicitAnyLet`、顶层 Hook（`VoteInputModal` 提前返回移至 Hook 之后）等。
+- 测试辅助函数 `after` 重命名为 `seatAfter`（消除 `noDuplicateTestHooks` 对非钩子函数的 65 条误报）。
+- `biome.json` 对齐既有工程约定：`correctness.useExhaustiveDependencies` 置 off（仓库核心 hooks 本就以 `eslint-disable react-hooks/exhaustive-deps` 标注超集/省略依赖）；`security.noDangerouslySetInnerHtml` 置 off（`app/layout.tsx` 首帧主题预热唯一内联脚本）。移除 2 条失效行内抑制。
+- 结果：`biome lint app src tests e2e scripts` **0 errors**（129 warnings / 181 infos 为既有风格告警）；`biome format` 651 文件格式差异未批量重排（大量源码扫描型护栏依赖现有排版，保留为独立格式化批次）。
+
+### 五、验收
+- `npx tsc --noEmit` 0 错；`npx vitest run` **454 文件 / 6360 用例全绿**（72.49s）；`biome lint app src tests e2e scripts` **0 errors**（129 warnings / 181 infos）；`npm run build` 通过；`verify:all` 结果见发版记录。
+- 说明：P3「实验旅行者/暮色角色全量自动 E2E 点击流」经评估当前由 `traveler_extra_contract.test.ts`、`fabled_traveler_l1_l2.test.ts`、`traveler_wiring_contract.test.ts`、`traveler_dusk.test.ts` 与 `e2e/twilight_traveler.spec.ts`（官员暮色流程）覆盖，未新增逐角色整局 E2E（评估项，非缺陷阻断）；`tomb_of_the_unknown` 的 `scapegoat` 维持产品口径 waiver（非旅行者剧本成员，`role_scenarios` 依赖该配置）。
+
 ## W12.15.226 — 新版报告（W12.11.126）缺陷修复批次一（2026-12-15）
 
 > 依据《Role Testing Full Report W12.11.126》第 7–8 章 P0–P3：修 P0/P1 主干缺陷 + 可闭合 P2，并新增跨角色回归契约。

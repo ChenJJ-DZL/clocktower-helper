@@ -790,7 +790,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           bureaucratTarget != null &&
           effectiveVoters.includes(bureaucratTarget)
         ) {
-          v = v + 2;
+          v += 2;
           addLog(
             `🗳️ 官员效果生效：${bureaucratTarget + 1}号投票算作三票（+2 票）`
           );
@@ -800,7 +800,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         //    官方语义：该玩家这一票算 -1。现 v 里已按 +1 计入 ⇒ 扣 2 变为 -1。
         const thiefTarget = twilightVoteTargets?.thiefTargetId;
         if (thiefTarget != null && effectiveVoters.includes(thiefTarget)) {
-          v = v - 2;
+          v -= 2;
           addLog(`🗳️ 窃贼效果生效：${thiefTarget + 1}号投票算作负数（−1 票）`);
         }
 

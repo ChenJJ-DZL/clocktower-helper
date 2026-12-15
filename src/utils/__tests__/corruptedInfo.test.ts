@@ -255,7 +255,7 @@ describe("⑤ 最终兜底：玩家文案永远不得等于真值", () => {
 
 describe("⑥ 每个信息角色：受干扰下的玩家文案必须【与真值同形】", () => {
   const SEAT_POOL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-  const bareDigits = /^\s*[（(【\[]?\s*\d+\s*[）)】\]]?\s*$/;
+  const bareDigits = /^\s*[（(【[]?\s*\d+\s*[）)】\]]?\s*$/;
 
   interface Case {
     roleId: string;

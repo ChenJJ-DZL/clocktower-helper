@@ -159,7 +159,7 @@ describe("夜间信息 dialog 确定性护栏", () => {
       expect(
         [...v],
         `${cn} 的 dialog 出现 ${v.size} 种文案 —— 说明用了裸 Math.random()，` +
-          `必须改用 context.rng`
+          "必须改用 context.rng"
       ).toHaveLength(1);
     });
   }
@@ -180,7 +180,7 @@ describe("夜间信息 dialog 确定性护栏", () => {
       expect(
         [...v],
         `${cn} 受干扰时的假信息出现 ${v.size} 种文案 —— ` +
-          `假信息可以随机，但必须用 context.rng 保证同一夜可复现`
+          "假信息可以随机，但必须用 context.rng 保证同一夜可复现"
       ).toHaveLength(1);
     });
   }

@@ -14,6 +14,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive, isSeatDead } from "../../utils/seatAlive";
 
 const preCheckAlive = async (
   context: MiddlewareContext
@@ -28,7 +29,7 @@ const preCheckAlive = async (
   if (
     !selfSeat ||
     (isTrulyDead &&
-      selfSeat.isDead &&
+      isSeatDead(selfSeat) &&
       (selfSeat as any).hasAbilityEvenDead !== true)
   ) {
     return {
@@ -81,7 +82,7 @@ const calculateKillTargets = async (
   // 验证目标合法性
   const validTargets = targetIds.filter((targetId) => {
     const targetSeat = snapshot.seats.find((seat) => seat.id === targetId);
-    return !targetSeat?.isDead;
+    return (targetSeat == null || isSeatAlive(targetSeat));
   });
 
   /**
@@ -153,7 +154,7 @@ const updateKillState = async (
   const targetId = validTargets[0];
 
   // 生成新的状态快照（不可变）
-  const aliveCount = snapshot.seats.filter((s: any) => !s.isDead).length;
+  const aliveCount = snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
   let seats = snapshot.seats.map((seat) => seat); // 拷贝数组
 
   // 🔧 镇长替死机制判定（5%自己死亡，95%存活镇民替代死亡）

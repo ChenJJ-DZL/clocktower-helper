@@ -52,7 +52,7 @@ const stateUpdate = async (
 const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const log = `[亡魂/幽灵] 亡魂在场，可随其他邪恶玩家一同睁眼。`;
+  const log = "[亡魂/幽灵] 亡魂在场，可随其他邪恶玩家一同睁眼。";
   console.log(log);
   return {
     ...ctx,

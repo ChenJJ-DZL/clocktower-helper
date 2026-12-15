@@ -152,7 +152,7 @@ describe("酒鬼 / 提线木偶 → 信息类能力必须给假信息", () => {
     expect(
       EVIL_IDS.includes(targetId),
       `木偶被当作赏金猎人时泄漏了真邪恶玩家（targetId=${targetId}）——` +
-        `官方：其以为的镇民能力不生效，说书人应给错误信息`
+        "官方：其以为的镇民能力不生效，说书人应给错误信息"
     ).toBe(false);
     expect(
       FAKE_POOL.includes(targetId),

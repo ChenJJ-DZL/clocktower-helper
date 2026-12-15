@@ -135,7 +135,7 @@ async function runPairGame(a: string, b: string): Promise<string[]> {
 }
 
 /** 试点 50 对：孤儿×TB 30 + 孤儿×孤儿 20（覆盖已知高危：missionary/leech/ranger/lloam/titus 等） */
-const SAMPLE: Array<[string, string]> = [
+const SAMPLE: [string, string][] = [
   ["missionary", "washerwoman"], ["missionary", "poisoner"], ["missionary", "imp"],
   ["ranger", "damsel"], ["ranger", "spy"], ["ranger", "imp"],
   ["leech", "mayor"], ["leech", "soldier"], ["leech", "golem"],

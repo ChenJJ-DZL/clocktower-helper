@@ -74,7 +74,9 @@ test.describe("暗流涌动 · 间谍", () => {
           const seats = (Array.from(dlg.querySelectorAll("button")) as any[]).filter(
             (b) => !b.disabled && /^\d+号?$/.test((b.textContent || "").replace(/\s+/g, ""))
           );
-          seats.slice(0, 2).forEach((b) => b.click());
+          seats.slice(0, 2).forEach((b) => {
+            b.click();
+          });
         });
         await page.waitForTimeout(150);
       }

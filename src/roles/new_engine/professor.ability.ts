@@ -12,6 +12,7 @@ import {
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // 前置校验：检查是否已使用能力
 const preCheckLimitedAbility = async (
@@ -48,7 +49,7 @@ const preCheckTargetDead = async (
   }
 
   const targetSeat = snapshot.seats.find((s) => s.id === targetId);
-  if (!targetSeat || !targetSeat.isDead) {
+  if (!targetSeat || isSeatAlive(targetSeat)) {
     return {
       ...context,
       aborted: true,

@@ -56,6 +56,7 @@ import {
   createRoleAbility,
   commonPreCheckAlive,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
 
@@ -226,7 +227,7 @@ function getNearestAliveNeighbors(
   // 向左搜索最近的存活玩家
   for (let i = 1; i < count; i++) {
     const idx = (selfIdx - i + count) % count;
-    if (!seats[idx].isDead) {
+    if (isSeatAlive(seats[idx])) {
       left = seats[idx];
       break;
     }
@@ -235,7 +236,7 @@ function getNearestAliveNeighbors(
   // 向右搜索最近的存活玩家
   for (let i = 1; i < count; i++) {
     const idx = (selfIdx + i) % count;
-    if (!seats[idx].isDead) {
+    if (isSeatAlive(seats[idx])) {
       right = seats[idx];
       break;
     }

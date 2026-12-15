@@ -52,11 +52,11 @@ describe("赏金猎人「设置调整」：一名镇民转为邪恶阵营", () =
   it("被转换者的角色牌照旧不变（官方：只是把标记倒转放置）", () => {
     const before = lineup();
     const { seats, convertedSeatId } = applyBountyHunterEvilConversion(before);
-    const after = seats.find((s) => s.id === convertedSeatId)!;
+    const seatAfter = seats.find((s) => s.id === convertedSeatId)!;
     const orig = before.find((s) => s.id === convertedSeatId)!;
-    expect(after.role).toEqual(orig.role);
-    expect(after.role?.id).toBe(orig.role?.id);
-    expect(after.role?.type).toBe("townsfolk");
+    expect(seatAfter.role).toEqual(orig.role);
+    expect(seatAfter.role?.id).toBe(orig.role?.id);
+    expect(seatAfter.role?.type).toBe("townsfolk");
   });
 
   it("酒鬼「以为自己」是赏金猎人 → 不转换（官方范例3）", () => {
@@ -142,11 +142,11 @@ describe("说书人手动改选「变为邪恶」（右击菜单）：最后选�
 
   it("选新的镇民 → 新的生效，旧的那名自动恢复为正常", () => {
     const before = withConverted();
-    const after = selectEvilConvertedSeat(before, 5);
-    const converted = after.filter((s) => s.isEvilConverted);
+    const seatAfter = selectEvilConvertedSeat(before, 5);
+    const converted = seatAfter.filter((s) => s.isEvilConverted);
     expect(converted).toHaveLength(1);
     expect(converted[0].id).toBe(5);
-    const old = after.find((s) => s.id === 1)!;
+    const old = seatAfter.find((s) => s.id === 1)!;
     expect(old.isEvilConverted).toBe(false);
     expect(old.alignment).toBe("good");
     expect(old.statusDetails).not.toContain(EVIL_CONVERTED_DETAIL);
@@ -170,15 +170,15 @@ describe("说书人手动改选「变为邪恶」（右击菜单）：最后选�
   it("手动改选会同步更新赏金猎人座位上的 bountyHunterEvilConvertedId", () => {
     const before = withConverted();
     before[0] = { ...before[0], bountyHunterEvilConvertedId: 1 } as S;
-    const after = selectEvilConvertedSeat(before, 5);
-    expect(after[0].bountyHunterEvilConvertedId).toBe(5);
+    const seatAfter = selectEvilConvertedSeat(before, 5);
+    expect(seatAfter[0].bountyHunterEvilConvertedId).toBe(5);
   });
 
   it("手动改选不会改动任何人的角色牌", () => {
     const before = withConverted();
-    const after = selectEvilConvertedSeat(before, 5);
+    const seatAfter = selectEvilConvertedSeat(before, 5);
     before.forEach((b) => {
-      expect(after.find((a) => a.id === b.id)!.role).toEqual(b.role);
+      expect(seatAfter.find((a) => a.id === b.id)!.role).toEqual(b.role);
     });
   });
 });

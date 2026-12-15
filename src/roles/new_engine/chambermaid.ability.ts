@@ -13,6 +13,7 @@ import {
   commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 // ─── 辅助函数 ─────────────────────────────────────────────────────────
 
@@ -116,7 +117,7 @@ const calculateResult = async (
           (context.snapshot as any).isVortoxWorld
       ) ||
       context.snapshot.seats.some(
-        (s: any) => s.role?.id === "vortox" && !s.isDead
+        (s: any) => s.role?.id === "vortox" && isSeatAlive(s)
       );
 
     if (!isAbilityActive || hasVortox) {

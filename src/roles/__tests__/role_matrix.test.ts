@@ -56,7 +56,9 @@ const PASSIVE_NO_ABILITY = new Set(["saint"]);
 
 function makeBoard(roleId: string): any[] {
   const seats = [seat(0, roleId, {})];
-  FILLERS.forEach((rid, i) => seats.push(seat(i + 1, rid, {})));
+  FILLERS.forEach((rid, i) => {
+    seats.push(seat(i + 1, rid, {}));
+  });
   return seats;
 }
 

@@ -10,6 +10,7 @@ import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
+import { isSeatAlive } from "../../utils/seatAlive";
 
 /**
  * 提线木偶的「永久醉酒」（与酒鬼完全同链路）。
@@ -56,7 +57,7 @@ const calculate = async (
   );
   const masterSeatId =
     (selfSeat as any)?.marionetteMasterSeatId ??
-    ctx.snapshot.seats.find((s: any) => !s.isDead && s.role?.type === "demon")
+    ctx.snapshot.seats.find((s: any) => isSeatAlive(s) && s.role?.type === "demon")
       ?.id ??
     null;
   return {
@@ -124,7 +125,7 @@ export const marionetteAbility = createRoleAbility({
     const updates: Array<{ id: number; [key: string]: any }> = [];
     // 找恶魔座位
     const demonSeat = seats.find(
-      (s: any) => s.role?.type === "demon" && s.id !== selfId && !s.isDead
+      (s: any) => s.role?.type === "demon" && s.id !== selfId && isSeatAlive(s)
     );
     const marionetteSeat = seats.find((s: any) => s.id === selfId);
     if (marionetteSeat) {

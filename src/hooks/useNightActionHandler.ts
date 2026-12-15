@@ -746,7 +746,7 @@ export async function executeViaNewEngine(
             roleName: "小怪宝",
             title: "👶 小怪宝 · 指定照看者（是恶魔）",
             description:
-              `唤醒除提线木偶外的所有邪恶爪牙，秘密决定今晚由哪位存活玩家照看【小怪宝】并且「是恶魔」：` +
+              "唤醒除提线木偶外的所有邪恶爪牙，秘密决定今晚由哪位存活玩家照看【小怪宝】并且「是恶魔」：" +
               (prevHolder != null ? `\n（上一夜照看者：${prevHolder + 1}号）` : ""),
             targetCount: 1,
             filterCandidates: (s: Seat) => !s.isDead,

@@ -218,7 +218,10 @@ export async function driveNight(
         // 同角色多人时按「第几个」匹配；这里用已消耗计数实现
         const candidates = picks.filter((p: any) => p.role === role);
         if (candidates.length === 0) return null;
-        const used = (pickFor as any)._used ?? ((pickFor as any)._used = new Map());
+        if (!(pickFor as any)._used) {
+          (pickFor as any)._used = new Map();
+        }
+        const used = (pickFor as any)._used;
         const n = used.get(role) ?? 0;
         used.set(role, n + 1);
         return candidates[Math.min(n, candidates.length - 1)];

@@ -44,7 +44,7 @@ import { vortoxAbility } from "../../new_engine/vortox.ability";
  */
 
 const SAFE = ["chambermaid", "gossip", "grandmother", "tinker"];
-const after = (res: any, id: number): any =>
+const seatAfter = (res: any, id: number): any =>
   (res?.snapshot?.seats ?? []).find((s: any) => s.id === id);
 
 /** 限次能力模块级状态隔离（与 `snv_l5_causal` 同口径） */
@@ -79,7 +79,7 @@ describe("L5 · ⭐ 跨角色契约：夜间击杀落库四件套（isDead / mar
         phase: "night",
         targets: [d.target],
       });
-      const victim = after(res, d.target);
+      const victim = seatAfter(res, d.target);
       if (victim?.isDead !== true) missing.push(d.id + ": 目标未死亡");
       if (victim?.markedForDeath !== true) {
         missing.push(
@@ -117,7 +117,7 @@ describe("L5 · ⭐ 跨角色契约：夜间击杀落库四件套（isDead / mar
         phase: "night",
         targets: [1],
       });
-      const got = after(res, 1)?.diedAtNight;
+      const got = seatAfter(res, 1)?.diedAtNight;
       if (Number(got) !== n) rows.push("nightCount=" + n + " ⇒ diedAtNight=" + got);
     }
     expect(
@@ -137,7 +137,7 @@ describe("L5 · ⭐ 跨角色契约：夜间击杀落库四件套（isDead / mar
         targets: [d.target],
         meta: { abilityEffective: false },
       });
-      const victim = after(res, d.target);
+      const victim = seatAfter(res, d.target);
       if (victim?.isDead === true) leaked.push(d.id + ": 仍置 isDead");
       if (victim?.markedForDeath === true) leaked.push(d.id + ": 仍置 markedForDeath");
       if (victim?.diedAtNight !== undefined) leaked.push(d.id + ": 仍写 diedAtNight");
@@ -167,7 +167,7 @@ describe("L5 · ⭐ 跨角色契约：夜间击杀落库四件套（isDead / mar
         phase: "night",
         targets: [d.target],
       });
-      const victim = after(res, d.target);
+      const victim = seatAfter(res, d.target);
       const snapV: any = res?.snapshot;
       if (victim?.executedToday === true) polluted.push(d.id + ": 夜里写了 executedToday");
       if (victim?.diedOnDay !== undefined) polluted.push(d.id + ": 夜里写了 diedOnDay");
