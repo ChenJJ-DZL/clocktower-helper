@@ -25,7 +25,12 @@ const preCheckAlive = async (
   const isTrulyDead =
     (selfSeat as any)?.isZombuulTrulyDead === true ||
     (selfSeat as any)?.zombuulTrulyDead === true;
-  if (!selfSeat || (isTrulyDead && selfSeat.isDead)) {
+  if (
+    !selfSeat ||
+    (isTrulyDead &&
+      selfSeat.isDead &&
+      (selfSeat as any).hasAbilityEvenDead !== true)
+  ) {
     return {
       ...context,
       aborted: true,

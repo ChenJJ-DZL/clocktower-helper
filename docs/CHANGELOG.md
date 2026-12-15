@@ -1,5 +1,28 @@
 # 更新日志
 
+## W12.15.226 — 新版报告（W12.11.126）缺陷修复批次一（2026-12-15）
+
+> 依据《Role Testing Full Report W12.11.126》第 7–8 章 P0–P3：修 P0/P1 主干缺陷 + 可闭合 P2，并新增跨角色回归契约。
+
+### 一、P0 / P1 规则与管道
+1. **戏法师白天入口**：新增 `ConjurerGuessModal`（非旅行者含死者可标恶魔/爪牙、互斥、可取消），`useDayActions` 专用分支 + 确认时走 `dayAbilityBridge`，`GameConsole` 显示「使用 戏法师」；新增胜因 `CONJURER_GUESS_CORRECT`（`winReasonCodes` + `checkGameEnd` + `ruleAtoms` + `winReasonMatrix` 正反例），移除对应过期 waiver。
+2. **集骨者赐福（hasAbilityEvenDead）全角色放行**：`commonPreCheckAlive` 统一走 `utils/seatDisabled`（computeIsPoisoned 全 8 种表示 + 旧布尔 + 身份醉酒），回写 `isAbilityActive` 兼容旧字段，并保留外部注入的 `abilityEffective=false` 不被翻真；73 个 `*.ability.ts` 简单/复合 preCheck 迁移至公共前置（保留各自业务条件与中止原因）；新增 `has_ability_even_dead_pipeline.test.ts` 跨全部注册能力验证。
+3. **涡流 / 毒醉读取分叉**：`king` 受干扰输出严格错位的虚假存活角色（不泄漏真值）；`villager` 同时消费 `abilityEffective`；`ranger` 加入 NON_INFO 镇民白名单且门控移入 calculate（先经 priority middleware）；`acrobat` 目标毒醉改走 `isSeatDisabled`；`dreamer/lloam` 经公共 preCheck 修正 legacy `isPoisoned` 识别。
+4. **主动效果毒醉门控**：`legion`、`fearmonger`、`leech`、`harpy`、`psychopath`、`half_ogre`、`golem` 在 `abilityEffective=false` 时不落地效果（含 leech 新增 `commonPreCheckAlive`）；`createSettlementPostProcess` 对受干扰统一输出「未产生效果」；`fang_gu`、`vortox`、`gambler` 的日志/展示改「受干扰，未造成死亡」，不再误报击杀。
+5. **窃贼正身**：重写 `thief.ability.ts` 为官方「选择除自己外一名玩家：明天其投票算作负数（−1 票）」，落 `snapshot.thiefTarget` / 负票 displayInfo，日志不再出现 `[object Object]`。
+6. **哲学家目标数冲突**：`src/roles/townsfolk/philosopher.ts` 的 `night.target.count` 由 1~1 收敛为 0~0（选角色交 `requiresRoleSelection` 选角器），同步修正 `hm_l3_ui` 真值表与 `TL_DEVIATION`。
+
+### 二、P2 / P3 数据与台账
+1. **9 个占位符角色补全官方文案**：`half_ogre`、`banshee`、`villager`、`princess`、`priestess`、`knight`、`steward`、`conjurer`、`pilgrim` 的 `ability` / `fullDescription` 改为官方能力原文与要点（占位符清零）。
+2. **博学者文案**：`savant.ability.ts` 中「贤者」统一更正为「博学者」。
+3. **规则一致性台账**：移除已失效的 `conjurer` 判胜 waiver；人审登记 `kazali` / `lord_of_typhon` 的 `ability.atom.target.count`（min0=说书人统一空刀兜底，max1 已对齐官方）；刷新 `baseline.json`：P0=0 · P1=0 · **P2=0** · INFO=46 · waived=21，棘轮归零后重新入基线。
+4. **已核实（非缺陷）**：`king` 的「恶魔知道你是国王」已由 `nightInfoAdapter::demon_info` 写入说书人 `storytellerNote`（原报告卡片沿用旧结论）。
+
+### 三、验证与回归
+- 新增 `w1215_new_report_fix_contract.test.ts`（9 条：国王/村夫/杂技演员/巡山人/筑梦师涡流毒醉、8 个毒醉门控/受干扰文案、窃贼、哲学家）与 `has_ability_even_dead_pipeline.test.ts`（2 条跨全部注册能力）。
+- `npx tsc --noEmit` 0 错；`npx vitest run` 全量复跑见发布记录。
+- 未纳入本批（留待下一批）：98 个能力文件裸 `seat.isDead` 机械收敛、Biome 1260 条规范债、`plague_doctor` 说书人代使爪牙能力 UI 入口、`high_priestess` 重复注册清理。
+
 ## W12.15.126 — 任务 1 核验缺口补做闭环（2026-12-15）
 
 > 针对《Role Testing Full Report W12.11.126》§1.3 任务 1 核验结论列出的未完成项，把原报告声称「100% 完成」但实际未落地的部分补为真闭环。

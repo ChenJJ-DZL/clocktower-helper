@@ -43,20 +43,27 @@ const calculateAttackResult = async (
     // 判断目标阵营（考虑失足效果的逻辑在更高层处理）
     const isTargetEvil = isSeatEvil(targetSeat);
 
-    // 计算结果
-    const shouldKill = !isTargetEvil;
+    const effective = context.meta.abilityEffective !== false;
+    // 计算结果（受干扰时绝不造成死亡）
+    const shouldKill = !isTargetEvil && effective;
 
     return {
       ...context,
       meta: {
         ...context.meta,
+        isCorrupted: !effective,
         targetId,
         isTargetEvil,
         shouldKill,
         // 🔴 pairwise 穷尽修复（2026-10-08）：shouldKill 需同时在 abilityResult 里
         //   （I11 效果语义落地的豁免判据读 meta.abilityResult?.shouldKill——
         //    此前只写 meta 顶层 ⇒ 「目标邪恶不杀」的合法空转被误判为违规）
-        abilityResult: { targetId, isTargetEvil, shouldKill },
+        abilityResult: {
+          targetId,
+          isTargetEvil,
+          shouldKill,
+          blockedByDrunkOrPoison: !effective,
+        },
       },
     };
   }

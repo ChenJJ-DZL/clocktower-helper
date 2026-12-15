@@ -24,15 +24,20 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat) return { ...ctx, aborted: true, abortReason: "找不到座位" };
-  if (seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+  if (!seat) return { ...aliveCtx, aborted: true, abortReason: "找不到座位" };
+  return aliveCtx;
 };
 
 const calculate = async (
@@ -43,6 +48,7 @@ const calculate = async (
    * ⚠️ 用 `deadCount >= aliveCount`（≥，不是 >）。
    * 🔒 判据走 seatAlive 的 SST（`isSeatAlive`）语义：`isDead !== true` 即存活。
    */
+  const effective = ctx.meta.abilityEffective !== false;
   const seats: any[] = ctx.snapshot.seats ?? [];
   const deadCount = seats.filter((s) => s.isDead === true).length;
   const aliveSeats = seats.filter((s) => s.isDead !== true);
@@ -69,21 +75,38 @@ const calculate = async (
   const designated =
     ctx.storytellerInput?.selectedSeatId ?? aliveSeats[0]?.id ?? null;
   const targetSeat = seats.find((s) => s.id === designated) ?? null;
+  const trueRoleName = targetSeat?.role?.name ?? null;
+  // 受干扰（中毒/醉酒/涡流）：不得输出真值。从其它存活座位中取一个
+  // 阵营/角色名不同的来源，确保玩家看到的信息与真实目标角色严格不同。
+  let fakeRoleName: string | null = null;
+  if (!effective) {
+    const altSeat = aliveSeats.find(
+      (s: any) => s.id !== designated && s.role?.name && s.role.name !== trueRoleName
+    );
+    fakeRoleName = altSeat?.role?.name ?? "未知角色";
+    if (fakeRoleName === trueRoleName) fakeRoleName = "未知角色";
+  }
+  const releasedRoleName = effective ? trueRoleName : fakeRoleName;
 
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
         triggered: true,
         deadCount,
         aliveCount,
-        targetSeatId: targetSeat?.id ?? null,
-        targetRoleName: targetSeat?.role?.name ?? null,
+        isCorrupted: !effective,
+        targetSeatId: effective ? (targetSeat?.id ?? null) : null,
+        targetRoleName: releasedRoleName,
+        trueTargetSeatId: targetSeat?.id ?? null,
+        trueTargetRoleName: trueRoleName,
       },
       displayInfo: {
-        seatId: targetSeat?.id ?? null,
-        roleName: targetSeat?.role?.name ?? null,
+        seatId: effective ? (targetSeat?.id ?? null) : null,
+        roleName: releasedRoleName,
+        isCorrupted: !effective,
       },
     },
   };

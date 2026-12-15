@@ -12,30 +12,34 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // 前置校验：死亡玩家不能发动能力；已使用过能力的不能再次发动
 const preCheckAliveAndUnused = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) {
+  if (!seat) {
     return {
-      ...ctx,
+      ...aliveCtx,
       aborted: true,
       abortReason: "侍臣已死亡，无法使用能力",
     };
   }
   if ((ctx.snapshot as any).courtierUsed || (seat as any).hasUsedAbility) {
     return {
-      ...ctx,
+      ...aliveCtx,
       aborted: true,
       abortReason: "侍臣已使用过能力，无法再次使用",
     };
   }
-  return ctx;
+  return aliveCtx;
 };
 
 const calculate = async (

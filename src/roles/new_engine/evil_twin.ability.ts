@@ -13,23 +13,29 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
   // 🔧 修复：死亡玩家不得发动能力（I3 不变式）。原实现死亡时直接返回 ctx → 不中止。
-  if (!seat || seat.isDead) {
-    return { ...ctx, aborted: true, abortReason: "邪恶双子已死亡" };
+  if (!seat) {
+    return { ...aliveCtx, aborted: true, abortReason: "邪恶双子已死亡" };
   }
   if (
     ctx.snapshot?.gamePhase === "night" ||
     (ctx.snapshot?.nightCount ?? 1) > 1
   ) {
-    return { ...ctx, aborted: true, abortReason: "镜像双子仅在首个夜晚互知" };
+    return { ...aliveCtx, aborted: true, abortReason: "镜像双子仅在首个夜晚互知" };
   }
-  return ctx;
+  return aliveCtx;
 };
 
 const calculate = async (

@@ -13,15 +13,21 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 import { canScapegoatSubstitute } from "../../utils/expansionMechanics";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const scapegoatSeat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!scapegoatSeat || scapegoatSeat.isDead) {
-    return { ...ctx, aborted: true, abortReason: "替罪羊已死亡" };
+  if (!scapegoatSeat) {
+    return { ...aliveCtx, aborted: true, abortReason: "替罪羊已死亡" };
   }
 
   // 检查原被处决者
@@ -32,15 +38,15 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
 
   const nominatedSeat = ctx.snapshot.seats.find((s: any) => s.id === nominatedSeatId);
   if (!nominatedSeat) {
-    return { ...ctx, aborted: true, abortReason: "未找到被处决玩家" };
+    return { ...aliveCtx, aborted: true, abortReason: "未找到被处决玩家" };
   }
 
   // 必须是同阵营（考虑伪装）
   if (!canScapegoatSubstitute(scapegoatSeat, nominatedSeat)) {
-    return { ...ctx, aborted: true, abortReason: "被处决玩家与替罪羊不同阵营" };
+    return { ...aliveCtx, aborted: true, abortReason: "被处决玩家与替罪羊不同阵营" };
   }
 
-  return ctx;
+  return aliveCtx;
 };
 
 const calculate = async (

@@ -17,35 +17,14 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // 前置校验：检查是否存活、是否醉酒/中毒
 const preCheckAliveAndStatus = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
-
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
-
-  const isDrunk = (seat.statusEffects ?? []).some(
-    (e: any) => e.type === "drunk"
-  );
-  const isPoisoned = (seat.statusEffects ?? []).some(
-    (e: any) => e.type === "poisoned"
-  );
-
-  return {
-    ...context,
-    meta: {
-      ...context.meta,
-      isDrunk,
-      isPoisoned,
-      isAbilityActive: !(isDrunk || isPoisoned),
-    },
-  };
+  return commonPreCheckAlive(context);
 };
 
 /**

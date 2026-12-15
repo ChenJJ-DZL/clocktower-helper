@@ -18,6 +18,7 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
@@ -45,14 +46,7 @@ interface PlayerLookup {
 const preCheckAlive = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat = snapshot.seats.find((s: any) => s.id === actionNode.seatId);
-
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "利兹已死亡，技能失效" };
-  }
-
-  return context;
+  return commonPreCheckAlive(context);
 };
 
 // ─── 辅助函数 ────────────────────────────────────────────────────────

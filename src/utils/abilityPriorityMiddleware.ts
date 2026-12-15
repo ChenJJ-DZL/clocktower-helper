@@ -67,6 +67,7 @@ export const abilityPriorityCalculation = async (
     "fool",
     "snake_charmer",
     "huntsman",
+    "ranger",
     "preacher",
     "poppy_grower",
     "farmer",

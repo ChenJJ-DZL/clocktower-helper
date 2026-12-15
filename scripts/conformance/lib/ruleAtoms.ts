@@ -378,6 +378,7 @@ export const ROLE_WIN_CODES = {
   damsel: ["DAMSEL_GUESSED"],
   atheist: ["ATHEIST_STORYTELLER_EXECUTED"],
   cult_leader: ["CULT_LEADER_GOOD_WIN", "CULT_LEADER_EVIL_WIN"],
+  conjurer: ["CONJURER_GUESS_CORRECT"],
   mastermind: ["MASTERMIND_EXTRA_DAY_NO_EXECUTION"],
   // ── 邪恶阵营胜负能力 ──
   evil_twin: ["GOOD_TWIN_EXECUTED"],

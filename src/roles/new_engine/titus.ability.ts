@@ -12,6 +12,7 @@ import { isSeatEvil } from "../../utils/seatAlignment";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
@@ -41,25 +42,28 @@ interface PlayerLookup {
 const preCheckAlive = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(context);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s: any) => s.id === actionNode.seatId);
 
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "提图斯已死亡，技能失效" };
+  if (!seat) {
+    return { ...aliveCtx, aborted: true, abortReason: "提图斯已死亡，技能失效" };
   }
 
   // 🔴 effect_gate_contract（2026-10-08）：kill 类能力必须消费全局门控——
   //    提图斯醉酒/中毒时处决失效（官方通用规则：醉酒/中毒能力失效）
-  const effective = context.meta.abilityEffective ?? true;
+  const effective = aliveCtx.meta.abilityEffective ?? true;
   if (!effective) {
     return {
-      ...context,
+      ...aliveCtx,
       aborted: true,
       abortReason: "提图斯醉酒或中毒，处决失效",
     };
   }
 
-  return context;
+  return aliveCtx;
 };
 
 // ─── 计算中间件 ───────────────────────────────────────────────────────

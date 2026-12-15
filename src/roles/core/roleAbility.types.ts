@@ -10,10 +10,17 @@ import type {
   PreCheckMiddleware,
   StateUpdateMiddleware,
 } from "../../utils/middlewareTypes";
+import { isSeatDrunk, isSeatPoisoned } from "../../utils/seatDisabled";
 
 /**
- * 通用前置校验中间件：仅检查是否存活，不阻止醉酒/中毒玩家触发能力
- * 官方规则：醉酒/中毒仅影响能力结果，不影响触发时机和能力消耗
+ * 通用前置校验中间件：仅检查是否存活（含集骨者赐福 hasAbilityEvenDead），
+ * 不阻止醉酒/中毒玩家触发能力。
+ * 官方规则：醉酒/中毒仅影响能力结果，不影响触发时机和能力消耗。
+ *
+ * 毒醉判定统一走 `utils/seatDisabled`（computeIsPoisoned 认全部 8 种表示 +
+ * 布尔位 isDrunk/isPoisoned + 中文 statusDetails + 身份本质醉酒），
+ * 避免各角色自写 `statusEffects.some(...)` 的分叉；同时回写旧字段
+ * `isAbilityActive`（大量旧能力 calculate 仍消费该键）。
  */
 export const commonPreCheckAlive = async (
   context: MiddlewareContext
@@ -27,9 +34,19 @@ export const commonPreCheckAlive = async (
     return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
   }
 
-  const effects = seat.statusEffects ?? [];
-  const isDrunk = effects.some((e: any) => e.type === "drunk");
-  const isPoisoned = effects.some((e: any) => e.type === "poisoned");
+  const fallbackEffects =
+    (snapshot as any).statusEffects?.[seat!.id] ?? [];
+  const effects =
+    seat!.statusEffects && seat!.statusEffects.length > 0
+      ? seat!.statusEffects
+      : fallbackEffects;
+  const seatForCheck = { ...(seat as any), statusEffects: effects };
+  const isDrunk = isSeatDrunk(seatForCheck);
+  const isPoisoned = isSeatPoisoned(seatForCheck, snapshot.seats as any);
+  const incomingInactive =
+    context.meta.abilityEffective === false ||
+    context.meta.isAbilityActive === false;
+  const abilityEffective = !(isDrunk || isPoisoned) && !incomingInactive;
 
   return {
     ...context,
@@ -37,8 +54,9 @@ export const commonPreCheckAlive = async (
       ...context.meta,
       isDrunk,
       isPoisoned,
+      isAbilityActive: abilityEffective,
       // 能力是否有效（false表示醉酒/中毒，效果需要被干扰）
-      abilityEffective: !(isDrunk || isPoisoned),
+      abilityEffective,
     },
   };
 };

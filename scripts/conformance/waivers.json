@@ -135,11 +135,18 @@
       "date": "2026-12-11"
     },
     {
-      "check": "ability.atom.win.reason_code",
-      "roleId": "conjurer",
-      "reason": "戏法师为自定义角色（未用于任何内置剧本，scripts: []）；官方文本的猜测获胜语义尚未在项目实现（判胜注册表无对应 reasonCode）。登记为已知缺口，待实现该角色能力时按 winReasonCodes 契约补 code+evidence+正反例。",
+      "check": "ability.atom.target.count",
+      "roleId": "kazali",
+      "reason": "官方「每个夜晚*，你要选择一名玩家：他死亡」目标上限 1 已对齐；实现 min=0 是为与全引擎恶魔统一保留说书人空刀/无合法目标兜底（kills 统一在 calculate 判 targetId；不产生越权击杀）。人审裁定按引擎统一口径保留，不改变判胜与击杀语义。",
       "owner": "Lead",
-      "date": "2026-11-01"
+      "date": "2026-12-15"
+    },
+    {
+      "check": "ability.atom.target.count",
+      "roleId": "lord_of_typhon",
+      "reason": "官方「每个夜晚*，你要选择一名玩家：他死亡」目标上限 1 已对齐；实现 min=0 是为与全引擎恶魔统一保留说书人空刀/无合法目标兜底（与 kazali 同口径），不改变判胜与击杀语义。",
+      "owner": "Lead",
+      "date": "2026-12-15"
     }
   ]
 }

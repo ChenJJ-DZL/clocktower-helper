@@ -17,24 +17,28 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // 前置校验：检查是否存活，是否为恶魔
 const preCheckAlive = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(context);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
 
-  if (!seat || seat.isDead || seat.role.type !== "demon") {
+  if (!seat || seat.role?.type !== "demon") {
     return {
-      ...context,
+      ...aliveCtx,
       aborted: true,
       abortReason: "珀已死亡或不是恶魔，技能失效",
     };
   }
 
-  return context;
+  return aliveCtx;
 };
 
 /**

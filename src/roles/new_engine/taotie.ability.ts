@@ -22,6 +22,7 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // ─── 前置校验中间件 ────────────────────────────────────────────────────
@@ -29,16 +30,19 @@ import {
 const preCheckAlive = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) {
-    return { ...ctx, aborted: true, abortReason: "饕餮已死亡，技能失效" };
+  if (!seat) {
+    return { ...aliveCtx, aborted: true, abortReason: "饕餮已死亡，技能失效" };
   }
   if ((ctx.snapshot.nightCount ?? 1) === 1) {
-    return { ...ctx, aborted: true, abortReason: "首夜，饕餮不行动" };
+    return { ...aliveCtx, aborted: true, abortReason: "首夜，饕餮不行动" };
   }
-  return ctx;
+  return aliveCtx;
 };
 
 // ─── 计算中间件 ─────────────────────────────────────────────────────────

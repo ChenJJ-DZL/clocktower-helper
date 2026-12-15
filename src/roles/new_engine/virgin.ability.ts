@@ -53,6 +53,7 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
@@ -83,18 +84,21 @@ interface PlayerLookup {
 const preCheckAliveAndUnused = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(context);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const { snapshot, actionNode } = context;
   const seat: PlayerLookup | undefined = snapshot.seats.find(
     (s: any) => s.id === actionNode.seatId
   );
 
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
+  if (!seat) {
+    return { ...aliveCtx, aborted: true, abortReason: "玩家已死亡，技能失效" };
   }
 
   if (seat.abilityUsed) {
     return {
-      ...context,
+      ...aliveCtx,
       aborted: true,
       abortReason: "贞洁者技能已使用过，无法再次触发",
     };
@@ -111,9 +115,9 @@ const preCheckAliveAndUnused = async (
       : undefined;
 
   return {
-    ...context,
+    ...aliveCtx,
     meta: {
-      ...context.meta,
+      ...aliveCtx.meta,
       isDrunk,
       isPoisoned,
       isAbilityActive: !(isDrunk || isPoisoned),

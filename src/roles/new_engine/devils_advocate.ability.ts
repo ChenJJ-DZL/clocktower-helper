@@ -7,16 +7,12 @@
 import { createSettlementPostProcess } from "../../utils/abilitySettlement";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
 
 const preCheckAlive = async (context: any) => {
-  const { snapshot, actionNode } = context;
-  const seat = snapshot.seats.find((s: any) => s.id === actionNode.seatId);
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
-  return context;
+  return commonPreCheckAlive(context);
 };
 
 const calculate = async (context: any) => {

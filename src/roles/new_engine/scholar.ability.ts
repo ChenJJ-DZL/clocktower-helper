@@ -3,12 +3,11 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 const pc = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const s = ctx.snapshot.seats.find((s: any) => s.id === ctx.actionNode.seatId);
-  if (!s || s.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+  return commonPreCheckAlive(ctx);
 };
 const calc = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const t = ctx.targetIds?.[0] ?? null;

@@ -15,6 +15,7 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 /**
@@ -41,28 +42,7 @@ export function pickFakeDeadEvilCount(
 const preCheckAliveAndStatus = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
-
-  if (seat?.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
-
-  const effects = seat.statusEffects ?? snapshot.statusEffects?.[seat.id] ?? [];
-  const isDrunk =
-    effects.some((e: any) => e.type === "drunk") || seat.isDrunk === true;
-  const isPoisoned =
-    effects.some((e: any) => e.type === "poisoned") || seat.isPoisoned === true;
-
-  return {
-    ...context,
-    meta: {
-      ...context.meta,
-      isDrunk,
-      isPoisoned,
-      isAbilityActive: !(isDrunk || isPoisoned),
-    },
-  };
+  return commonPreCheckAlive(context);
 };
 
 // 计算结果：统计死亡的邪恶玩家数量

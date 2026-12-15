@@ -17,29 +17,14 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 import { MARIONETTE_NO_WAKE_NOTE } from "../../utils/roleFlags";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-
-  const effects =
-    seat.statusEffects ?? ctx.snapshot.statusEffects?.[seat.id] ?? [];
-  const isDrunk = effects.some((e: any) => e.type === "drunk");
-  const isPoisoned = effects.some((e: any) => e.type === "poisoned");
-
-  return {
-    ...ctx,
-    meta: {
-      ...ctx.meta,
-      isDrunk,
-      isPoisoned,
-      abilityEffective: !(isDrunk || isPoisoned),
-    },
-  };
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (

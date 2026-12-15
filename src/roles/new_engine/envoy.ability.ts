@@ -10,17 +10,23 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat) return { ...aliveCtx, aborted: true, abortReason: "已死亡" };
   // 检查是否已使用
   const used = (ctx.snapshot as any)._abilityResults?.envoy?.used ?? false;
-  if (used) return { ...ctx, aborted: true, abortReason: "能力已使用" };
-  return ctx;
+  if (used) return { ...aliveCtx, aborted: true, abortReason: "能力已使用" };
+  return aliveCtx;
 };
 
 const calculate = async (

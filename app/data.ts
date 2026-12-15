@@ -1452,8 +1452,8 @@ export const roles: Role[] = [
     name: "半兽人",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "每个夜晚*，你要选择一名存活玩家：如果他是善良的，他死亡，并且当晚恶魔不会造成死亡。",
+    fullDescription: "会有一名善良玩家始终被当作邪恶阵营。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%8A%E5%85%BD%E4%BA%BA",
@@ -1463,8 +1463,8 @@ export const roles: Role[] = [
     name: "报丧女妖",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "如果恶魔杀死了你，所有玩家都会得知此事。从现在开始，你每天可以发起两次提名，每次投票时可以投两票。",
+    fullDescription: "报丧女妖被恶魔杀死后，所有玩家得知此事，且其每天可发起两次提名、每次投票投两票。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8A%A5%E4%B8%A7%E5%A5%B3%E5%A6%96",
@@ -1474,8 +1474,8 @@ export const roles: Role[] = [
     name: "村夫",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "每个夜晚，你要选择一名玩家：你会得知他的阵营。[+0~2村夫，复数村夫中有一人醉酒]",
+    fullDescription: "村夫复数的场合其中一人会醉酒；每个夜晚选择一名玩家得知其阵营。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9D%91%E5%A4%AB",
@@ -1485,8 +1485,8 @@ export const roles: Role[] = [
     name: "公主",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "在你的首个白天，如果你提名并处决了一名玩家，当晚恶魔不会造成死亡。",
+    fullDescription: "首个白天公主提名并处决了一名玩家时，当晚恶魔不会造成死亡。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%AC%E4%B8%BB",
@@ -1496,8 +1496,8 @@ export const roles: Role[] = [
     name: "女祭司",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "每个夜晚，你会得知一名说书人认为你最应该与其交流的玩家。",
+    fullDescription: "女祭司每夜得知一名说书人认为最值得交流的玩家。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B3%E7%A5%AD%E5%8F%B8",
@@ -1507,8 +1507,8 @@ export const roles: Role[] = [
     name: "骑士",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "在你的首个夜晚，你会得知两名非恶魔玩家。",
+    fullDescription: "骑士首夜得知两名非恶魔玩家。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%AA%91%E5%A3%AB",
@@ -1518,8 +1518,8 @@ export const roles: Role[] = [
     name: "事务官",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "在你的首个夜晚，你会得知一名善良玩家。",
+    fullDescription: "事务官首夜得知一名善良玩家。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BA%8B%E5%8A%A1%E5%AE%98",
@@ -1529,8 +1529,8 @@ export const roles: Role[] = [
     name: "戏法师",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "每个白天，你可以公开进行一次谁是爪牙，谁是恶魔的猜测。如果你猜对，善良阵营获胜。",
+    fullDescription: "戏法师每个白天可公开猜测全部恶魔与爪牙；一次性全部猜中则善良阵营获胜。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%88%8F%E6%B3%95%E5%B8%88",
@@ -1540,8 +1540,8 @@ export const roles: Role[] = [
     name: "修行者",
     type: "townsfolk",
 
-    ability: "【扩展镇民】详见官方角色说明。",
-    fullDescription: "",
+    ability: "在你的首个夜晚，你会得知距离最近的邪恶玩家位于你的顺时针还是逆时针方向。如果两侧的邪恶玩家与你距离相等，你得知的信息由说书人决定。",
+    fullDescription: "修行者首夜得知最近邪恶玩家位于顺时针还是逆时针方向；两侧距离相等时由说书人决定。",
     script: "扩展",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BF%AE%E8%A1%8C%E8%80%85",

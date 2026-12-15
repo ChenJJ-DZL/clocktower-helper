@@ -423,6 +423,23 @@ export function useGameFlow(): UseGameFlowResult {
           statusDetails: cleanedDetails,
         };
       }
+      // 戏法师：官方「每个白天」可公开猜测一次 ⇒ 新白天复位当日使用标记
+      if (
+        s.role?.id === "conjurer" ||
+        ((s.role?.id === "drunk" || s.role?.id === "marionette") &&
+          s.charadeRole?.id === "conjurer")
+      ) {
+        const cleanedDetails = (seatModified.statusDetails || []).filter(
+          (d) =>
+            typeof d !== "string" || !d.includes("conjurer 一次性能力已用")
+        );
+        seatModified = {
+          ...seatModified,
+          hasUsedDayAbility: false,
+          dayAbilityResult: undefined,
+          statusDetails: cleanedDetails,
+        };
+      }
       return seatModified;
     });
 

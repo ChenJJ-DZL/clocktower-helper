@@ -679,6 +679,35 @@ const CASES: Record<WinReasonCode, CodeCase> = {
         { cultLeaderUnanimousSeatId: 1 } // 差一点：异教领袖已死亡
       ),
   },
+  CONJURER_GUESS_CORRECT: {
+    label: "戏法师公开猜测命中全部恶魔与爪牙，善良获胜",
+    positive: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "conjurer"),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+        ],
+        "check_phase",
+        null,
+        { conjurerCorrectSeatId: 1 }
+      ),
+    negative: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "conjurer", { isPoisoned: true }),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+        ],
+        "check_phase",
+        null,
+        { conjurerCorrectSeatId: 1 } // 差一点：戏法师中毒时猜测无效
+      ),
+  },
 };
 
 describe("🏁 终局原因码覆盖矩阵（正例 + 近似反例）", () => {

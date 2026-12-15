@@ -50,9 +50,14 @@ export function createSettlementPostProcess(
     const prompt =
       options.buildPrompt?.(context) ??
       `唤醒${seatNo}号【${roleName}】，已选择目标：${targetLabel}。`;
-    const log =
-      options.buildLog?.(context) ??
-      `${roleName}发动能力：目标 ${targetLabel}。`;
+    const corrupted =
+      meta.abilityEffective === false ||
+      meta.isCorrupted === true ||
+      (meta.abilityResult as any)?.blockedByDrunkOrPoison === true;
+    const log = corrupted
+      ? `${roleName}处于受干扰（中毒/醉酒）状态，本次能力未产生效果。`
+      : (options.buildLog?.(context) ??
+        `${roleName}发动能力：目标 ${targetLabel}。`);
 
     return {
       ...context,
@@ -67,7 +72,7 @@ export function createSettlementPostProcess(
           targetIds,
           targetLabels: targetIds.map((t) => findLabel(context, t)),
           log,
-          isCorrupted: meta.isCorrupted ?? false,
+          isCorrupted: corrupted || (meta.isCorrupted ?? false),
         },
       },
     };

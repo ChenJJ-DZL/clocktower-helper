@@ -11,22 +11,28 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat) return { ...aliveCtx, aborted: true, abortReason: "已死亡" };
   // 三人局失去能力
   const aliveCount = ctx.snapshot.seats.filter((s: any) => !s.isDead).length;
   if (aliveCount <= 3)
     return {
-      ...ctx,
+      ...aliveCtx,
       aborted: true,
       abortReason: "仅剩3名存活玩家，女巫失去能力",
     };
-  return ctx;
+  return aliveCtx;
 };
 
 const calculate = async (

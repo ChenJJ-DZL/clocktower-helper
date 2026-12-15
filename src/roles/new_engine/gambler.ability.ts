@@ -212,6 +212,30 @@ export const gamblerAbility = createRoleAbility({
     async (context) => {
       const { meta } = context;
       const result = meta.abilityResult;
+      const corrupted =
+        meta.abilityEffective === false ||
+        meta.isCorrupted === true ||
+        result?.blockedByDrunkOrPoison === true;
+      if (corrupted) {
+        const safeLog =
+          "赌徒处于受干扰（中毒/醉酒）状态，猜测判定未生效（未死亡）。";
+        console.log(`[Gambler] ${safeLog}`);
+        return {
+          ...context,
+          meta: {
+            ...context.meta,
+            abilityLog: safeLog,
+            displayInfo: {
+              type: "gambler_info",
+              targetId: result.targetId,
+              guessedRole: result.guessedRole,
+              isGuessCorrect: false,
+              isCorrupted: true,
+              log: safeLog,
+            },
+          },
+        };
+      }
       const log = result.shouldDie
         ? `赌徒（${result.gamblerSeatId + 1}号）猜测${result.targetId + 1}号是【${result.guessedRoleName}】，实际是【${result.actualRole}】，猜错死亡！`
         : `赌徒（${result.gamblerSeatId + 1}号）猜测${result.targetId + 1}号是【${result.guessedRoleName}】，猜对了！`;

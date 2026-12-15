@@ -18,21 +18,34 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  // 🔴 pairwise 穷尽修复（2026-10-08）：此前纯透传 → 死亡的军团仍被唤醒执行
-  //   （I3 死亡玩家拦截违规）。对齐其他恶魔补存活拦截。
-  const seat = ctx.snapshot.seats.find((s: any) => s.id === ctx.actionNode.seatId);
-  if (!seat || seat.isDead) {
-    return { ...ctx, aborted: true, abortReason: "军团已死亡，技能失效" };
-  }
-  return ctx;
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const effective = ctx.meta.abilityEffective !== false;
+  if (!effective) {
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        isCorrupted: true,
+        abilityResult: {
+          killedPlayerId: null,
+          isBlocked: true,
+          blockedByDrunkOrPoison: true,
+          reason: "军团处于中毒/醉酒状态，今晚不产生击杀",
+        },
+      },
+    };
+  }
   const targetId = ctx.targetIds?.[0];
   if (targetId === undefined || targetId === null) {
     return {

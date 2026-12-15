@@ -165,8 +165,9 @@ const SPEC: Record<string, Row> = {
     script: "hm",
     main: 1,
     n: {
-      1: { guide: "plain", queued: true, tl: [1, 1] },
-      2: { guide: "plain", queued: true, tl: [1, 1] },
+      // 2026-12-15：legacy night.target.count 1~1 → 0~0（选角色而非座位，由选角器承载）
+      1: { guide: "plain", queued: true, tl: [0, 0] },
+      2: { guide: "plain", queued: true, tl: [0, 0] },
     },
   },
   artist: {
@@ -450,11 +451,8 @@ const TL_DEVIATION: Record<
     max: 0,
     why: "节点 0~0（说书人展示），targetConfig 却是 0~1（用 targetConfig 承载「展示哪一名」）⇒ P2",
   },
-  philosopher: {
-    min: 1,
-    max: 1,
-    why: "节点 1~1（夜间选一个角色以获得其能力），targetConfig 却是 0~0 ⇒ P2",
-  },
+  // ✅ 2026-12-15 已修：philosopher 的 legacy `night.target.count` 由 1~1 收敛为 0~0
+  //   （选的是「善良角色」不是座位，由 requiresRoleSelection 选角器承载），条目已删除。
   godfather: {
     min: 0,
     max: 0,

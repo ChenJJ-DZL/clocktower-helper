@@ -6,6 +6,7 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 import { getAliveNeighbors, isDrunkOrPoisoned, isGoodSeat } from "../../utils/bmrMechanics";
@@ -15,15 +16,18 @@ import { isBaristaCleared } from "../../utils/gameRules";
 const preCheckPassive = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(context);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "茶艺师已死亡" };
+  if (!seat) {
+    return { ...aliveCtx, aborted: true, abortReason: "茶艺师已死亡" };
   }
   if (!isBaristaCleared(seat) && isDrunkOrPoisoned(seat)) {
-    return { ...context, aborted: true, abortReason: "茶艺师醉酒或中毒" };
+    return { ...aliveCtx, aborted: true, abortReason: "茶艺师醉酒或中毒" };
   }
-  return context;
+  return aliveCtx;
 };
 
 // 计算结果：寻找存活邻居，若均为善良则保护

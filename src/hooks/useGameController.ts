@@ -1704,6 +1704,7 @@ export function useGameController() {
     registerVotes,
     handleDayAbilityTrigger,
     handleDayAbility,
+    handleConjurerGuess,
     handleViewDayAbilityResult,
   } = dayActions;
 
@@ -2615,6 +2616,7 @@ export function useGameController() {
       handleVirginGuideConfirm,
       handleDayAbilityTrigger,
       handleDayAbility,
+      handleConjurerGuess,
       handleContinueGame,
       registerVotes,
       confirmNightDeathReport,

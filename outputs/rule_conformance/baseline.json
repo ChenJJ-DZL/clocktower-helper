@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-15T08:08:58.068Z",
+  "generatedAt": "2026-12-15T12:38:37.470Z",
   "findings": [
     "INFO|ability.atom.setup.adjustment|atheist",
     "INFO|ability.atom.setup.adjustment|balloonist",
@@ -15,7 +15,8 @@
     "INFO|ability.atom.setup.adjustment|summoner",
     "INFO|ability.atom.setup.adjustment|vigormortis",
     "INFO|ability.atom.setup.adjustment|xaan",
-    "INFO|ability.atom.win.reason_code|conjurer",
+    "INFO|ability.atom.target.count|kazali",
+    "INFO|ability.atom.target.count|lord_of_typhon",
     "INFO|ability.atom.win.reason_code|heretic",
     "INFO|ability.atom.win.reason_code|politician",
     "INFO|impl.ability.missing|apprentice",
@@ -46,9 +47,7 @@
     "INFO|spec.type.mismatch_unused|acrobat",
     "INFO|spec.type.mismatch|scapegoat",
     "INFO|spec.type.variant_mismatch|saint_demon",
-    "INFO|spec.type.variant_mismatch|saint_townsfolk",
-    "P2|ability.atom.target.count|kazali",
-    "P2|ability.atom.target.count|lord_of_typhon"
+    "INFO|spec.type.variant_mismatch|saint_townsfolk"
   ],
   "metrics": {
     "officialRoles": 232,
@@ -68,7 +67,7 @@
     "otherNightAudited": 112,
     "rolesWithTestReference": 182,
     "rolesWithAbilityImpl": 166,
-    "semanticFindings": 18,
+    "semanticFindings": 17,
     "officialExamples": 438,
     "encodedExamples": 267,
     "mutationKilled": 23,
@@ -78,10 +77,10 @@
     "fuzzViolations": 0,
     "e2eAssertionRoles": 100,
     "e2eAssertions": 798,
-    "waivedFindings": 20,
+    "waivedFindings": 21,
     "findingsP0": 0,
     "findingsP1": 0,
-    "findingsP2": 2,
-    "findingsINFO": 45
+    "findingsP2": 0,
+    "findingsINFO": 46
   }
 }

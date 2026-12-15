@@ -5,10 +5,18 @@
  * 首夜你必须选择一名存活玩家。只有你寄生的玩家死亡后你才会死亡。
  */
 
+import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
+  commonPreCheckAlive,
   createRoleAbility,
 } from "../core/roleAbility.types";
+
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
+};
 
 export const leechAbility = createRoleAbility({
   roleId: "leech",
@@ -23,23 +31,35 @@ export const leechAbility = createRoleAbility({
   firstNightOnly: false,
   wakePromptId: "role.leech.wake",
   targetConfig: { min: 1, max: 1, allowSelf: false, allowDead: false },
-  preCheck: [],
+  preCheck: [preCheck],
   calculate: [
     async (ctx) => {
       const { targetIds } = ctx;
       const targetId = targetIds?.[0];
       if (targetId === undefined)
         return { ...ctx, aborted: true, abortReason: "未选择宿主" };
+      const effective = ctx.meta.abilityEffective !== false;
       return {
         ...ctx,
-        meta: { ...ctx.meta, abilityResult: { hostId: targetId } },
+        meta: {
+          ...ctx.meta,
+          isCorrupted: !effective,
+          abilityResult: {
+            hostId: effective ? targetId : undefined,
+            selectedHostId: targetId,
+            applied: effective,
+            blockedByDrunkOrPoison: !effective,
+          },
+        },
       };
     },
   ],
   stateUpdate: [
     async (ctx) => {
       const hostId = ctx.meta.abilityResult?.hostId;
-      if (hostId === undefined) return ctx;
+      if (hostId === undefined || ctx.meta.abilityResult?.applied === false) {
+        return ctx;
+      }
       return {
         ...ctx,
         snapshot: {
@@ -66,7 +86,11 @@ export const leechAbility = createRoleAbility({
   postProcess: [
     async (ctx) => {
       const hostId = ctx.meta.abilityResult?.hostId;
-      if (hostId !== undefined) console.log(`[Leech] 宿主: ${hostId + 1}号`);
+      if (ctx.meta.abilityResult?.blockedByDrunkOrPoison) {
+        console.log("[Leech] 处于中毒/醉酒状态，寄生未生效");
+      } else if (hostId !== undefined) {
+        console.log(`[Leech] 宿主: ${hostId + 1}号`);
+      }
       return ctx;
     },
   ],

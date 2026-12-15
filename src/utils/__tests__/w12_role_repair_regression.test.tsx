@@ -15,9 +15,10 @@
  *   8. 扩展角色（Villager / Conjurer / Summoner / Widow / Lord of Typhon / Kazali /
  *      Missionary / Tinker / Riot）行为与死亡/中毒门控一致。
  */
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { roles, scripts } from "../../../app/data";
+import { ConjurerGuessModal } from "../../components/modals/ConjurerGuessModal";
 import { GameConsole } from "../../components/game/console/GameConsole";
 import { ENGINE_CONFIG } from "../../hooks/useNightEngine";
 import { getRoleDefinition } from "../../roles";
@@ -712,5 +713,55 @@ describe("W12 修复回归 · 控制台日间入口 + 扩展角色门控与结�
     expect(incBtn).not.toBeNull();
     incBtn?.click();
     expect(spoken).toBe(1);
+  });
+
+  it("戏法师白天入口：控制台渲染「使用 戏法师」，猜测面板收集恶魔/爪牙分类", () => {
+    const seats = [
+      mkSeat(0, "conjurer"),
+      mkSeat(1, "chef"),
+      mkSeat(2, "poisoner"),
+      mkSeat(3, "imp"),
+    ];
+    render(
+      <GameConsole
+        gamePhase={"day" as any}
+        nightCount={2}
+        seats={seats as any}
+        handleDayAbility={() => {}}
+      />
+    );
+    const btns = Array.from(
+      document.querySelectorAll('[data-testid="start-day-ability-button"]')
+    ).map((b) => (b.textContent ?? "").trim());
+    expect(btns).toContain("使用 戏法师");
+
+    cleanup();
+    let got: { demon: number[]; minion: number[] } | null = null;
+    render(
+      <ConjurerGuessModal
+        seatId={0}
+        seats={seats as any}
+        onConfirm={(demon, minion) => {
+          got = { demon, minion };
+        }}
+        onCancel={() => {}}
+      />
+    );
+    fireEvent.click(
+      document.querySelector(
+        '[data-testid="conjurer-demon-3"]'
+      ) as HTMLButtonElement
+    );
+    fireEvent.click(
+      document.querySelector(
+        '[data-testid="conjurer-minion-2"]'
+      ) as HTMLButtonElement
+    );
+    fireEvent.click(
+      document.querySelector(
+        '[data-testid="conjurer-guess-confirm"]'
+      ) as HTMLButtonElement
+    );
+    expect(got).toEqual({ demon: [3], minion: [2] });
   });
 });

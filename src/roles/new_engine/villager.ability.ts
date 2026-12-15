@@ -8,25 +8,20 @@ import { isSeatAlive } from "../../utils/seatAlive";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // 前置校验：检查是否存活、是否醉酒
 const preCheckAliveAndStatus = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
+  const aliveCtx = await commonPreCheckAlive(context);
+  if (aliveCtx.aborted) return aliveCtx;
+  const { snapshot, actionNode } = aliveCtx;
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
 
-  if (!isSeatAlive(seat)) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
-
-  const isDrunk = (seat.statusEffects ?? []).some(
-    (e: any) => e.type === "drunk"
-  );
-  const isPoisoned = (seat.statusEffects ?? []).some(
-    (e: any) => e.type === "poisoned"
-  );
+  const isDrunk = aliveCtx.meta.isDrunk === true;
+  const isPoisoned = aliveCtx.meta.isPoisoned === true;
 
   // 村夫的特殊醉酒机制：如果有多个村夫，其中一个会醉酒
   const villagerCount = snapshot.seats.filter(
@@ -41,13 +36,15 @@ const preCheckAliveAndStatus = async (
       )) ||
     false;
 
+  const effective = !(isDrunk || isPoisoned || isVillagerDrunk);
   return {
-    ...context,
+    ...aliveCtx,
     meta: {
-      ...context.meta,
+      ...aliveCtx.meta,
       isDrunk: isDrunk || isVillagerDrunk,
       isPoisoned,
-      isAbilityActive: !(isDrunk || isPoisoned || isVillagerDrunk),
+      isAbilityActive: effective,
+      abilityEffective: effective,
       villagerCount,
     },
   };
@@ -58,7 +55,8 @@ const calculateResult = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const { snapshot, meta, actionNode } = context;
-  const isAbilityActive = meta.isAbilityActive ?? true;
+  const isAbilityActive =
+    meta.abilityEffective !== false && meta.isAbilityActive !== false;
 
   // 获取目标玩家（由说书人选择或随机选择
   const targetSeatId =

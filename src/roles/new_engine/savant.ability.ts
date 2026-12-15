@@ -1,41 +1,19 @@
 /**
- * 贤者（Savant）新引擎技能实现
+ * 博学者（Savant）新引擎技能实现
  */
 
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // 前置校验：检查是否存活、是否醉酒/中毒
 const preCheckAliveAndStatus = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
-
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
-
-  // 兼容引擎快照的 statusEffects 与 React Seat 的 isDrunk/isPoisoned 布尔字段
-  const effectsList = seat.statusEffects ?? [];
-  const isDrunk =
-    effectsList.some((e: any) => e.type === "drunk") || seat.isDrunk === true;
-  const isPoisoned =
-    effectsList.some((e: any) => e.type === "poisoned") ||
-    seat.isPoisoned === true;
-
-  return {
-    ...context,
-    meta: {
-      ...context.meta,
-      isDrunk,
-      isPoisoned,
-      isAbilityActive: !(isDrunk || isPoisoned),
-    },
-  };
+  return commonPreCheckAlive(context);
 };
 
 // 计算结果：每天获得一个正确信息和一个错误信息
@@ -51,7 +29,7 @@ const calculateResult = async (
   //   → 涡流在场时学者仍拿到「一对一错」的真实配对，静默破坏涡流核心机制。
   //   官方（涡流）：「任何时候角色是镇民的玩家通过能力获取信息时，
   //                   他们会得知错误信息。**哪怕他们醉酒或中毒，信息也一定是错误的**。」
-  //   官方（贤者/学者）：正/误配对本就是「有真有假」，涡流下必须**两条都假**。
+  //   官方（博学者/学者）：正/误配对本就是「有真有假」，涡流下必须**两条都假**。
   const hasVortox =
     Boolean(
       snapshot.globalEffects?.vortoxWorld ??
@@ -138,8 +116,8 @@ export const savantAbility = createRoleAbility({
       // ⚠️ P0-6：有内容才组装文案；无内容时给「待说书人填写」的明确提示，
       //   **绝不**再输出 "正确信息 / 错误信息" 之类的占位词。
       const log = needsInput
-        ? `贤者今日信息待说书人填写（${isCorrupted ? "能力受干扰：两条均须为错误信息" : "需一条正确 + 一条错误"}）`
-        : `贤者获得信息：\n${
+        ? `博学者今日信息待说书人填写（${isCorrupted ? "能力受干扰：两条均须为错误信息" : "需一条正确 + 一条错误"}）`
+        : `博学者获得信息：\n${
             isCorrupted
               ? `错误信息1：${r.correct}\n错误信息2：${r.incorrect}`
               : `正确信息：${r.correct}\n错误信息：${r.incorrect}`

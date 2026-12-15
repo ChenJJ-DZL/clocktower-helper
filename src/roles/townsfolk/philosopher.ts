@@ -99,10 +99,15 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:152-0!canonical and tim
   night: {
     order: (isFirstNight) => (isFirstNight ? 12 : 15),
 
+    /**
+     * 🔴 目标数量统一为 0：哲学家选的是「善良角色」而非座位，
+     *   由夜间确认窗的选角器（`requiresRoleSelection`）承载；
+     *   旧的 min:1/max:1 会与选角器冲突并让确认窗误按座位目标校验。
+     */
     target: {
       count: {
-        min: 1,
-        max: 1,
+        min: 0,
+        max: 0,
       },
     },
 

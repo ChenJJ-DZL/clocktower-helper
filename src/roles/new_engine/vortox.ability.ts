@@ -11,18 +11,17 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 import {
   isImmuneToDemonKill,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (
@@ -192,8 +191,14 @@ const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
+  const corrupted =
+    ctx.meta.abilityEffective === false ||
+    ctx.meta.isCorrupted === true ||
+    r?.blockedByDrunkOrPoison === true;
   let log = "";
-  if (r?.mayorSaved && r?.substituteId != null) {
+  if (corrupted) {
+    log = "[Vortox] 涡流处于受干扰（中毒/醉酒）状态，今晚未造成死亡";
+  } else if (r?.mayorSaved && r?.substituteId != null) {
     log = `[Vortox] 涡流攻击了 ${r.targetId + 1} 号镇长，触发替死，由 ${r.substituteId + 1} 号替代死亡`;
   } else if (r?.killed) {
     log = `[Vortox] 涡流击杀了 ${r.targetId + 1} 号`;
@@ -222,7 +227,7 @@ const postProcess = async (
         type: "vortox_kill",
         targetId,
         targetLabel,
-        killed: Boolean(r?.killed),
+        killed: !corrupted && Boolean(r?.killed),
         blockedByProtection: Boolean(r?.blockedByProtection),
         blockedBySoldier: Boolean(r?.blockedBySoldier),
         mayorSaved: Boolean(r?.mayorSaved),

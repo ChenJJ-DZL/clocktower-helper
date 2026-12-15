@@ -9,14 +9,13 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (
@@ -25,6 +24,21 @@ const calculate = async (
   const targetIds = ctx.targetIds ?? ctx.actionNode.targetIds ?? [];
   if (targetIds.length < 2) {
     return { ...ctx, aborted: true, abortReason: "鹰身女妖目标不足2人" };
+  }
+  const effective = ctx.meta.abilityEffective !== false;
+  if (!effective) {
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        isCorrupted: true,
+        abilityResult: {
+          targetIds,
+          harpyActive: false,
+          blockedByDrunkOrPoison: true,
+        },
+      },
+    };
   }
   return {
     ...ctx,
@@ -36,7 +50,7 @@ const stateUpdate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
-  if (!r?.targetIds?.length) return ctx;
+  if (!r?.harpyActive || !r?.targetIds?.length) return ctx;
   return {
     ...ctx,
     snapshot: {
@@ -56,8 +70,9 @@ const postProcess = async (
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
   const ids = r?.targetIds ?? [];
-  const log =
-    ids.length >= 2
+  const log = r?.blockedByDrunkOrPoison
+    ? "[鹰身女妖] 处于中毒/醉酒状态，挑拨未生效"
+    : ids.length >= 2
       ? `[鹰身女妖] 挑拨 ${ids.map((id: number) => `${id + 1}号`).join("、")}`
       : "[鹰身女妖] 未行动";
   console.log(log);

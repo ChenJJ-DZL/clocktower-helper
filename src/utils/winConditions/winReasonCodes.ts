@@ -50,6 +50,8 @@ export interface WinEvidence {
   grandchildSeatId?: number | null;
   /** 异教领袖发起全体入教并达成一致时的座位 ID */
   cultLeaderSeatId?: number | null;
+  /** 戏法师公开猜测全部命中时的座位 ID */
+  conjurerSeatId?: number | null;
   /** 累计被处决的善良玩家数（利维坦口径） */
   goodExecutionsCount?: number;
   /** 当前夜数（涡流/利维坦/剧本级判据） */
@@ -84,7 +86,8 @@ export type WinReasonCode =
   | "ATHEIST_STORYTELLER_EXECUTED"
   | "GRANDMOTHER_GRANDCHILD_EXECUTED"
   | "CULT_LEADER_GOOD_WIN"
-  | "CULT_LEADER_EVIL_WIN";
+  | "CULT_LEADER_EVIL_WIN"
+  | "CONJURER_GUESS_CORRECT";
 
 export type WinSide = "Good" | "Evil";
 
@@ -218,6 +221,11 @@ export const WIN_REASON_META = {
     side: "Evil",
     rule: "异教领袖：白天提议全体入教且所有善良玩家同意，邪恶阵营的异教领袖方获胜。",
     requiredEvidence: ["cultLeaderSeatId", "trigger"],
+  },
+  CONJURER_GUESS_CORRECT: {
+    side: "Good",
+    rule: "戏法师：白天公开猜测谁是爪牙、谁是恶魔；若一次性猜中全部邪恶非旅行者（恶魔/爪牙），善良阵营获胜。",
+    requiredEvidence: ["conjurerSeatId", "trigger"],
   },
 } as const satisfies Record<
   WinReasonCode,

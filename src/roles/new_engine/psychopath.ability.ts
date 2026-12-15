@@ -10,27 +10,29 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const targetId = ctx.targetIds?.[0] ?? ctx.actionNode.targetIds?.[0] ?? null;
+  const effective = ctx.meta.abilityEffective !== false;
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
         targetId,
-        killed: targetId != null,
+        killed: targetId != null && effective,
+        blockedByDrunkOrPoison: !effective,
       },
     },
   };
@@ -78,9 +80,11 @@ const postProcess = async (
   const { meta, actionNode } = ctx;
   const r = meta.abilityResult as any;
 
-  const log = r?.killed
-    ? `[Psychopath] 精神病患者（${actionNode.seatId + 1}号）公开杀死了${r.targetId + 1}号`
-    : "[Psychopath] 未行动";
+  const log = r?.blockedByDrunkOrPoison
+    ? "[Psychopath] 处于中毒/醉酒状态，公开处刑未生效"
+    : r?.killed
+      ? `[Psychopath] 精神病患者（${actionNode.seatId + 1}号）公开杀死了${r.targetId + 1}号`
+      : "[Psychopath] 未行动";
 
   console.log(log);
 

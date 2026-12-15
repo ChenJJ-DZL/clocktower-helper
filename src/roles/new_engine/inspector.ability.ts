@@ -15,6 +15,7 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 import {
   createDeterministicRandom,
@@ -56,18 +57,23 @@ export function pickFakeGoodRoleId(
   return GOOD_ROLE_IDS[Math.floor(rng() * GOOD_ROLE_IDS.length)];
 }
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   // 存活校验
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat) return { ...aliveCtx, aborted: true, abortReason: "已死亡" };
 
   const snapshot = ctx.snapshot as any;
   // 已消耗（首次提名已结算过）→ 不再唤醒
   if (snapshot.inspectorUsed === true) {
     return {
-      ...ctx,
+      ...aliveCtx,
       aborted: true,
       abortReason: "已失去能力（首次提名已结算）",
     };
@@ -75,9 +81,9 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   // 当天未提名 → 不被唤醒
   const nomination = snapshot.inspectorNomination;
   if (!nomination || nomination.targetId == null) {
-    return { ...ctx, aborted: true, abortReason: "白天未发起提名，当晚不唤醒" };
+    return { ...aliveCtx, aborted: true, abortReason: "白天未发起提名，当晚不唤醒" };
   }
-  return ctx;
+  return aliveCtx;
 };
 
 const calculate = async (

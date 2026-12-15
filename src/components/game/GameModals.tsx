@@ -26,6 +26,7 @@ import { AttackBlockedModal } from "../modals/AttackBlockedModal";
 import { BarberSwapModal } from "../modals/BarberSwapModal";
 import { CerenovusMadnessModal } from "../modals/CerenovusMadnessModal";
 import { ConfirmChoiceModal } from "../modals/ConfirmChoiceModal";
+import { ConjurerGuessModal } from "../modals/ConjurerGuessModal";
 import { CourtierSelectRoleModal } from "../modals/CourtierSelectRoleModal";
 import { DamselGuessModal } from "../modals/DamselGuessModal";
 import { DayAbilityModal } from "../modals/DayAbilityModal";
@@ -224,6 +225,8 @@ export function GameModals() {
     currentModal?.type === "GAMBLER_JUDGE" ? currentModal.data : null;
   const jugglerJudgeModal =
     currentModal?.type === "JUGGLER_JUDGE" ? currentModal.data : null;
+  const conjurerGuessModal =
+    currentModal?.type === "CONJURER_GUESS" ? currentModal.data : null;
   const nightDeathReportModal =
     currentModal?.type === "NIGHT_DEATH_REPORT" ? currentModal.data : null;
   const hadesiaKillModal =
@@ -1341,6 +1344,21 @@ export function GameModals() {
             actions.setCurrentModal(null);
           }}
           onClose={() => actions.setCurrentModal(null)}
+        />
+      )}
+
+      {conjurerGuessModal && (
+        <ConjurerGuessModal
+          seatId={conjurerGuessModal.seatId}
+          seats={seats}
+          onConfirm={(demonIds, minionIds) => {
+            void actions.handleConjurerGuess?.(
+              conjurerGuessModal.seatId,
+              demonIds,
+              minionIds
+            );
+          }}
+          onCancel={() => actions.setCurrentModal(null)}
         />
       )}
 

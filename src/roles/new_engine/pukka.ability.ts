@@ -8,24 +8,14 @@ import type { GameStateSnapshot } from "../../utils/nightStateMachine";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // 前置校验：检查是否存活
 const preCheckAlive = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
-
-  if (!seat || seat.isDead) {
-    return {
-      ...context,
-      aborted: true,
-      abortReason: "普卡已死亡，技能失效",
-    };
-  }
-
-  return context;
+  return commonPreCheckAlive(context);
 };
 
 // 计算阶段：验证目标合法性

@@ -115,8 +115,8 @@ export const rangerAbility = createRoleAbility({
   firstNightOnly: false,
   wakePromptId: "role.ranger.wake",
   targetConfig: { min: 1, max: 1, allowSelf: false, allowDead: false },
-  preCheck: [commonPreCheckAlive, gate],
-  calculate: [calc],
+  preCheck: [commonPreCheckAlive],
+  calculate: [gate, calc],
   stateUpdate: [su],
   postProcess: [pp],
 });

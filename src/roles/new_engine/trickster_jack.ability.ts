@@ -18,6 +18,7 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 /**
@@ -34,12 +35,10 @@ export function pickSwapTargetId(
   return aliveOthers[Math.floor(rng() * aliveOthers.length)].id;
 }
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (

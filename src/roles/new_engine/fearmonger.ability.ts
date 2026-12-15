@@ -9,20 +9,34 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const targetId = ctx.targetIds?.[0] ?? ctx.actionNode.targetIds?.[0] ?? null;
+  const effective = ctx.meta.abilityEffective !== false;
+  if (!effective) {
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        isCorrupted: true,
+        abilityResult: {
+          targetId,
+          fearApplied: false,
+          blockedByDrunkOrPoison: true,
+        },
+      },
+    };
+  }
   return {
     ...ctx,
     meta: { ...ctx.meta, abilityResult: { targetId, fearApplied: true } },
@@ -33,7 +47,7 @@ const stateUpdate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
-  if (r?.targetId == null) return ctx;
+  if (!r?.fearApplied || r?.targetId == null) return ctx;
   return {
     ...ctx,
     snapshot: {
@@ -52,8 +66,9 @@ const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
-  const log =
-    r?.targetId != null
+  const log = r?.blockedByDrunkOrPoison
+    ? "[恐惧散布者] 处于中毒/醉酒状态，恐惧未生效"
+    : r?.targetId != null
       ? `[恐惧散布者] ${r.targetId + 1}号成为恐惧目标`
       : "[恐惧散布者] 未选择";
   console.log(log);

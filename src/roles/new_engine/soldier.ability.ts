@@ -39,6 +39,7 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
@@ -89,13 +90,16 @@ const DEMON_ROLE_IDS = new Set([
 const preCheckAliveAndStatus = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(context);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const { snapshot, actionNode } = context;
   const seat: PlayerLookup | undefined = snapshot.seats.find(
     (s: any) => s.id === actionNode.seatId
   );
 
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
+  if (!seat) {
+    return { ...aliveCtx, aborted: true, abortReason: "玩家已死亡，技能失效" };
   }
 
   const effects = seat.statusEffects ?? snapshot.statusEffects?.[seat.id] ?? [];
@@ -106,9 +110,9 @@ const preCheckAliveAndStatus = async (
   const isDemonKill = DEMON_ROLE_IDS.has(killerRoleId);
 
   return {
-    ...context,
+    ...aliveCtx,
     meta: {
-      ...context.meta,
+      ...aliveCtx.meta,
       isDrunk,
       isPoisoned,
       isAbilityActive: !(isDrunk || isPoisoned),

@@ -101,6 +101,7 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // ─── 辅助类型 ────────────────────────────────────────────────────────
@@ -136,25 +137,7 @@ interface PlayerLookup {
 const preCheckAliveOnly = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat: PlayerLookup | undefined = snapshot.seats.find(
-    (s: any) => s.id === actionNode.seatId
-  );
-
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "酒鬼已死亡" };
-  }
-
-  // 酒鬼的 cognitive override 不受外部 drunk/poisoned 影响
-  // （规则："如果酒鬼醉酒或中毒，他不会有任何变化"）
-  // 但 permanent drunk 效果由 abilityPriorityCalculation 处理
-  return {
-    ...context,
-    meta: {
-      ...context.meta,
-      isAbilityActive: true, // cognitive override 本身恒生效
-    },
-  };
+  return commonPreCheckAlive(context);
 };
 
 /**

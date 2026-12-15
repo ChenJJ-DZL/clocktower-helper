@@ -9,20 +9,26 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 import { canFoolSurvive } from "../../utils/bmrMechanics";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return { ...aliveCtx, abortReason: "已死亡" };
+  const seat = aliveCtx.snapshot.seats.find(
+    (s: any) => s.id === aliveCtx.actionNode.seatId
   );
-  if (!seat) return ctx;
-  if (seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat) return aliveCtx;
   if (!canFoolSurvive(seat)) {
-    return { ...ctx, aborted: true, abortReason: "弄臣首次免死已失效或已使用" };
+    return {
+      ...aliveCtx,
+      aborted: true,
+      abortReason: "弄臣首次免死已失效或已使用",
+    };
   }
-  return ctx;
+  return aliveCtx;
 };
 
 const calculate = async (

@@ -6,25 +6,31 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // 前置校验：造谣者的能力由公开声明触发
 const preCheckPublic = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(context);
+  if (aliveCtx.aborted) {
+    return { ...aliveCtx, abortReason: "造谣者已死亡，无法使用能力" };
+  }
+
   const { snapshot, actionNode } = context;
   const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
 
   // 🔧 死亡玩家不能发动能力
-  if (!seat || seat.isDead) {
+  if (!seat) {
     return {
-      ...context,
+      ...aliveCtx,
       aborted: true,
       abortReason: "造谣者已死亡，无法使用能力",
     };
   }
 
-  return { ...context, meta: { ...context.meta, isPublic: true } };
+  return { ...aliveCtx, meta: { ...aliveCtx.meta, isPublic: true } };
 };
 
 // 计算结果：检查声明是否正确

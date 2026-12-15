@@ -32,7 +32,6 @@ const EFFECT_GATE_EXEMPT: Record<string, string> = {
   //      初版扫描器只扫 `const stateUpdate = …` 之后 ⇒ **完全扫不到函数体** ⇒ 误报「零门控」。
   //      实际两者都有 `const isAbilityEffective = meta.abilityEffective ?? true;`（真门控）。
 
-  half_ogre: "⏳ 待核验（国风角色，不在内置剧本）",
   qiongqi: "⏳ 待核验（国风角色）",
   taotie: "⏳ 待核验（国风角色）",
   taowu: "⏳ 待核验（国风角色）",

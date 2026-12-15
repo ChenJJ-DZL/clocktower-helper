@@ -147,6 +147,8 @@ export interface GameContext {
   grandmotherGrandchildId?: number | null; // 祖母的孙子ID（用于检查）
   // 异教领袖全体入教一致同意
   cultLeaderUnanimousSeatId?: number | null;
+  // 戏法师公开猜测全部命中
+  conjurerCorrectSeatId?: number | null;
 }
 
 export type GameAction =
@@ -611,6 +613,7 @@ function checkGameEndCore(
     boomdandyVoteTied = false,
     grandmotherGrandchildId = null,
     cultLeaderUnanimousSeatId = null,
+    conjurerCorrectSeatId = null,
   } = options;
 
   // 0. 特殊即时胜利/失败触发 (未在金字塔中明确列出，但属于即时结算，置于顶层)
@@ -659,6 +662,29 @@ function checkGameEndCore(
               trigger: "cultLeaderUnanimousAgreement_good",
             }
           );
+    }
+  }
+
+  if (
+    conjurerCorrectSeatId !== undefined &&
+    conjurerCorrectSeatId !== null
+  ) {
+    const conjurerSeat = seats.find((s) => s.id === conjurerCorrectSeatId);
+    const hasConjurerAbility =
+      Boolean(conjurerSeat) &&
+      !conjurerSeat!.isDead &&
+      conjurerSeat!.role?.id === "conjurer" &&
+      !conjurerSeat!.isDrunk &&
+      !conjurerSeat!.isPoisoned &&
+      !(conjurerSeat!.statusEffects ?? []).some(
+        (e: any) => e.type === "drunk" || e.type === "poisoned"
+      );
+    if (hasConjurerAbility && conjurerSeat) {
+      return makeWinResult(
+        "CONJURER_GUESS_CORRECT",
+        "戏法师公开猜测命中全部恶魔与爪牙，善良阵营获胜",
+        { conjurerSeatId: conjurerSeat.id, trigger: "conjurerGuessCorrect" }
+      );
     }
   }
 

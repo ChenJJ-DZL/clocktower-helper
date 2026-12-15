@@ -14,6 +14,7 @@ import { applyChoirboyKingSetup } from "../../utils/expansionMechanics";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 /**
@@ -50,17 +51,22 @@ function isKingKilledTonight(ctx: MiddlewareContext): boolean {
   );
 }
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat) return { ...aliveCtx, aborted: true, abortReason: "已死亡" };
 
   if (!isKingKilledTonight(ctx)) {
-    return { ...ctx, aborted: true, abortReason: "国王今晚未被杀死" };
+    return { ...aliveCtx, aborted: true, abortReason: "国王今晚未被杀死" };
   }
 
-  return ctx;
+  return aliveCtx;
 };
 
 const calculate = async (

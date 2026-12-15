@@ -84,6 +84,17 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:596-0!canonical and tim
   clarifications: [
     "相克规则：维齐尔：如果维齐尔在场，戏法师在进行猜测时还需要猜测恶魔的具体角色。",
   ],
+  day: {
+    name: "猜恶魔爪牙",
+    maxUses: 1,
+    target: { min: 0, max: 0 },
+    handler: (context) => ({
+      updates: [],
+      logs: {
+        privateLog: `${context.selfId + 1}号(戏法师) 白天公开猜测恶魔与爪牙`,
+      },
+    }),
+  },
   night: {
     order: 0,
     target: { count: { min: 0, max: 0 } },

@@ -41,6 +41,7 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 /** 骑士得知信息的数据结构 */
@@ -89,28 +90,7 @@ const DEMON_IDS = new Set([
 const preCheckAliveAndStatus = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat: PlayerSeat | undefined = snapshot.seats.find(
-    (s: any) => s.id === actionNode.seatId
-  );
-
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
-
-  const effects = seat.statusEffects ?? snapshot.statusEffects?.[seat.id] ?? [];
-  const isDrunk = effects.some((e: any) => e.type === "drunk");
-  const isPoisoned = effects.some((e: any) => e.type === "poisoned");
-
-  return {
-    ...context,
-    meta: {
-      ...context.meta,
-      isDrunk,
-      isPoisoned,
-      isAbilityActive: !(isDrunk || isPoisoned),
-    },
-  };
+  return commonPreCheckAlive(context);
 };
 
 const firstNightOnlyCheck = async (

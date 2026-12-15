@@ -981,6 +981,24 @@ export function useDayActions(deps: DayActionsDeps) {
         : sourceSeat.role;
       if (!effectiveRole) return;
 
+      // 🎩 戏法师：白天公开猜测走专用面板；新引擎 DAY 桥接在确认猜测时执行
+      //   （若在此处走通用 fire-and-forget，会先用空猜测落库并提前标记已用）。
+      if (effectiveRole.id === "conjurer") {
+        if (isSeatDead(sourceSeat) && !(sourceSeat as any).hasAbilityEvenDead) {
+          showAlert("戏法师已死亡，无法进行公开猜测。");
+          return;
+        }
+        if (sourceSeat.hasUsedDayAbility || sourceSeat.dayAbilityResult) {
+          handleViewDayAbilityResult(sourceSeatId);
+          return;
+        }
+        setCurrentModal({
+          type: "CONJURER_GUESS",
+          data: { seatId: sourceSeatId },
+        });
+        return;
+      }
+
       // ── 新引擎日间能力：统一桥接执行（SST：utils/dayAbilityBridge）────────
       // ⚠️ 2026-09-20 新增。根因：`AbilityTriggerTiming.DAY` 此前**全仓库无消费方**，
       //   新引擎的日间能力永不执行（落进下方通用回退，只标记已使用 + 记日志）。
@@ -1544,6 +1562,128 @@ export function useDayActions(deps: DayActionsDeps) {
     ]
   );
 
+  const handleConjurerGuess = useCallback(
+    async (seatId: number, demonIds: number[], minionIds: number[]) => {
+      const sourceSeat = seats.find((s) => s.id === seatId);
+      if (!sourceSeat || !sourceSeat.role) return;
+      const effectiveRole =
+        sourceSeat.role.id === "drunk" || sourceSeat.role.id === "marionette"
+          ? sourceSeat.charadeRole || sourceSeat.role
+          : sourceSeat.role;
+      if (effectiveRole?.id !== "conjurer") return;
+      if (sourceSeat.hasUsedDayAbility || sourceSeat.dayAbilityResult) {
+        handleViewDayAbilityResult(seatId);
+        return;
+      }
+      saveHistory();
+      const ability = getNewEngineDayAbility("conjurer");
+      const bridge = await executeDayAbilityViaNewEngine(
+        {
+          seatId,
+          seats,
+          roles,
+          gamePhase,
+          targetIds: [],
+          storytellerInput: {
+            guessedDemonIds: demonIds,
+            guessedMinionIds: minionIds,
+          },
+          vortoxWorld: seats.some(
+            (s) => s.role?.id === "vortox" && !s.isDead
+          ),
+          nightCount,
+        },
+        "conjurer",
+        ability
+      );
+      const result = bridge.abilityResult ?? {};
+      const info = bridge.displayInfo ?? {};
+      const guessedLabels =
+        [
+          ...demonIds.map((id) => `${id + 1}号(恶魔)`),
+          ...minionIds.map((id) => `${id + 1}号(爪牙)`),
+        ].join("、") || "（未猜任何人）";
+      setSeats((prev) =>
+        prev.map((s) =>
+          s.id === seatId
+            ? {
+                ...s,
+                hasUsedDayAbility: true,
+                _abilityResults: {
+                  ...((s as any)._abilityResults ?? {}),
+                  conjurer: result,
+                },
+                dayAbilityResult: {
+                  type: "CONJURER_GUESS",
+                  message:
+                    info.playerFacingLog ??
+                    info.log ??
+                    bridge.abilityLog ??
+                    "",
+                  summary: info.log ?? bridge.abilityLog ?? "",
+                  abilityResult: result,
+                },
+              }
+            : s
+        )
+      );
+      addLog(
+        `🎩 ${seatId + 1}号【戏法师】公开猜测：${guessedLabels}`
+      );
+      if (bridge.abilityLog) addLog(bridge.abilityLog);
+      if (bridge.success && result.goodWinTriggered) {
+        const endRes = checkGameEnd(seats, "check_phase", null, {
+          conjurerCorrectSeatId: seatId,
+        });
+        if (endRes.isGameOver && endRes.winner) {
+          const baseWinner = endRes.winner === "Evil" ? "evil" : "good";
+          const flipped = applyActorVictoryFlip(baseWinner, seats);
+          const finalWinner = flipped ?? baseWinner;
+          const finalReason =
+            flipped && flipped !== baseWinner
+              ? `戏子在场，胜负对调（原判胜：${endRes.reason}）`
+              : endRes.reason || "戏法师公开猜测命中全部恶魔与爪牙";
+          addLog(`🎩 ${finalReason}`);
+          if (victoryRef) {
+            victoryRef.current = {
+              winner: finalWinner,
+              reason: finalReason,
+            };
+          }
+          setWinResult(finalWinner);
+          setWinReason(finalReason);
+          setGamePhase("gameOver");
+          setVictorySnapshot?.(seats.filter((s) => s.role));
+        } else {
+          addLog(
+            "⚠️ 戏法师猜测命中但角色处于中毒/醉酒或伪装状态，判胜无效。"
+          );
+        }
+      } else if (!bridge.success) {
+        addLog(
+          `[戏法师] 日间能力未执行：${bridge.abortReason ?? "管道中止"}`
+        );
+      }
+      setCurrentModal(null);
+    },
+    [
+      seats,
+      roles,
+      gamePhase,
+      nightCount,
+      saveHistory,
+      setSeats,
+      addLog,
+      setCurrentModal,
+      handleViewDayAbilityResult,
+      victoryRef,
+      setVictorySnapshot,
+      setWinResult,
+      setWinReason,
+      setGamePhase,
+    ]
+  );
+
   return useMemo(
     () => ({
       executeNomination,
@@ -1554,6 +1694,7 @@ export function useDayActions(deps: DayActionsDeps) {
       registerVotes,
       handleDayAbilityTrigger,
       handleDayAbility,
+      handleConjurerGuess,
       handleViewDayAbilityResult,
     }),
     [
@@ -1565,6 +1706,7 @@ export function useDayActions(deps: DayActionsDeps) {
       registerVotes,
       handleDayAbilityTrigger,
       handleDayAbility,
+      handleConjurerGuess,
       handleViewDayAbilityResult,
     ]
   );

@@ -13,6 +13,7 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // ─── 辅助函数 ─────────────────────────────────────────────────────────
@@ -40,32 +41,7 @@ export function pickFakeClockmakerDistance(
 const preCheckAliveAndStatus = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
-
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
-
-  /**
-   * 🔴 2026-10-22（X03 矩阵查出）：此处原先**只读 `seat.statusEffects`**，
-   *   漏掉布尔位 `seat.isPoisoned` / `seat.isDrunk` 与中文 `statusDetails` 标记
-   *   ⇒ 实战里被投毒者/醉酒者照样算出真值（中毒时报数 == 真值 = 信息泄漏）。
-   *   统一走全项目唯一权威 `isSeatDisabled`（它认全部 8 种表示），
-   *   并把结果写成 `meta.abilityEffective`，让下游与其余 12 个信息角色同契约。
-   */
-  const disabled = isSeatDisabled(seat as any, snapshot.seats as any);
-
-  return {
-    ...context,
-    meta: {
-      ...context.meta,
-      isDrunk: (seat as any).isDrunk === true,
-      isPoisoned: (seat as any).isPoisoned === true,
-      isAbilityActive: !disabled,
-      abilityEffective: !disabled,
-    },
-  };
+  return commonPreCheckAlive(context);
 };
 
 // 计算结果：计算恶魔与爪牙的最近距离

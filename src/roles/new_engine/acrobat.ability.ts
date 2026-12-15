@@ -7,17 +7,17 @@
  * allowSelf: true — 可以检测自己
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
+import { isSeatDisabled } from "../../utils/seatDisabled";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  if (!seat || seat.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  return commonPreCheckAlive(ctx);
 };
 
 const calculate = async (
@@ -25,11 +25,9 @@ const calculate = async (
 ): Promise<MiddlewareContext> => {
   const targetId = ctx.targetIds?.[0] ?? ctx.actionNode.targetIds?.[0] ?? null;
   const target = ctx.snapshot.seats.find((s: any) => s.id === targetId);
-  const effects =
-    target?.statusEffects ?? ctx.snapshot.statusEffects?.[targetId] ?? [];
-  const isDrunkOrPoisoned = effects.some(
-    (e: any) => e.type === "drunk" || e.type === "poisoned"
-  );
+  const isDrunkOrPoisoned = target
+    ? isSeatDisabled(target, ctx.snapshot.seats as any)
+    : false;
 
   return {
     ...ctx,

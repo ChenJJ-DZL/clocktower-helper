@@ -10,6 +10,7 @@ import { isVortoxWorldActive } from "../../utils/vortoxWorld";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 /**
@@ -25,9 +26,7 @@ export function pickSunDirection(
 }
 
 const pc = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  const s = ctx.snapshot.seats.find((s: any) => s.id === ctx.actionNode.seatId);
-  if (!s || s.isDead) return { ...ctx, aborted: true, abortReason: "已死亡" };
-  return ctx;
+  return commonPreCheckAlive(ctx);
 };
 const calc = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   // 🎲 确定性随机：同一夜、同一角色的重复计算必须得到同一方向

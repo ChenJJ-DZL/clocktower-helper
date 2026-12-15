@@ -56,16 +56,19 @@ const calculate = async (
 
   const isDemon =
     target?.roleType === "demon" || target?.role?.type === "demon";
-  const targetDies = !isDemon && targetId != null;
+  const effective = ctx.meta.abilityEffective !== false;
+  const targetDies = !isDemon && targetId != null && effective;
 
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
         targetId,
         isDemon,
         targetDies,
+        blockedByDrunkOrPoison: !effective,
       },
     },
   };
@@ -124,20 +127,24 @@ const postProcess = async (
     return context;
   }
 
-  if (r.isDemon) {
-    const log = `[Golem] 魔像（${actionNode.seatId + 1}号）提名了恶魔（${r.targetId + 1}号），恶魔未死亡（能力已消耗）`;
-    console.log(log);
-  } else {
-    const log = `[Golem] 魔像（${actionNode.seatId + 1}号）提名了${r.targetId + 1}号非恶魔玩家，目标死亡`;
-    console.log(log);
-  }
+  const log = r.blockedByDrunkOrPoison
+    ? `[Golem] 魔像处于中毒/醉酒状态，提名${r.targetId + 1}号未造成死亡（能力已消耗）`
+    : r.isDemon
+      ? `[Golem] 魔像（${actionNode.seatId + 1}号）提名了恶魔（${r.targetId + 1}号），恶魔未死亡（能力已消耗）`
+      : `[Golem] 魔像（${actionNode.seatId + 1}号）提名了${r.targetId + 1}号非恶魔玩家，目标死亡`;
+  console.log(log);
 
+  const statusText = r.blockedByDrunkOrPoison
+    ? "未造成死亡（受干扰，能力已消耗）"
+    : r.isDemon
+      ? "是恶魔，未死亡"
+      : "死亡";
   return {
     ...context,
     meta: {
       ...context.meta,
-      prompt: `魔像（${actionNode.seatId + 1}号）发起提名，目标${r.targetId + 1}号${r.isDemon ? "是恶魔，未死亡" : "死亡"}。`,
-      abilityLog: `[Golem] 提名${r.targetId + 1}号${r.isDemon ? "（恶魔，未死亡）" : "（已死亡）"}`,
+      prompt: `魔像（${actionNode.seatId + 1}号）发起提名，目标${r.targetId + 1}号${statusText}。`,
+      abilityLog: log,
     },
   };
 };

@@ -24,6 +24,7 @@ import {
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 interface PixieRoleRef {
@@ -111,12 +112,17 @@ export function computePixieRoleForSeat(
   return pickPixieRole(allTownsfolk, outOfPlayTownsfolk, effective, rng);
 }
 
-const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
+const preCheck = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const aliveCtx = await commonPreCheckAlive(ctx);
+  if (aliveCtx.aborted) return aliveCtx;
+
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId
   );
-  if (!seat || seat.isDead)
-    return { ...ctx, aborted: true, abortReason: "已死亡" };
+  if (!seat)
+    return { ...aliveCtx, aborted: true, abortReason: "已死亡" };
 
   const nightCount = ctx.snapshot.nightCount ?? 0;
   if (nightCount !== 1 && ctx.snapshot.gamePhase !== "firstNight") {
@@ -140,21 +146,21 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
       // 记录的镇民仍在场且存活 → 不触发继承
       if (madRoleSeat && !madRoleSeat.isDead) {
         return {
-          ...ctx,
+          ...aliveCtx,
           aborted: true,
           abortReason: "记录的镇民未死亡，小精灵不获得能力",
         };
       }
       return {
-        ...ctx,
+        ...aliveCtx,
         meta: {
-          ...ctx.meta,
+          ...aliveCtx.meta,
           isPixieDeathTrigger: true,
           pixieMadRoleId: seatMadRoleId,
         },
       };
     }
-    return { ...ctx, aborted: true, abortReason: "非首夜，小精灵不唤醒" };
+    return { ...aliveCtx, aborted: true, abortReason: "非首夜，小精灵不唤醒" };
   }
 
   const effects =
@@ -171,9 +177,9 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const abilityEffective = !isDrunk && !isPoisoned && !isVortox;
 
   return {
-    ...ctx,
+    ...aliveCtx,
     meta: {
-      ...ctx.meta,
+      ...aliveCtx.meta,
       isDrunk,
       isPoisoned,
       isVortox,

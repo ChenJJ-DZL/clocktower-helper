@@ -6,52 +6,44 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
+  commonPreCheckAlive,
 } from "../core/roleAbility.types";
 
 // 前置校验：检查是否存活、是否已使用过技能
 const preCheckAliveAndUnused = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const { snapshot, actionNode } = context;
-  const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
+  const aliveCtx = await commonPreCheckAlive(context);
+  if (aliveCtx.aborted) return aliveCtx;
 
-  if (!seat || seat.isDead) {
-    return { ...context, aborted: true, abortReason: "玩家已死亡，技能失效" };
-  }
+  const { snapshot, actionNode } = aliveCtx;
+  const seat = snapshot.seats.find((s) => s.id === actionNode.seatId);
+  if (!seat) return aliveCtx;
 
   if (seat.abilityUsed) {
     return {
-      ...context,
+      ...aliveCtx,
       aborted: true,
       abortReason: "猎手技能已使用过，无法再次触发",
     };
   }
 
-  const isDrunk =
-    (seat.statusEffects ?? []).some((e: any) => e.type === "drunk") ||
-    (seat as any).isDrunk === true ||
-    seat.role?.id === "drunk";
-  const isPoisoned =
-    (seat.statusEffects ?? []).some((e: any) => e.type === "poisoned") ||
-    (seat as any).isPoisoned === true;
   const targetId =
     (actionNode as any).targetIds?.[0] ??
-    context.targetIds?.[0] ??
-    context.meta?.target?.id;
+    aliveCtx.targetIds?.[0] ??
+    aliveCtx.meta?.target?.id;
   const target =
-    snapshot.seats.find((s) => s.id === targetId) ?? context.meta?.target;
+    snapshot.seats.find((s) => s.id === targetId) ??
+    aliveCtx.meta?.target;
 
   return {
-    ...context,
+    ...aliveCtx,
     meta: {
-      ...context.meta,
-      isDrunk,
-      isPoisoned,
-      isAbilityActive: !(isDrunk || isPoisoned),
+      ...aliveCtx.meta,
       target,
     },
   };
-};
+};;
 
 // 状态更新：处理猎手技能触发
 const handleSlayerKill = async (
