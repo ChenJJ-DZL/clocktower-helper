@@ -129,10 +129,21 @@ async function readWinReason(page: Page): Promise<string> {
 /** 点日间技能入口 → 过「确定使用…吗」这一层 → 返回真正的表单弹窗是否出现 */
 async function openDayAbility(page: Page, entry: RegExp): Promise<boolean> {
   const btn = page.locator("button").filter({ hasText: entry }).first();
-  if ((await btn.count()) === 0) return false;
+  // 入昼后控制台可能晚一帧提交：先等按钮可见，避免 count() 抢跑误报「表单打不开」
+  await btn.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  if ((await btn.count()) === 0 || !(await btn.isVisible().catch(() => false))) {
+    return false;
+  }
   await btn.click({ timeout: 10_000 });
-  const confirm = page.locator('[role="dialog"] button').filter({ hasText: /^确认$/ }).first();
-  if ((await confirm.count()) === 0) return false;
+  const confirm = page
+    .locator('[role="dialog"] button')
+    .filter({ hasText: /^确认$/ })
+    .first();
+  // showConfirm 的弹窗渲染在 click 之后：等确认键可见再判断，不再瞬时 count()
+  await confirm.waitFor({ state: "visible", timeout: 8_000 }).catch(() => {});
+  if ((await confirm.count()) === 0 || !(await confirm.isVisible().catch(() => false))) {
+    return false;
+  }
   await confirm.click({ timeout: 8_000 });
   // ⚠️ 不许「点击后盲等」（`e2e_wait_pattern_guard` 棘轮）：改成等**表单本身**出现
   await page
