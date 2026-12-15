@@ -759,11 +759,14 @@ test.describe("梦殒春宵 · G6 角色级强判据", () => {
     expect
       .soft(dialog.length > 0, `数学家应产出信息弹窗（实测：${dialog.slice(0, 120)}）`)
       .toBe(true);
-    // 实现文案：`[Mathematician]异常能力次数【N】`；官方措辞「今晚有 N 名玩家的能力异常生效了」
+    // 实现文案：日志 `[Mathematician] 异常能力次数: N`（说书人提示「今晚有 N 名…」）；
+    // 结果页有时只展示日志、有时带 prompt，故两种格式都必须接受（旧正则只认【N】偶发误红）。
     const m =
-      dialog.match(/异常能力次数【(\d+)】/) ?? dialog.match(/今晚有\s*(\d+)\s*名/);
+      dialog.match(/异常能力次数[:：]\s*(\d+)/) ??
+      dialog.match(/异常能力次数【(\d+)】/) ??
+      dialog.match(/今晚有\s*(\d+)\s*名/);
     expect
-      .soft(m != null, `信息里必须含「异常能力次数【N】」（实测：${dialog.slice(0, 120)}）`)
+      .soft(m != null, `信息里必须含「异常能力次数：N」（实测：${dialog.slice(0, 160)}）`)
       .toBe(true);
     if (m) {
       const val = Number(m[1]);
