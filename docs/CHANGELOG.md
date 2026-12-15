@@ -24,7 +24,10 @@
 - 结果：`biome lint app src tests e2e scripts` **0 errors**（129 warnings / 181 infos 为既有风格告警）；`biome format` 651 文件格式差异未批量重排（大量源码扫描型护栏依赖现有排版，保留为独立格式化批次）。
 
 ### 五、验收
-- `npx tsc --noEmit` 0 错；`npx vitest run` **454 文件 / 6360 用例全绿**（72.49s）；`biome lint app src tests e2e scripts` **0 errors**（129 warnings / 181 infos）；`npm run build` 通过；`verify:all` 结果见发版记录。
+- `npx tsc --noEmit` 0 错；`npx vitest run` **454 文件 / 6360 用例全绿**（72.49s）；`biome lint app src tests e2e scripts` **0 errors**（129 warnings / 181 infos）；`npm run build` 通过（2026-12-15 22:31，Next.js 15.5.12，First Load JS 102 kB）。
+- `verify:all --skip=build` **单次整轮 13 步 ALL GREEN（46m40s，2026-12-15 23:11:25–23:58:05，退出码 0）**：tsc(19.8s) / vitest(77.5s，454 文件 6360 用例) / coverage(7.7s) / ratchet(1.5s) / conformance(8.5s) / terminal(547.5s) / matrix(149.6s) / roleCoverage(0.9s) / roleScenarios(1328.1s，118/118) / nightOrder(47.5s) / modals(9.0s) / dayCycle(20.7s) / orphan(582.0s，12/12)。
+- 首轮唯一失败为 `sects_and_violets/role_scenarios.spec.ts` 数学家 E2E 断言只认 `异常能力次数【N】` / `今晚有 N 名…`，未接受实现日志 `[Mathematician] 异常能力次数: N`（结果弹窗文案路径偶发不一致）⇒ 修测试（`f0a0ec9`）兼容三种格式，`--repeat-each=4` 4/4 通过后重跑整轮全绿。
+- 发版：功能提交 `3dd6d85` + E2E 断言 `f0a0ec9` 已推送 `origin/main`；annotated tag `W12.15.326` 指向 `f0a0ec9`。
 - 说明：P3「实验旅行者/暮色角色全量自动 E2E 点击流」经评估当前由 `traveler_extra_contract.test.ts`、`fabled_traveler_l1_l2.test.ts`、`traveler_wiring_contract.test.ts`、`traveler_dusk.test.ts` 与 `e2e/twilight_traveler.spec.ts`（官员暮色流程）覆盖，未新增逐角色整局 E2E（评估项，非缺陷阻断）；`tomb_of_the_unknown` 的 `scapegoat` 维持产品口径 waiver（非旅行者剧本成员，`role_scenarios` 依赖该配置）。
 
 ## W12.15.226 — 新版报告（W12.11.126）缺陷修复批次一（2026-12-15）
@@ -47,8 +50,10 @@
 
 ### 三、验证与回归
 - 新增 `w1215_new_report_fix_contract.test.ts`（9 条：国王/村夫/杂技演员/巡山人/筑梦师涡流毒醉、8 个毒醉门控/受干扰文案、窃贼、哲学家）与 `has_ability_even_dead_pipeline.test.ts`（2 条跨全部注册能力）。
-- `npx tsc --noEmit` 0 错；`npx vitest run` 全量复跑见发布记录。
-- 未纳入本批（留待下一批）：98 个能力文件裸 `seat.isDead` 机械收敛、Biome 1260 条规范债、`plague_doctor` 说书人代使爪牙能力 UI 入口、`high_priestess` 重复注册清理。
+- `npx tsc --noEmit` 0 错；`npx vitest run` **453 文件 / 6353 用例全绿**（62.26s）；`npm run build` 通过（First Load JS 102 kB）。
+- `verify:all --skip=build` **单次整轮 13 步 ALL GREEN（约 44m15s，2026-12-15 21:42–22:26，退出码 0）**：tsc(3.8s) / vitest(64.0s，453 文件 6353 用例) / coverage(2.1s) / ratchet(1.5s) / conformance(8.4s) / terminal(506.1s，55 passed) / matrix(144.8s，9 passed) / roleCoverage(1.0s) / roleScenarios(1269.4s，118 passed) / nightOrder(44.9s) / modals(8.3s) / dayCycle(20.0s) / orphan(581.2s，12 passed)。
+- 发版：提交 `953c281` 已推送 `origin/main`；annotated tag `W12.15.226` 指向 `953c281`。
+- 后续批次二已收口：98 个能力文件裸 `seat.isDead`、Biome lint、`plague_doctor` 说书人代使爪牙能力 UI 入口、`high_priestess` 公开（见 W12.15.326）。
 
 ## W12.15.126 — 任务 1 核验缺口补做闭环（2026-12-15）
 
