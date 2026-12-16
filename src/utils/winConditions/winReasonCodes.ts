@@ -87,7 +87,9 @@ export type WinReasonCode =
   | "GRANDMOTHER_GRANDCHILD_EXECUTED"
   | "CULT_LEADER_GOOD_WIN"
   | "CULT_LEADER_EVIL_WIN"
-  | "CONJURER_GUESS_CORRECT";
+  | "CONJURER_GUESS_CORRECT"
+  | "HERETIC_SWAP_GOOD_WIN"
+  | "HERETIC_SWAP_EVIL_WIN";
 
 export type WinSide = "Good" | "Evil";
 
@@ -226,6 +228,16 @@ export const WIN_REASON_META = {
     side: "Good",
     rule: "戏法师：白天公开猜测谁是爪牙、谁是恶魔；若一次性猜中全部邪恶非旅行者（恶魔/爪牙），善良阵营获胜。",
     requiredEvidence: ["conjurerSeatId", "trigger"],
+  },
+  HERETIC_SWAP_GOOD_WIN: {
+    side: "Good",
+    rule: "异端分子：对调胜负结果（即使你已死亡）——原邪恶阵营获胜反转为善良阵营获胜。",
+    requiredEvidence: ["trigger"],
+  },
+  HERETIC_SWAP_EVIL_WIN: {
+    side: "Evil",
+    rule: "异端分子：对调胜负结果（即使你已死亡）——原善良阵营获胜反转为邪恶阵营获胜。",
+    requiredEvidence: ["trigger"],
   },
 } as const satisfies Record<
   WinReasonCode,

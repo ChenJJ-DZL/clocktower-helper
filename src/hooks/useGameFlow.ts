@@ -23,6 +23,7 @@ import { isSeatMinionOrDemon, isSeatTraveler } from "../utils/seatAlignment";
 import { isSeatAlive } from "../utils/seatAlive";
 import { hasTwilightPhase } from "../utils/travelerDusk";
 import { unifiedEventBus } from "../utils/unifiedEventBus";
+import { applyXaanDoomPoison } from "../utils/xaanRule";
 
 /**
  * 🔧 跨角色状态时序修复（W8.14.13）：清除"次日黄昏"类临时标记并同步重置布尔。
@@ -1043,6 +1044,14 @@ export function useGameFlow(): UseGameFlowResult {
 
     // 转换并启动夜晚
     const wakeIds = pendingNightQueue.map((s) => s.id);
+    const xaanFirstNight = applyXaanDoomPoison(
+      seats,
+      state.initialSeats,
+      1
+    );
+    if (xaanFirstNight.resolution.triggered) {
+      dispatch(gameActions.setSeats(xaanFirstNight.seats));
+    }
     console.log("[confirmNightOrderPreview] Setting wakeQueueIds:", wakeIds);
     console.log("[confirmNightOrderPreview] Setting gamePhase: firstNight");
 
@@ -1086,7 +1095,7 @@ export function useGameFlow(): UseGameFlowResult {
       "[confirmNightOrderPreview] ✅ Night started with queue:",
       wakeIds
     );
-  }, [pendingNightQueue, dispatch, gamePhase]);
+  }, [pendingNightQueue, dispatch, gamePhase, seats, state.initialSeats]);
 
   /**
    * 入夜核心（**唯一**发射点，避免两条路径分叉）。
@@ -1394,6 +1403,23 @@ export function useGameFlow(): UseGameFlowResult {
         }
       }
 
+      const xaanFirstNight = applyXaanDoomPoison(
+        nextSeats,
+        state.initialSeats?.some((s) => s?.role) ? state.initialSeats : nextSeats,
+        1
+      );
+      if (xaanFirstNight.resolution.triggered) {
+        nextSeats = xaanFirstNight.seats;
+        nextSeatsChanged = true;
+        dispatch(
+          gameActions.addLog({
+            day: 1,
+            phase: "firstNight",
+            message: `☠️ 限（大限将至）：第 1 夜触发，${xaanFirstNight.resolution.targetTownsfolkIds.length} 名镇民中毒直到下个黄昏`,
+          })
+        );
+      }
+
       if (nextSeatsChanged || nextEvilTwinPair) {
         dispatch(
           gameActions.updateState({
@@ -1420,6 +1446,7 @@ export function useGameFlow(): UseGameFlowResult {
       gamePhase,
       selectedScript?.id,
       selectedScript?.roleIds,
+      state.initialSeats,
       state.travelers,
       enterTwilight,
     ]

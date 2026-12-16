@@ -9,6 +9,7 @@ import { LEGION_MUTUAL_RECOGNITION_ID } from "../roles/demon/demonFirstNightHelp
 import type { NightInfoResult } from "../types/game";
 import type { ModalType } from "../types/modal";
 import { appendExecutedDeathTriggeredToQueue } from "../utils/dynamicQueueGenerator";
+import { applyHereticVictoryFlip } from "../utils/actorVictory";
 import { resolveEvilTwinPair } from "../utils/evilTwinHelper";
 import {
   hasTeaLadyProtection,
@@ -34,6 +35,7 @@ import {
   voudonSkipsGhostVote,
   voudonThreshold,
 } from "../utils/travelerHooks";
+import { applyXaanDoomPoison } from "../utils/xaanRule";
 import type { executePoisonAction } from "./roleActionHandlers";
 // 单数 useExecutionHandler 为本文件直接依赖的活代码（非死文件；勿因与复数 useExecutionHandlers 命名撞车而误删）
 import { useExecutionHandler } from "./useExecutionHandler";
@@ -564,7 +566,11 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       // 检查游戏是否结束（处决后立即检查）
       checkGameOver(seatsSnapshot, id, false);
 
-      return !!execResult?.modal;
+      const klutzModalOpened =
+        ((t as any).charadeRole?.id === "klutz" || t.role?.id === "klutz") &&
+        !victoryRef.current;
+
+      return Boolean(execResult?.modal || klutzModalOpened);
     },
     [
       dispatch,
@@ -1367,9 +1373,15 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
             ? null
             : (seats.find((s) => s.id === todayExecutedId) ?? null);
         const extra = resolveMastermindExtraDay(executedSeat as any);
-        addLog(`🧠 ${extra.reason}`);
-        setWinResult(extra.winner);
-        setWinReason(extra.reason);
+        const swappedWinner =
+          applyHereticVictoryFlip(extra.winner, seats) ?? extra.winner;
+        const finalReason =
+          swappedWinner !== extra.winner
+            ? `异端分子胜负对调（原：${extra.reason}）`
+            : extra.reason;
+        addLog(`🧠 ${finalReason}`);
+        setWinResult(swappedWinner);
+        setWinReason(finalReason);
         setGamePhase("gameOver");
         setMastermindFinalDay?.(null);
         setCurrentModal({ type: "GAME_OVER", data: null });
@@ -1413,6 +1425,14 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     }
 
     // 1. 运行引擎生成夜晚队列（供新引擎能力管道使用）
+    const nextNightCount = nightCount + 1;
+    const xaanResult = applyXaanDoomPoison(seats, initialSeats, nextNightCount);
+    if (xaanResult.resolution.triggered) {
+      addLog(
+        `☠️ 限（大限将至）：第 ${nextNightCount} 夜触发，${xaanResult.resolution.targetTownsfolkIds.length} 名镇民中毒直到下个黄昏`
+      );
+    }
+
     nightLogic.startNight(false);
 
     // 2. 从引擎实例读取实时队列
@@ -1425,6 +1445,11 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     if (queue.length === 0) {
       // 兜底：即使队列为空也强制进入夜晚，避免卡在 dusk
       console.warn("[startSubsequentNight] 引擎队列为空，强制进入夜晚");
+      if (xaanResult.resolution.triggered) {
+        setSeats((prev: Seat[]) =>
+          applyXaanDoomPoison(prev, initialSeats, nextNightCount).seats
+        );
+      }
       // 🔴 夜数必须函数式自增：闭包里的 nightCount 可能是旧值（实测冻在 3）
       baseDispatch(gameActions.incrementNightCount());
       baseDispatch(
@@ -1505,14 +1530,17 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     );
 
     // 🛡️ 自愈机制：确保夜晚唤醒队列中的死亡触发角色具备 hasAbilityEvenDead 标记，
-    // 防止被 preProcessAbility 已死亡门控误拦截
-    setSeats((prev: Seat[]) =>
-      prev.map((s) =>
+    // 防止被 preProcessAbility 已死亡门控误拦截；同时若当夜触发限（Xaan），写入镇民中毒
+    setSeats((prev: Seat[]) => {
+      const withXaan = xaanResult.resolution.triggered
+        ? applyXaanDoomPoison(prev, initialSeats, nextNightCount).seats
+        : prev;
+      return withXaan.map((s) =>
         wakeIds.includes(s.id) && s.isDead && !s.hasAbilityEvenDead
           ? { ...s, hasAbilityEvenDead: true }
           : s
-      )
-    );
+      );
+    });
 
     // 重新计算非首夜的系统步骤映射（如罂粟种植者死亡触发的邪恶互认；无则清空旧首夜映射）
     const stepMap = new Map<number, string>();
@@ -1576,7 +1604,9 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
   }, [
     nightLogic,
     seats,
+    initialSeats,
     nightCount,
+    setSeats,
     baseDispatch,
     setSystemStepRoleIds,
     systemStepRoleIdsRef,
@@ -1664,9 +1694,15 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           ? null
           : (seats.find((s) => s.id === todayExecutedId) ?? null);
       const extra = resolveMastermindExtraDay(executedSeat as any);
-      addLog(`🧠 ${extra.reason}`);
-      setWinResult(extra.winner);
-      setWinReason(extra.reason);
+      const swappedWinner =
+        applyHereticVictoryFlip(extra.winner, seats) ?? extra.winner;
+      const finalReason =
+        swappedWinner !== extra.winner
+          ? `异端分子胜负对调（原：${extra.reason}）`
+          : extra.reason;
+      addLog(`🧠 ${finalReason}`);
+      setWinResult(swappedWinner);
+      setWinReason(finalReason);
       setGamePhase("gameOver");
       setMastermindFinalDay(null);
       return;

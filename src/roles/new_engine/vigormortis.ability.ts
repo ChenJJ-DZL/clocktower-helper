@@ -15,8 +15,10 @@ import {
 } from "../core/roleAbility.types";
 import {
   isImmuneToDemonKill,
+  isSeatProtected,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
+import { isTaowuSeat, tryTaowuSubstitute } from "../../utils/taowuImmunity";
 import { isSeatMinion, isSeatTownsfolk } from "../../utils/seatAlignment";
 import { isSeatAlive } from "../../utils/seatAlive";
 
@@ -63,22 +65,22 @@ const calculate = async (
 ): Promise<MiddlewareContext> => {
   const targetId = ctx.targetIds?.[0] ?? ctx.actionNode.targetIds?.[0] ?? null;
   // 检查目标是否为爪牙
-  const target = ctx.snapshot.seats.find((s: any) => s.id === targetId);
+  const seats = ctx.snapshot.seats ?? [];
+  const target = seats.find((s: any) => s.id === targetId);
   const isMinion = isSeatMinion(target);
   const declaredPoison = ctx.storytellerInput?.poisonedTownsfolkId ?? null;
-  const isProtected =
-    target?.isProtected ||
-    target?.statusEffects?.some((e: any) => e.type === "protected");
-  const aliveCount = ctx.snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
-  const isSoldierImmune = isImmuneToDemonKill(target, true, aliveCount);
-
+  const isProtected = isSeatProtected(target);
+  const aliveCount = seats.filter((s: any) => isSeatAlive(s)).length;
+  const isSoldierImmune = isImmuneToDemonKill(target, true, aliveCount, seats);
+  const zombuulPretend =
+    target?.role?.id === "zombuul" && !(target as any)?.zombuulTrulyDead;
   let mayorSaved = false;
   let substituteId: number | null = null;
   let mayorResolution: any = null;
 
-  if (target && !isProtected && !isSoldierImmune) {
+  if (target && !isProtected && !isSoldierImmune && !zombuulPretend) {
     const mayorRes = resolveMayorDemonKill(
-      ctx.snapshot.seats,
+      seats,
       target,
       aliveCount,
       undefined,
@@ -95,7 +97,9 @@ const calculate = async (
     }
   }
 
-  const killed = Boolean(target && !isProtected && !isSoldierImmune);
+  const killed = Boolean(
+    target && !isProtected && !isSoldierImmune && !zombuulPretend
+  );
 
   return {
     ...ctx,
@@ -161,19 +165,31 @@ const stateUpdate = async (
 
   if (!r?.killed) return ctx;
   const actualKilledId = r?.mayorSaved ? r?.substituteId : r?.targetId;
+  let baseSeats = [...(ctx.snapshot.seats ?? [])];
+  let taowuSaved = false;
+  if (!r?.mayorSaved && actualKilledId != null) {
+    const victimSeat = baseSeats.find((s: any) => s.id === actualKilledId);
+    if (victimSeat && isTaowuSeat(victimSeat)) {
+      const sub = tryTaowuSubstitute(baseSeats, victimSeat);
+      if (sub.saved) {
+        baseSeats = sub.seats;
+        taowuSaved = true;
+      }
+    }
+  }
   return {
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
       lastKill: {
         demonId: ctx.actionNode.seatId,
-        targetId: actualKilledId,
+        targetId: taowuSaved ? null : actualKilledId,
         demonRole: "vigormortis",
-        minionKeepsAbility: r.minionKeepsAbility,
+        minionKeepsAbility: taowuSaved ? false : r.minionKeepsAbility,
       },
-      vigormortisPoisonedTownsfolkId: r.poisonedTownsfolkId,
+      vigormortisPoisonedTownsfolkId: taowuSaved ? null : r.poisonedTownsfolkId,
       // 🔧 修复：亡骨魔击杀目标必须落地死亡标记（与三恶魔一致）。
-      seats: ctx.snapshot.seats.map((seat: any) => {
+      seats: baseSeats.map((seat: any) => {
         let updated = seat;
         // 镇长替死：镇长存活
         if (r?.mayorSaved && seat.id === r.targetId) {
@@ -188,7 +204,7 @@ const stateUpdate = async (
             deathSource: "mayor_substitute",
             deathSourceSeatId: (ctx.actionNode as any)?.seatId ?? null,
           };
-        } else if (seat.id === r.targetId && isSeatAlive(seat)) {
+        } else if (!taowuSaved && seat.id === r.targetId && isSeatAlive(seat)) {
           updated = {
             ...updated,
             isDead: true,

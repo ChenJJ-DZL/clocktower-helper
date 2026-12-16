@@ -664,6 +664,8 @@ export async function runSingleOmniGame(
     aliveDemons.length > 0 &&
     finalReason !== "MAYOR_PEACEFUL_WIN" &&
     finalReason !== "MAYOR_CONVERTED_PEACEFUL_WIN" &&
+    // 异端分子：官方「对调胜负」⇒ 原邪恶胜反转为善良胜（恶魔仍存活属规则内正常结果）
+    finalReason !== "HERETIC_SWAP_GOOD_WIN" &&
     !finalReason.includes("ATHEIST") &&
     !seats.some((s) => s.role?.id === "evil_twin" && isSeatAlive(s))
   ) {

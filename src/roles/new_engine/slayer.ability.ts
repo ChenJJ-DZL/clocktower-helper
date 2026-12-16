@@ -50,12 +50,22 @@ const handleSlayerKill = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const { snapshot, meta, actionNode } = context;
-  const isAbilityActive = meta.isAbilityActive ?? true;
+  const isAbilityActive =
+    meta.abilityEffective !== false && meta.isAbilityActive !== false;
   const target = meta.target;
 
   if (!isAbilityActive || !target) {
     return {
       ...context,
+      meta: {
+        ...meta,
+        isCorrupted: !isAbilityActive,
+        abilityResult: {
+          killed: false,
+          targetId: target?.id ?? null,
+          blockedByDrunkOrPoison: !isAbilityActive,
+        },
+      },
       snapshot: {
         ...snapshot,
         seats: snapshot.seats.map((seat) => {
@@ -107,11 +117,23 @@ const handleSlayerKill = async (
     };
   }
 
-  return { ...context, snapshot: newSnapshot };
+  return {
+    ...context,
+    meta: {
+      ...meta,
+      abilityResult: {
+        killed: isTargetDemon,
+        targetId: target.id,
+        isTargetDemon,
+      },
+    },
+    snapshot: newSnapshot,
+  };
 };
 
 export const slayerAbility = createRoleAbility({
   roleId: "slayer",
+  effectSemantics: "kill",
   abilityId: "slayer_day_ability",
   abilityName: "狩魔",
   triggerTiming: [AbilityTriggerTiming.DAY],
@@ -132,10 +154,14 @@ export const slayerAbility = createRoleAbility({
     async (context) => {
       const { meta, snapshot } = context;
       const target = meta.target;
+      const effective =
+        meta.abilityEffective !== false && meta.isAbilityActive !== false;
       if (snapshot.gamePhase === "gameOver") {
         console.log(`猎手成功猎杀恶魔${target.id}号玩家，善良阵营获胜！`);
-      } else if (target && meta.isAbilityActive) {
+      } else if (target && effective) {
         console.log(`猎手技能未命中，目标${target.id}号玩家不是恶魔`);
+      } else if (target && !effective) {
+        console.log("猎手处于醉酒/中毒/失能状态，未命中任何目标");
       }
       return context;
     },

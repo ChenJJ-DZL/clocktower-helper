@@ -13,8 +13,10 @@ import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   getDemonKillImmunityType,
   isImmuneToDemonKill,
+  isSeatProtected,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
+import { isTaowuSeat, tryTaowuSubstitute } from "../../utils/taowuImmunity";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
@@ -78,8 +80,22 @@ const calculate = async (
     };
   }
 
-  // 检查恶魔击杀免疫（士兵、受保护者等）
-  if (isImmuneToDemonKill(target)) {
+  // 检查恶魔击杀保护与免疫（僧侣/茶艺师/旅店老板保护、士兵/水手/弄臣免疫）
+  if (isSeatProtected(target)) {
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        abilityResult: {
+          killedPlayerId: null,
+          isBlocked: true,
+          targetId,
+          reason: "目标受到保护（protected），免于死亡",
+        },
+      },
+    };
+  }
+  if (isImmuneToDemonKill(target, true, undefined, seats)) {
     const immType = getDemonKillImmunityType(target);
     return {
       ...ctx,
@@ -90,6 +106,20 @@ const calculate = async (
           isBlocked: true,
           targetId,
           reason: `目标受到保护（${immType}），免于死亡`,
+        },
+      },
+    };
+  }
+  if (target.role?.id === "zombuul" && !(target as any).zombuulTrulyDead) {
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        abilityResult: {
+          killedPlayerId: null,
+          isBlocked: true,
+          targetId,
+          reason: "目标为僵怖首次免死",
         },
       },
     };
@@ -145,17 +175,30 @@ const stateUpdate = async (
   }
 
   const victimId = result.killedPlayerId;
-  // 🔧 军团死亡必须与其它击杀角色（imp 等）写同样的字段：
-  //   只写 markedForDeath 时，如果该座位没走到 syncStatusEffectsToSeat 的翻译，
-  //   isDead 就不会落地 → useNightActionHandler 的 prev/new isDead 补记逻辑不触发
-  //   → deadThisNight 永远为空 → 天亮播报错误地宣布「平安夜」（用户实测：军团局有人死亡仍报平安夜）。
-  //   因此这里直接落地 isDead，并显式补记 deadThisNight。
+  const baseSeats = [...(ctx.snapshot.seats ?? [])];
+  const victimSeat = baseSeats.find((s: any) => s.id === victimId);
+  if (victimSeat && isTaowuSeat(victimSeat)) {
+    const sub = tryTaowuSubstitute(baseSeats, victimSeat);
+    if (sub.saved) {
+      return {
+        ...ctx,
+        snapshot: {
+          ...ctx.snapshot,
+          seats: sub.seats,
+          _abilityResults: {
+            ...((ctx.snapshot as any)._abilityResults ?? {}),
+            legion: { ...result, killedPlayerId: null, isBlocked: true, taowuSubstituted: true },
+          },
+        },
+      };
+    }
+  }
   const prevDeadThisNight: number[] = (ctx.snapshot as any).deadThisNight ?? [];
   const nextDeadThisNight = prevDeadThisNight.includes(victimId)
     ? prevDeadThisNight
     : [...prevDeadThisNight, victimId];
 
-  const nextSeats = ctx.snapshot.seats.map((s: any) => {
+  const nextSeats = baseSeats.map((s: any) => {
     if (s.id === victimId) {
       return {
         ...s,

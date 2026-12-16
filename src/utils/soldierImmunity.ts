@@ -12,6 +12,8 @@
  */
 
 import { createDeterministicRandom } from "../roles/core/deterministicRandom";
+import { isBaristaCleared } from "./gameRules";
+import { isSeatDisabled } from "./seatDisabled";
 
 interface SoldierCheckSeat {
   role?: { id?: string; name?: string } | null;
@@ -59,21 +61,28 @@ export function isMayorSeat(seat: SoldierCheckSeat | undefined): boolean {
  * @param seat 目标座位
  * @param checkStatus 是否检查醉酒/中毒状态（默认 true）
  */
+export function isSeatProtected(
+  seat: SoldierCheckSeat | undefined | null
+): boolean {
+  if (!seat) return false;
+  return Boolean(
+    seat.isProtected ||
+      (seat.statusEffects ?? []).some((e) => e?.type === "protected")
+  );
+}
+
 export function isImmuneToDemonKill(
   seat: SoldierCheckSeat | undefined,
   checkStatus = true,
-  _aliveCount?: number
+  _aliveCount?: number,
+  seats?: any[]
 ): boolean {
   if (!seat) return false;
   if (seat.isDead) return false;
-  if (checkStatus) {
+  if (checkStatus && !isBaristaCleared(seat as any)) {
     const effects = seat.statusEffects ?? [];
-    const isDrunk = effects.some((e) => e.type === "drunk");
-    const isPoisoned = effects.some((e) => e.type === "poisoned");
-    // 兼容 legacy 字段
-    const drunk = isDrunk || (seat as any).isDrunk === true;
-    const poisoned = isPoisoned || (seat as any).isPoisoned === true;
-    if (drunk || poisoned) return false;
+    const hasShortPoison = effects.some((e) => e.type === "poison");
+    if (isSeatDisabled(seat as any, seats) || hasShortPoison) return false;
   }
   // 士兵免疫：恶魔攻击士兵无效
   if (isSoldierSeat(seat)) return true;
@@ -174,15 +183,16 @@ export function resolveMayorDemonKill(
     ? `${(targetSeat as any).playerName}(${mayorId + 1}号)`
     : `${mayorId + 1}号`;
 
-  // 1. 醉酒/中毒检测
+  // 1. 醉酒/中毒检测（统一走 isBaristaCleared + isSeatDisabled + 兼容 legacy/短别名）
   const effects = targetSeat.statusEffects ?? [];
-  const isDrunk =
-    effects.some((e) => e.type === "drunk") ||
-    (targetSeat as any).isDrunk === true;
-  const isPoisoned =
-    effects.some((e) => e.type === "poisoned") ||
-    (targetSeat as any).isPoisoned === true;
-  if (isDrunk || isPoisoned) {
+  const disabled =
+    !isBaristaCleared(targetSeat as any) &&
+    (isSeatDisabled(targetSeat as any, seats) ||
+      effects.some((e) => e.type === "poison"));
+  if (disabled) {
+    const isPoisoned =
+      effects.some((e) => e.type === "poisoned" || e.type === "poison") ||
+      (targetSeat as any).isPoisoned === true;
     return {
       isMayor: true,
       substituted: false,

@@ -597,7 +597,42 @@ export function isPlayerMinion(seat: Seat): boolean {
  *   （reasonCode 未登记 / winner 与 side 不一致 / 证据缺失 ⇒ 立刻告警并留痕）。
  *   新增判胜分支时**不要**直接 return 到外部，走 `makeWinResult` 即可被审计覆盖。
  */
+function hasActiveHereticInSeats(
+  seats: Seat[],
+  hereticActiveOpt?: boolean
+): boolean {
+  if (hereticActiveOpt) return true;
+  return seats.some(
+    (s) =>
+      (s.role?.id === "heretic" ||
+        (s as any).philosopherGainedRole === "heretic" ||
+        (s as any).grantedRoleId === "heretic") &&
+      (isBaristaCleared(s) || !isSeatDisabled(s, seats))
+  );
+}
+
 function checkGameEndCore(
+  seats: Seat[],
+  lastAction: "execution" | "night_death" | "check_phase",
+  executedPlayerId: number | null = null,
+  options: GameContext = {}
+): GameEndResult {
+  const raw = checkGameEndRaw(seats, lastAction, executedPlayerId, options);
+  if (!raw.isGameOver) return raw;
+  if (!hasActiveHereticInSeats(seats, options.hereticActive)) return raw;
+  const flippedCode: WinReasonCode =
+    raw.winner === "Good" ? "HERETIC_SWAP_EVIL_WIN" : "HERETIC_SWAP_GOOD_WIN";
+  const flippedSideLabel = raw.winner === "Good" ? "邪恶阵营" : "善良阵营";
+  return makeWinResult(
+    flippedCode,
+    `异端分子对调胜负：原【${raw.reason}】反转为${flippedSideLabel}获胜`,
+    {
+      trigger: `heretic_swap:${raw.reasonCode ?? raw.reason ?? "game_over"}`,
+    }
+  );
+}
+
+function checkGameEndRaw(
   seats: Seat[],
   lastAction: "execution" | "night_death" | "check_phase",
   executedPlayerId: number | null = null,
@@ -1191,13 +1226,7 @@ function checkGameEndCore(
     }
   }
 
-  // 5.3 异端分子 (Heretic) 反转胜利条件
-  if (hereticActive) {
-    // 异端分子在场时，如果游戏即将结束且好人获胜，则反转结果为邪恶获胜
-    // 这个检查需要在所有其他胜利条件之后执行，但为了简化，我们在这里处理
-    // 注意：实际实现中，异端分子应该在游戏结束检查的最后一步进行反转
-    // 由于实现复杂，暂时标记为TODO
-  }
+  // 5.3 异端分子 (Heretic) 反转胜利条件（已收口于 checkGameEndCore 终局包装层，见上方 checkGameEndCore）
 
   // 5.4 无神论者 (Atheist) 胜利条件
   if (atheistPresent && storytellerExecuted) {
@@ -1271,7 +1300,8 @@ function handlePostDeathTriggers(
       if (
         grandmaSeat.role?.id === "grandmother" &&
         !grandmaSeat.isDead &&
-        grandmaSeat.grandchildId === target.id
+        grandmaSeat.grandchildId === target.id &&
+        (isBaristaCleared(grandmaSeat) || !isSeatDisabled(grandmaSeat, seats))
       ) {
         // Assuming onKillPlayer and onAddLog are defined elsewhere or need to be adapted
         // For this context, we'll simulate the effect on the seats array and logs
@@ -1313,8 +1343,7 @@ function handlePostDeathTriggers(
           s.role?.id === "scarlet_woman" &&
           !s.isDead &&
           !s.isDemonSuccessor &&
-          !s.isDrunk &&
-          !s.isPoisoned
+          (isBaristaCleared(s) || !isSeatDisabled(s, seats))
       );
       if (sw) {
         sw.isDemonSuccessor = true;

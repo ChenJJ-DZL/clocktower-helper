@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Role, Seat } from "../../../app/data";
 import { isPlayerEvil } from "../../../app/gameLogic";
+import { isBaristaCleared } from "../../utils/gameRules";
+import { isSeatDisabled } from "../../utils/seatDisabled";
 import { displayPlayerName, formatSeatLabel } from "../../utils/seatLabel";
 import { isVoteInvalidSeat, pruneInvalidVoters } from "../../utils/voteEligibility";
 import { computeVoteGrid } from "../../utils/voteGrid";
@@ -34,8 +36,7 @@ function computeButlerInfos(
     const rawMaster = (seat as any).masterId;
     const isButler =
       (seat.role?.id === "butler" || seat.role?.id === "qutler") &&
-      !seat.isDrunk &&
-      !seat.isPoisoned;
+      (isBaristaCleared(seat) || !isSeatDisabled(seat, seats));
     const hasValidMaster =
       rawMaster !== undefined && rawMaster !== null && rawMaster !== id;
     if (!isButler || !hasValidMaster) continue;

@@ -6,7 +6,8 @@
 import { roles as appRoles } from "../../../app/data";
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import { isSeatAlive } from "../../utils/seatAlive";
-import { isImmuneToDemonKill } from "../../utils/soldierImmunity";
+import { isImmuneToDemonKill, isSeatProtected } from "../../utils/soldierImmunity";
+import { isTaowuSeat, tryTaowuSubstitute } from "../../utils/taowuImmunity";
 import {
   AbilityTriggerTiming,
   commonPreCheckAlive,
@@ -137,33 +138,46 @@ const stateUpdate = async (
     };
   }
 
-  const targetSeat = (ctx.snapshot.seats ?? []).find(
-    (s: any) => s.id === r.targetId
-  );
-  const aliveCount = (ctx.snapshot.seats ?? []).filter((s: any) =>
-    isSeatAlive(s)
-  ).length;
-  const isProtected =
-    targetSeat?.statusEffects?.some((e: any) => e.type === "protected") ||
-    targetSeat?.isProtected;
-  const isImmune = isImmuneToDemonKill(targetSeat, true, aliveCount);
-  const shouldKill = isSeatAlive(targetSeat) && !isProtected && !isImmune;
+  const seats = ctx.snapshot.seats ?? [];
+  const targetSeat = seats.find((s: any) => s.id === r.targetId);
+  const aliveCount = seats.filter((s: any) => isSeatAlive(s)).length;
+  const isProtected = isSeatProtected(targetSeat);
+  const isImmune = isImmuneToDemonKill(targetSeat, true, aliveCount, seats);
+  const zombuulPretend =
+    targetSeat?.role?.id === "zombuul" && !(targetSeat as any)?.zombuulTrulyDead;
+  let updatedSeats = [...seats];
+  let taowuSaved = false;
+  let shouldKill =
+    isSeatAlive(targetSeat) && !isProtected && !isImmune && !zombuulPretend;
+  if (shouldKill && isTaowuSeat(targetSeat)) {
+    const sub = tryTaowuSubstitute(updatedSeats, targetSeat);
+    if (sub.saved) {
+      updatedSeats = sub.seats;
+      taowuSaved = true;
+      shouldKill = false;
+    }
+  }
 
-  const updatedResult = { ...r, killed: shouldKill };
-  const updatedSeats = shouldKill
-    ? (ctx.snapshot.seats ?? []).map((s: any) =>
-        s.id === r.targetId
-          ? {
-              ...s,
-              isDead: true,
-              markedForDeath: true,
-              diedAtNight: ctx.snapshot.nightCount,
-              deathSource: "kazali_kill",
-              deathSourceSeatId: ctx.actionNode.seatId,
-            }
-          : s
-      )
-    : ctx.snapshot.seats;
+  const updatedResult = {
+    ...r,
+    actualVictimId: shouldKill ? r.targetId : null,
+    taowuSubstituted: taowuSaved,
+    killed: shouldKill,
+  };
+  if (shouldKill) {
+    updatedSeats = updatedSeats.map((s: any) =>
+      s.id === r.targetId
+        ? {
+            ...s,
+            isDead: true,
+            markedForDeath: true,
+            diedAtNight: ctx.snapshot.nightCount,
+            deathSource: "kazali_kill",
+            deathSourceSeatId: ctx.actionNode.seatId,
+          }
+        : s
+    );
+  }
 
   return {
     ...ctx,

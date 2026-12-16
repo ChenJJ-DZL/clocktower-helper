@@ -1,39 +1,35 @@
 /**
- * 异教徒（Heretic）新引擎技能实现
+ * 异端分子（Heretic）新引擎技能实现
  *
- * 【角色能力】"当异教徒被处决时，邪恶阵营获胜。"
+ * 【官方角色能力】"对调胜负结果，即使你已死亡。"
  *
- * 被动检测异教徒是否被处决。若检测到处决发生，标记 hereticExecuted，
- * 由上层逻辑根据此标志判定邪恶阵营获胜。
- * ABORT_NOT_ON_DEATH — 处决时玩家已死，但能力仍需触发
+ * 全局被动规则：在场（无论存活或死亡）且未醉酒/中毒时，
+ * 将所有终局胜负结果对调（善良↔邪恶）。终局反转由
+ * `app/gameLogic.ts::checkGameEndCore` 与 `utils/actorVictory.ts::applyHereticVictoryFlip`
+ * 统一执行；本能力节点用于状态观测与注册表对齐。
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
 } from "../core/roleAbility.types";
-import { isSeatDead } from "../../utils/seatAlive";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  // 异教徒的能力在处决后触发，此时玩家已死亡，因此不拦截
+  // 异端分子死亡后能力依然生效，不因死亡而中止
   return ctx;
 };
 
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const seat = ctx.snapshot.seats.find(
-    (s: any) => s.id === ctx.actionNode.seatId
-  );
-  const isExecuted =
-    (seat != null && isSeatDead(seat)) &&
-    ctx.snapshot.lastExecution?.seatId === ctx.actionNode.seatId;
+  const effective = ctx.meta.abilityEffective !== false;
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
-        hereticExecuted: !!isExecuted,
+        hereticSwapActive: effective,
       },
     },
   };
@@ -43,12 +39,11 @@ const stateUpdate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
-  if (!r?.hereticExecuted) return ctx;
   return {
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
-      hereticExecuted: true,
+      hereticSwapActive: Boolean(r?.hereticSwapActive),
       _abilityResults: {
         ...((ctx.snapshot as any)._abilityResults ?? {}),
         heretic: r,
@@ -62,14 +57,16 @@ const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
-  const status = r?.hereticExecuted ? "被处决 → 邪恶阵营获胜" : "安全";
-  const log = `[异教徒] ${status}`;
+  const status = r?.hereticSwapActive
+    ? "在场生效中 → 终局胜负将对调"
+    : "受醉酒/中毒影响，胜负对调暂时失效";
+  const log = `[异端分子] ${status}`;
   console.log(log);
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
-      prompt: "检测异教徒处决状态。",
+      prompt: "检测异端分子胜负对调状态。",
       abilityLog: log,
     },
   };
@@ -77,8 +74,8 @@ const postProcess = async (
 
 export const hereticAbility = createRoleAbility({
   roleId: "heretic",
-  abilityId: "heretic_execution",
-  abilityName: "异端审判",
+  abilityId: "heretic_win_swap",
+  abilityName: "胜负对调",
   triggerTiming: [AbilityTriggerTiming.PASSIVE],
   firstNightPriority: null,
   otherNightPriority: null,

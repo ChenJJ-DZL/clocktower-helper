@@ -432,6 +432,8 @@ async function runSingleChaosGame(
       aliveDemons.length > 0 &&
       finalReason !== "MAYOR_PEACEFUL_WIN" &&
       finalReason !== "MAYOR_CONVERTED_PEACEFUL_WIN" &&
+      // 异端分子：官方「对调胜负」⇒ 原邪恶胜反转为善良胜（恶魔仍存活属规则内正常结果）
+      finalReason !== "HERETIC_SWAP_GOOD_WIN" &&
       !finalReason.includes("ATHEIST")
     ) {
       reportViolation("terminal", day, "I-CH8_GOOD_WIN_DEMON_ALIVE", `善良获胜但场上仍有存活恶魔（${aliveDemons.map((d) => d.id + 1).join("号,")}号）`);

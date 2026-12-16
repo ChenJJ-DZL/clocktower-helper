@@ -87,6 +87,17 @@ const preCheckTarget = async (
   const targetId = targetIds?.[0];
 
   if (targetId == null) {
+    if (context.preview === true) {
+      const hasDeadGood = snapshot.seats.some(
+        (s: any) => !isSeatAlive(s) && isSeatGood(s)
+      );
+      if (hasDeadGood) return context;
+      return {
+        ...context,
+        aborted: true,
+        abortReason: "当前没有已死亡的善良玩家",
+      };
+    }
     return {
       ...context,
       aborted: true,

@@ -7,7 +7,10 @@ import { useGameContext } from "../contexts/GameContext";
 import type { GameRecord, NightInfoResult } from "../types/game";
 import type { ModalType } from "../types/modal";
 import { buildDawnAnnouncementFromSeats } from "../utils/dawnAnnouncement";
+import { applyHereticVictoryFlip, hasEffectiveHeretic } from "../utils/actorVictory";
 import { resolveEvilTwinPair } from "../utils/evilTwinHelper";
+import { isBaristaCleared } from "../utils/gameRules";
+import { isSeatDisabled } from "../utils/seatDisabled";
 import { resolveHadesiaOutcome } from "../utils/hadesiaRule";
 import { resolveKlutzOutcome } from "../utils/klutzRule";
 import { showAlert, showConfirm } from "../utils/nativeDialogShim";
@@ -375,12 +378,19 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
 
     if (outcome.losingAlignment === "evil") {
       // 呆瓜自身已被转为邪恶 ⇒ 选中邪恶时落败的是**邪恶**阵营（官方「你的阵营」）
-      const reason = "呆瓜（邪恶阵营）选中邪恶玩家，善良阵营获胜";
+      const baseWinner: "good" | "evil" = "good";
+      const finalWinner = applyHereticVictoryFlip(baseWinner, seats) ?? baseWinner;
+      const reason =
+        finalWinner !== baseWinner
+          ? "呆瓜（邪恶阵营）选中邪恶玩家，因异端分子在场胜负对调，邪恶阵营获胜"
+          : "呆瓜（邪恶阵营）选中邪恶玩家，善良阵营获胜";
       addLog(
-        `${sourceId + 1}号(呆瓜) 选择${target.id + 1}号（邪恶）；呆瓜属邪恶阵营 ⇒ 邪恶阵营落败，善良获胜`
+        `${sourceId + 1}号(呆瓜) 选择${target.id + 1}号（邪恶）；呆瓜属邪恶阵营 ⇒ ${
+          finalWinner === "good" ? "善良" : "邪恶"
+        }获胜`
       );
-      victoryRef.current = { winner: "good", reason };
-      setWinResult("good");
+      victoryRef.current = { winner: finalWinner, reason };
+      setWinResult(finalWinner);
       setWinReason(reason);
       setGamePhase("gameOver");
       setCurrentModal({ type: "GAME_OVER", data: null });
@@ -645,27 +655,51 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
      */
     // 这里只是把**已确定的阵营结论**转成胜负标签，不含阵营判定
     // sst-exempt-alignment-label
-    const winner: "good" | "evil" = saintIsEvil ? "good" : "evil"; // sst-exempt-alignment-label
+    const baseWinner: "good" | "evil" = saintIsEvil ? "good" : "evil"; // sst-exempt-alignment-label
+    const hereticSwapped = hasEffectiveHeretic(seats);
+    const winner: "good" | "evil" = hereticSwapped
+      ? baseWinner === "good"
+        ? "evil"
+        : "good"
+      : baseWinner;
+    const reasonText = hereticSwapped
+      ? `${SAINT_EXECUTED_REASON}（异端分子在场，胜负对调）`
+      : SAINT_EXECUTED_REASON;
     addLog(
-      `${targetId + 1}号(圣徒) 被处决，其阵营（${saintIsEvil ? "邪恶" : "善良"}）落败 ⇒ ${
-        winner === "good" ? "善良" : "邪恶"
-      }阵营获胜`
+      `${targetId + 1}号(圣徒) 被处决，其阵营（${saintIsEvil ? "邪恶" : "善良"}）${
+        hereticSwapped ? "因异端分子胜负对调" : "落败"
+      } ⇒ ${winner === "good" ? "善良" : "邪恶"}阵营获胜`
     );
-    victoryRef.current = { winner, reason: SAINT_EXECUTED_REASON };
+    victoryRef.current = { winner, reason: reasonText };
     setWinResult(winner);
-    setWinReason(SAINT_EXECUTED_REASON);
+    setWinReason(reasonText);
     // L7：这条路径绕过 checkGameEnd（直接置胜负状态），必须同样留痕，
     // 否则「脏判胜」审计会漏掉两条确认弹窗路径（见 docs/POSTMORTEM 第六章）。
     auditWinResult(
-      {
-        isGameOver: true,
-        winner,
-        reason: SAINT_EXECUTED_REASON,
-        reasonCode: saintIsEvil
-          ? "SAINT_CONVERTED_EXECUTED"
-          : "SAINT_EXECUTED",
-        evidence: { executedSeatId: targetId, executedRoleId: "saint" },
-      },
+      hereticSwapped
+        ? {
+            isGameOver: true,
+            winner,
+            reason: reasonText,
+            reasonCode:
+              winner === "good"
+                ? "HERETIC_SWAP_GOOD_WIN"
+                : "HERETIC_SWAP_EVIL_WIN",
+            evidence: {
+              trigger: `heretic_swap:${
+                saintIsEvil ? "SAINT_CONVERTED_EXECUTED" : "SAINT_EXECUTED"
+              }`,
+            },
+          }
+        : {
+            isGameOver: true,
+            winner,
+            reason: SAINT_EXECUTED_REASON,
+            reasonCode: saintIsEvil
+              ? "SAINT_CONVERTED_EXECUTED"
+              : "SAINT_EXECUTED",
+            evidence: { executedSeatId: targetId, executedRoleId: "saint" },
+          },
       "useConfirmHandlers.confirmSaintExecution"
     );
     executePlayer(targetId, { forceExecution: true });
@@ -753,7 +787,9 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
     const resolved = resolveEvilTwinPair(seats, evilTwinPair ?? null);
     const livingEvilTwin = seats.find(
       (s) =>
-        s.role?.id === "evil_twin" && !s.isDead && !s.isPoisoned && !s.isDrunk
+        s.role?.id === "evil_twin" &&
+        !s.isDead &&
+        (isBaristaCleared(s) || !isSeatDisabled(s, seats))
     );
     const stillValid =
       !!seats.find((s) => s.id === targetId) &&
@@ -767,30 +803,45 @@ export function useConfirmHandlers(deps: ConfirmHandlersDeps) {
       return;
     }
 
+    const winner = applyHereticVictoryFlip("evil", seats) ?? "evil";
+    const hereticSwapped = winner === "good";
+    const reasonText = hereticSwapped
+      ? `${GOOD_TWIN_EXECUTED_REASON}（异端分子在场，胜负对调）`
+      : GOOD_TWIN_EXECUTED_REASON;
     addLog(
-      `👥 ${targetId + 1}号(善良双子) 被处决，镜像双子能力生效，邪恶阵营直接获胜！`
+      `👥 ${targetId + 1}号(善良双子) 被处决，镜像双子能力生效${
+        hereticSwapped ? "（异端分子胜负对调 ⇒ 善良获胜）" : "，邪恶阵营直接获胜"
+      }！`
     );
     victoryRef.current = {
-      winner: "evil",
-      reason: GOOD_TWIN_EXECUTED_REASON,
+      winner,
+      reason: reasonText,
     };
-    setWinResult("evil");
-    setWinReason(GOOD_TWIN_EXECUTED_REASON);
+    setWinResult(winner);
+    setWinReason(reasonText);
     // L7：同 confirmSaintExecution —— 判胜必须可审计（这里是第二条绕过
     // checkGameEnd 的落库路径）。
     auditWinResult(
-      {
-        isGameOver: true,
-        winner: "evil",
-        reason: GOOD_TWIN_EXECUTED_REASON,
-        reasonCode: "GOOD_TWIN_EXECUTED",
-        evidence: {
-          executedSeatId: targetId,
-          goodTwinSeatId: targetId,
-          evilTwinSeatId: livingEvilTwin.id,
-          twinPairSource: resolved.source,
-        },
-      },
+      hereticSwapped
+        ? {
+            isGameOver: true,
+            winner,
+            reason: reasonText,
+            reasonCode: "HERETIC_SWAP_GOOD_WIN",
+            evidence: { trigger: "heretic_swap:GOOD_TWIN_EXECUTED" },
+          }
+        : {
+            isGameOver: true,
+            winner: "evil",
+            reason: GOOD_TWIN_EXECUTED_REASON,
+            reasonCode: "GOOD_TWIN_EXECUTED",
+            evidence: {
+              executedSeatId: targetId,
+              goodTwinSeatId: targetId,
+              evilTwinSeatId: livingEvilTwin.id,
+              twinPairSource: resolved.source,
+            },
+          },
       "useConfirmHandlers.confirmEvilTwinExecution"
     );
     executePlayer(targetId, { forceExecution: true });

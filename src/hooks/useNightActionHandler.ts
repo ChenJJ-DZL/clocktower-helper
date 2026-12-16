@@ -140,6 +140,8 @@ export interface NightActionHandlerContext {
   lilMonstaHolder?: number | null;
   yaggababblePhrase?: string;
   yaggababbleSpokenCountToday?: number;
+  fangGuConverted?: boolean;
+  setFangGuConverted?: (converted: boolean) => void;
   /**
    * 🌙 **本夜已经因自身能力被唤醒过的座位集合**（由 useGameController 持有同一个 Set）。
    *
@@ -505,6 +507,7 @@ export async function executeViaNewEngine(
     yaggababblePhrase: (context as any).yaggababblePhrase ?? "",
     yaggababbleSpokenCountToday:
       (context as any).yaggababbleSpokenCountToday ?? 0,
+    fangGuHasJumped: Boolean(context.fangGuConverted),
     // 🌙 本夜已唤醒过的座位（侍女据此统计；空数组 = 今夜还没人行动）
     wokenPlayerIds: Array.from(context.wokenThisNight ?? []),
     // ✊ 革命者「被当作其他」：管道 calculate 阶段要据此生成他人感知视图
@@ -1455,8 +1458,7 @@ export async function executeViaNewEngine(
                   finalTargets.includes(s.id) &&
                   s.role?.id === "mayor" &&
                   !s.isDead &&
-                  !s.isDrunk &&
-                  !s.isPoisoned &&
+                  (isBaristaCleared(s) || !isSeatDisabled(s, context.seats)) &&
                   aliveCount >= 3
               );
               if (
@@ -2475,6 +2477,7 @@ export async function executeViaNewEngine(
        * 夜间卡死（sects_and_violets 方古用例实测 1/3 复现，整轮 roleScenarios 被它拖红）。
        */
       if (fangGuJump != null) {
+        context.setFangGuConverted?.(true);
         context.addLog(
           `🔄 方古跳变：${(fangGuActorId ?? 0) + 1}号死亡，${
             fangGuJump + 1

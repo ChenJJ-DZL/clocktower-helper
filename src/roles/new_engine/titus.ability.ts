@@ -9,6 +9,8 @@
 
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import { isSeatEvil } from "../../utils/seatAlignment";
+import { isImmuneToDemonKill, isSeatProtected } from "../../utils/soldierImmunity";
+import { isTaowuSeat, tryTaowuSubstitute } from "../../utils/taowuImmunity";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
@@ -130,18 +132,52 @@ const updateState = async (
     timestamp: Date.now(),
   };
 
-  // 如果目标存活，标记死亡
-  const updatedSeats = snapshot.seats.map((seat: any) => {
-    if (seat.id === r.targetId && isSeatAlive(seat)) {
-      return {
-        ...seat,
-        markedForDeath: true,
-        deathSource: "titus_execution",
-        deathSourceSeatId: context.actionNode.seatId,
-      };
+  // 如果目标存活且未受保护/免疫，标记死亡（梼杌替死时消耗爪牙能力并免死）
+  let updatedSeats = [...(snapshot.seats ?? [])];
+  const target = updatedSeats.find((s: any) => s.id === r.targetId);
+  const aliveCount = updatedSeats.filter((s: any) => isSeatAlive(s)).length;
+  const blocked =
+    !target ||
+    !isSeatAlive(target) ||
+    isSeatProtected(target) ||
+    isImmuneToDemonKill(target, true, aliveCount, updatedSeats) ||
+    (target.role?.id === "zombuul" && !(target as any).zombuulTrulyDead);
+  let taowuSaved = false;
+  if (!blocked && isTaowuSeat(target)) {
+    const sub = tryTaowuSubstitute(updatedSeats, target);
+    if (sub.saved) {
+      updatedSeats = sub.seats;
+      taowuSaved = true;
     }
-    return seat;
-  });
+  }
+  if (!blocked && !taowuSaved) {
+    updatedSeats = updatedSeats.map((seat: any) => {
+      if (seat.id === r.targetId && isSeatAlive(seat)) {
+        return {
+          ...seat,
+          isDead: true,
+          markedForDeath: true,
+          deathSource: "titus_execution",
+          deathSourceSeatId: context.actionNode.seatId,
+        };
+      }
+      return seat;
+    });
+  }
+
+  const killed = !blocked && !taowuSaved;
+  const updatedResult = {
+    ...r,
+    killed,
+    blocked,
+    taowuSubstituted: taowuSaved,
+  };
+  const updatedRecord = {
+    ...record,
+    killed,
+    blocked,
+    taowuSubstituted: taowuSaved,
+  };
 
   return {
     ...context,
@@ -150,12 +186,13 @@ const updateState = async (
       seats: updatedSeats,
       _abilityResults: {
         ...((snapshot as any)._abilityResults ?? {}),
-        titus: record,
+        titus: updatedRecord,
       },
     },
     meta: {
       ...context.meta,
-      titusResult: record,
+      abilityResult: updatedResult,
+      titusResult: updatedRecord,
     },
   };
 };

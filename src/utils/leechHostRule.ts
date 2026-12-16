@@ -9,6 +9,7 @@
  */
 
 import type { Seat } from "../../app/data";
+import { isBaristaCleared } from "./gameRules";
 import { isSeatAlive, isSeatDead } from "./seatAlive";
 import { isSeatDisabled } from "./seatDisabled";
 
@@ -84,7 +85,7 @@ export function resolveLeechChainDeaths(
       (s) =>
         isSeatAlive(s) &&
         (s.role?.id ?? (s as any).roleId) === "mastermind" &&
-        !isSeatDisabled(s as Seat)
+        (isBaristaCleared(s) || !isSeatDisabled(s as Seat, seats as Seat[]))
     );
     if (mastermindAlive) return [];
   }
@@ -92,6 +93,10 @@ export function resolveLeechChainDeaths(
   const out: number[] = [];
   for (const s of seats) {
     if (!isSeatAlive(s) || !isLeechSeat(s) || s.id === undefined) continue;
+    // 官方：痢蛭醉酒/中毒失去能力时，宿主死亡不会触发痢蛭连带死亡
+    if (!isBaristaCleared(s) && isSeatDisabled(s as Seat, seats as Seat[])) {
+      continue;
+    }
     const matchesEffect =
       hostEffects.length > 0 &&
       hostEffects.some(

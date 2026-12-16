@@ -650,6 +650,8 @@ export const I11EffectSemanticsApplied: InvariantCheck = (
           snap.lastKill?.killed === false ||
           snap.fangGuJump !== undefined ||
           snap.taowuSubstitute !== undefined ||
+          (Array.isArray(snap.alHadikhiaTargets) &&
+            snap.alHadikhiaTargets.length > 0) ||
           exempt;
         break;
       }

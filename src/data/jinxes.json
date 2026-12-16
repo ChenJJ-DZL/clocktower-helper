@@ -642,6 +642,12 @@
     "description": "异端分子会被间谍当作一个不在场的外来者，异端分子会知道是哪个外来者。"
   },
   {
+    "id": "spy_magician",
+    "character1": "spy",
+    "character2": "magician",
+    "description": "当间谍查看魔典时，恶魔和魔术师的角色标记会被移除。"
+  },
+  {
     "id": "spy_ogre",
     "character1": "spy",
     "character2": "ogre",

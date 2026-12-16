@@ -26,6 +26,8 @@ import {
 import { roles, type Seat } from "../../../app/data";
 import type { NightInfoResult } from "../../types/game";
 import { setStorytellerInfoOverrides } from "../../utils/corruptedInfo";
+import { isBaristaCleared } from "../../utils/gameRules";
+import { isSeatDisabled } from "../../utils/seatDisabled";
 import { resolveEvilTwinPairForDisplay } from "../../utils/evilTwinHelper";
 import { isInformationRole } from "../../utils/informationRoles";
 import {
@@ -162,7 +164,10 @@ export function StorytellerTuningProvider({
 
   const vortoxActive = useMemo(() => {
     return seats.some(
-      (s) => s.role?.id === "vortox" && !s.isDead && !s.isPoisoned && !s.isDrunk
+      (s) =>
+        s.role?.id === "vortox" &&
+        !s.isDead &&
+        (isBaristaCleared(s) || !isSeatDisabled(s, seats))
     );
   }, [seats]);
 
@@ -463,11 +468,9 @@ export function StorytellerTuningProvider({
       target.statusEffects?.some((e) => e.type === "protected");
     const isSoldierImmune =
       target.role?.id === "soldier" &&
-      !target.isPoisoned &&
-      !target.isDrunk &&
-      !target.statusEffects?.some(
-        (e) => e.type === "poison" || e.type === "drunk"
-      );
+      (isBaristaCleared(target) ||
+        (!isSeatDisabled(target, seats) &&
+          !target.statusEffects?.some((e) => e.type === "poison")));
     if (isMonkProtected)
       return { type: "monk", text: "🛡️ 该目标受到僧侣神圣守护（将产生平安夜）" };
     if (isSoldierImmune)

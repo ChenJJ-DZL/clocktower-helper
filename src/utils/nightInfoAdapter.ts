@@ -22,6 +22,8 @@ import { seatHasNightAction } from "./dynamicQueueGenerator";
 // ⚠️ 仅信息展示用途：resolveEvilTwinPairForDisplay 的启发式占位
 //    （source="heuristic"、resolved=false）**绝不得据此判胜**。
 import { resolveEvilTwinPairForDisplay } from "./evilTwinHelper";
+import { isBaristaCleared } from "./gameRules";
+import { isSeatDisabled } from "./seatDisabled";
 import {
   computeDemonBluffNames,
   computeLegionTeammateCount,
@@ -538,7 +540,9 @@ function generateSystemInfoViaAdapter(
   // 检查是否有存活且健康的罂粟种植者
   const isPoppyGrowerAlive = seats.some(
     (s) =>
-      s.role?.id === "poppy_grower" && !s.isDead && !s.isDrunk && !s.isPoisoned
+      s.role?.id === "poppy_grower" &&
+      !s.isDead &&
+      (isBaristaCleared(s) || !isSeatDisabled(s, seats))
   );
 
   const demonDesc =

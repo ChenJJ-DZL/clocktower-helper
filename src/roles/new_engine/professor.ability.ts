@@ -40,7 +40,17 @@ const preCheckTargetDead = async (
   const targetId = targetIds?.[0];
 
   // 🔧 修复：!targetId 在 targetId===0（1号玩家）时误判为未选择 → 复活能力静默失败
+  // 🔧 preview 阶段尚未选目标时，只要场上有已死亡玩家则放行以打开确认选人窗
   if (targetId == null) {
+    if (context.preview === true) {
+      const hasDead = snapshot.seats.some((s) => !isSeatAlive(s));
+      if (hasDead) return context;
+      return {
+        ...context,
+        aborted: true,
+        abortReason: "当前没有已死亡的玩家",
+      };
+    }
     return {
       ...context,
       aborted: true,

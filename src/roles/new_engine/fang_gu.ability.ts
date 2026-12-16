@@ -15,8 +15,10 @@ import {
 } from "../core/roleAbility.types";
 import {
   isImmuneToDemonKill,
+  isSeatProtected,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
+import { isTaowuSeat, tryTaowuSubstitute } from "../../utils/taowuImmunity";
 import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (
@@ -29,20 +31,20 @@ const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const targetId = ctx.targetIds?.[0] ?? ctx.actionNode.targetIds?.[0] ?? null;
+  const seats = ctx.snapshot.seats ?? [];
   const target =
     targetId != null
-      ? ctx.snapshot.seats.find((s: any) => s.id === targetId)
+      ? seats.find((s: any) => s.id === targetId)
       : null;
   const isOutsider = target?.role?.type === "outsider";
   const hasAlreadyJumped = !!(ctx.snapshot as any).fangGuHasJumped;
-  const isTargetAlive = (target == null || isSeatAlive(target));
-  const isProtected =
-    target?.isProtected ||
-    target?.statusEffects?.some((e: any) => e.type === "protected");
-  const aliveCount = ctx.snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
-  const isSoldierImmune = isImmuneToDemonKill(target, true, aliveCount);
-
-  const blocked = isProtected || isSoldierImmune;
+  const isTargetAlive = target == null || isSeatAlive(target);
+  const isProtected = isSeatProtected(target);
+  const aliveCount = seats.filter((s: any) => isSeatAlive(s)).length;
+  const isSoldierImmune = isImmuneToDemonKill(target, true, aliveCount, seats);
+  const zombuulPretend =
+    target?.role?.id === "zombuul" && !(target as any)?.zombuulTrulyDead;
+  const blocked = isProtected || isSoldierImmune || zombuulPretend;
   const canJump = !blocked && isOutsider && isTargetAlive && !hasAlreadyJumped;
 
   let mayorSaved = false;
@@ -51,7 +53,7 @@ const calculate = async (
 
   if (target && !blocked && !canJump && isTargetAlive) {
     const mayorRes = resolveMayorDemonKill(
-      ctx.snapshot.seats,
+      seats,
       target,
       aliveCount,
       undefined,
@@ -129,24 +131,31 @@ const stateUpdate = async (
   if (r?.targetId == null) return ctx;
   const fangGuSeatId = ctx.actionNode.seatId;
   const actualKilledId = r?.mayorSaved ? r?.substituteId : r.targetId;
+  let baseSeats = [...(ctx.snapshot.seats ?? [])];
+  let taowuSaved = false;
+  if (r.killed && !r.mayorSaved && !r.becomesFangGu) {
+    const victimSeat = baseSeats.find((s: any) => s.id === actualKilledId);
+    if (victimSeat && isTaowuSeat(victimSeat)) {
+      const sub = tryTaowuSubstitute(baseSeats, victimSeat);
+      if (sub.saved) {
+        baseSeats = sub.seats;
+        taowuSaved = true;
+      }
+    }
+  }
+  const effectiveKilled = r.killed && !taowuSaved;
   return {
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
       lastKill: {
         demonId: fangGuSeatId,
-        targetId: actualKilledId,
+        targetId: effectiveKilled || r.becomesFangGu ? actualKilledId : null,
         demonRole: "fang_gu",
       },
       fangGuJump: r.becomesFangGu ? r.targetId : null,
       fangGuHasJumped: !!(ctx.snapshot as any).fangGuHasJumped || r.becomesFangGu,
-      // 🔧 修复：方古击杀目标必须落地死亡标记（与三恶魔一致）。
-      //   外来者变方古（不死亡）→ 只更新角色不改死亡状态。
-      //   🔧 跳变规则补全（W8.14.14）：官方规则"在你死后你变成死亡的方古"——
-      //   方古杀外来者时：外来者变成方古（不死亡），**原方古必须死亡**。
-      //   此前实现只改外来者 role，原方古存活 → 场上两个方古 → 第 4 夜起
-      //   队列/判胜状态错乱 → 平安夜死局（SV 9 人局实测 P0）。
-      seats: ctx.snapshot.seats.map((seat: any) => {
+      seats: baseSeats.map((seat: any) => {
         // 原方古（行动者）：跳变时死亡
         if (r.becomesFangGu && seat.id === fangGuSeatId && isSeatAlive(seat)) {
           return {
@@ -176,7 +185,7 @@ const stateUpdate = async (
           };
         }
         // 普通击杀（非外来者）：目标死亡
-        if (seat.id === r.targetId && r.killed && isSeatAlive(seat)) {
+        if (seat.id === r.targetId && effectiveKilled && isSeatAlive(seat)) {
           return {
             ...seat,
             isDead: true,

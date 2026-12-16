@@ -10,7 +10,8 @@ import { unifiedRoleDefinition } from "../roles/unifiedRoleDefinition";
 // ⚠️ 仅调度/展示用途：resolveEvilTwinPairForDisplay 允许启发式占位
 //    （source="heuristic"、resolved=false），**绝不得据此判胜**。
 import { resolveEvilTwinPairForDisplay } from "./evilTwinHelper";
-import { computeIsPoisoned } from "./gameRules";
+import { computeIsPoisoned, isBaristaCleared } from "./gameRules";
+import { isSeatDisabled } from "./seatDisabled";
 import {
   findAbilityGrantingSeat,
   isInheritedAbilityConsumed,
@@ -453,8 +454,7 @@ export function generateDynamicNightQueue(
           (s) =>
             s.role?.id === "poppy_grower" &&
             !isSeatAlive(s) &&
-            !s.isDrunk &&
-            !computeIsPoisoned(s, snapshot.seats as any[])
+            (isBaristaCleared(s) || !isSeatDisabled(s, snapshot.seats as any[]))
         ));
 
     // 🧚 小精灵能力继承：若为非首夜、原本仅首夜行动的角色（如图书管理员、厨师），
@@ -520,8 +520,7 @@ export function generateDynamicNightQueue(
       (s) =>
         s.role?.id === "poppy_grower" &&
         !s.isDead &&
-        !s.isDrunk &&
-        !computeIsPoisoned(s, snapshot.seats as any[])
+        (isBaristaCleared(s) || !isSeatDisabled(s, snapshot.seats as any[]))
     );
     // 🌾 农夫：官方「当你在**夜晚死亡时**，一名存活的善良玩家会变成农夫」
     //    → **条件触发**，不是每夜唤醒。nightOrder 条目描述亦为
@@ -874,8 +873,7 @@ export function generateDynamicNightQueue(
             (s) =>
               s.role?.id === "poppy_grower" &&
               isSeatAlive(s) &&
-              !s.isDrunk &&
-              !computeIsPoisoned(s, snapshot.seats as any[])
+              (isBaristaCleared(s) || !isSeatDisabled(s, snapshot.seats as any[]))
           );
         // 🌀 2026-09-12：疯子伪装成军团时这一步是「军团互认」而非「恶魔互认」——
         //    军团没有爪牙，它的信息形态是"军团玩家互相认亲"。
@@ -1001,8 +999,7 @@ export function generateDynamicNightQueue(
           (s) =>
             s.role?.id === "poppy_grower" &&
             isSeatAlive(s) &&
-            !s.isDrunk &&
-            !computeIsPoisoned(s, snapshot.seats as any[])
+            (isBaristaCleared(s) || !isSeatDisabled(s, snapshot.seats as any[]))
         );
 
       const roleName =

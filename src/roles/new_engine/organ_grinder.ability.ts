@@ -22,12 +22,15 @@ const preCheck = async (
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const effective = ctx.meta.abilityEffective !== false;
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
-        organGrinderActive: true,
+        organGrinderActive: effective,
+        isCorrupted: !effective,
       },
     },
   };
@@ -37,11 +40,12 @@ const stateUpdate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
+  const active = Boolean(r?.organGrinderActive);
   return {
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
-      organGrinderActive: true,
+      organGrinderActive: active,
       _abilityResults: {
         ...((ctx.snapshot as any)._abilityResults ?? {}),
         organGrinder: r,
@@ -54,7 +58,10 @@ const stateUpdate = async (
 const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const log = "[风琴手] 风琴手存活，投票显示已隐藏";
+  const r = ctx.meta.abilityResult as any;
+  const log = r?.organGrinderActive
+    ? "[风琴手] 风琴手存活，投票显示已隐藏"
+    : "[风琴手] 风琴手处于醉酒/中毒状态，投票显示未隐藏";
   console.log(log);
   return {
     ...ctx,

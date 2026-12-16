@@ -15,8 +15,10 @@ import {
 } from "../core/roleAbility.types";
 import {
   isImmuneToDemonKill,
+  isSeatProtected,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
+import { isTaowuSeat, tryTaowuSubstitute } from "../../utils/taowuImmunity";
 import { isSeatAlive } from "../../utils/seatAlive";
 
 const preCheck = async (
@@ -39,20 +41,25 @@ const calculate = async (
     };
   }
 
-  const targetSeat = ctx.snapshot.seats.find((s: any) => s.id === targetId);
-  const isProtected =
-    targetSeat?.isProtected ||
-    targetSeat?.statusEffects?.some((e: any) => e.type === "protected");
-  const aliveCount = ctx.snapshot.seats.filter((s: any) => isSeatAlive(s)).length;
-  const isSoldierImmune = isImmuneToDemonKill(targetSeat, true, aliveCount);
-
+  const seats = ctx.snapshot.seats ?? [];
+  const targetSeat = seats.find((s: any) => s.id === targetId);
+  const isProtected = isSeatProtected(targetSeat);
+  const aliveCount = seats.filter((s: any) => isSeatAlive(s)).length;
+  const isSoldierImmune = isImmuneToDemonKill(
+    targetSeat,
+    true,
+    aliveCount,
+    seats
+  );
+  const zombuulPretend =
+    targetSeat?.role?.id === "zombuul" && !(targetSeat as any)?.zombuulTrulyDead;
   let mayorSaved = false;
   let substituteId: number | null = null;
   let mayorResolution: any = null;
 
-  if (targetSeat && !isProtected && !isSoldierImmune) {
+  if (targetSeat && !isProtected && !isSoldierImmune && !zombuulPretend) {
     const mayorRes = resolveMayorDemonKill(
-      ctx.snapshot.seats,
+      seats,
       targetSeat,
       aliveCount,
       undefined,
@@ -69,7 +76,9 @@ const calculate = async (
     }
   }
 
-  const killed = Boolean(targetSeat && !isProtected && !isSoldierImmune);
+  const killed = Boolean(
+    targetSeat && !isProtected && !isSoldierImmune && !zombuulPretend
+  );
 
   return {
     ...ctx,
@@ -137,18 +146,32 @@ const stateUpdate = async (
     };
   }
 
+  let baseSeats = [...(ctx.snapshot.seats ?? [])];
+  let taowuSaved = false;
+  if (r?.killed && !r?.mayorSaved && actualKilledId != null) {
+    const victimSeat = baseSeats.find((s: any) => s.id === actualKilledId);
+    if (victimSeat && isTaowuSeat(victimSeat)) {
+      const sub = tryTaowuSubstitute(baseSeats, victimSeat);
+      if (sub.saved) {
+        baseSeats = sub.seats;
+        taowuSaved = true;
+      }
+    }
+  }
+  const effectiveKilled = Boolean(r?.killed) && !taowuSaved;
+
   return {
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
       lastKill: {
         demonId: ctx.actionNode.seatId,
-        targetId: actualKilledId,
+        targetId: effectiveKilled ? actualKilledId : null,
         demonRole: "vortox",
-        killed: r?.killed ?? false,
+        killed: effectiveKilled,
       },
       vortoxActive: true,
-      seats: ctx.snapshot.seats.map((seat: any) => {
+      seats: baseSeats.map((seat: any) => {
         // 镇长替死：镇长存活
         if (r?.mayorSaved && seat.id === r.targetId) {
           return seat;
@@ -166,7 +189,7 @@ const stateUpdate = async (
           };
         }
         // 正常被涡流击杀
-        if (r?.killed && seat.id === r.targetId && isSeatAlive(seat)) {
+        if (effectiveKilled && seat.id === r.targetId && isSeatAlive(seat)) {
           return {
             ...seat,
             isDead: true,

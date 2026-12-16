@@ -388,16 +388,15 @@ export const ROLE_WIN_CODES = {
   fearmonger: ["FEARMONGER_TARGET_EXECUTED"],
   legion: ["LEGION_THRESHOLD", "LEGION_ALL_DEAD"],
   grandmother: ["GRANDMOTHER_GRANDCHILD_EXECUTED"],
-  // ── 已知缺口：官方有胜负能力，但判胜注册表尚未登记对应 reasonCode ──
-  //    （任务口径：politician / heretic 缺失只登记 INFO，避免把「规则未落地」
-  //      与「代码违反规则」混为一谈；修复时把 code 补进 winReasonCodes 并移出本组）
-  heretic: [],
+  // ── 已知/已收口胜负能力映射 ──
+  //    （politician 依赖说书人主观裁定“最负责任玩家”，保留 KNOWN_WIN_CODE_GAPS；
+  //      heretic 已通过 HERETIC_SWAP_* 接入判胜注册表）
+  heretic: ["HERETIC_SWAP_GOOD_WIN", "HERETIC_SWAP_EVIL_WIN"],
   politician: [],
 } as const satisfies Record<string, readonly WinReasonCode[]>;
 
 /** 已知胜负 reasonCode 缺口（缺 code 时降级 INFO，而非 P1） */
 export const KNOWN_WIN_CODE_GAPS: ReadonlySet<string> = new Set([
-  "heretic",
   "politician",
 ]);
 

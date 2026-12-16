@@ -23,6 +23,8 @@ import {
   nightInfoSeed,
 } from "../core/deterministicRandom";
 import { isSeatDead } from "../../utils/seatAlive";
+import { isBaristaCleared } from "../../utils/gameRules";
+import { isSeatDisabled } from "../../utils/seatDisabled";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
@@ -30,15 +32,25 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   );
   if (!seat) return { ...ctx, aborted: true, abortReason: "未找到座位" };
 
+  const effects = seat.statusEffects ?? ctx.snapshot.statusEffects?.[seat.id] ?? [];
+  const disabledByStatus =
+    !isBaristaCleared(seat as any) &&
+    isSeatDisabled({ ...(seat as any), statusEffects: effects }, ctx.snapshot.seats as any);
   const isDrunk =
-    (seat.statusEffects ?? []).some((e: any) => e.type === "drunk") ||
+    effects.some((e: any) => e.type === "drunk") ||
     seat.isDrunk === true ||
     ctx.meta.isDrunk === true;
   const isPoisoned =
-    (seat.statusEffects ?? []).some((e: any) => e.type === "poisoned") ||
+    effects.some((e: any) => e.type === "poisoned" || e.type === "poison") ||
     seat.isPoisoned === true ||
-    ctx.meta.isPoisoned === true;
-  const isAbilityActive = !(isDrunk || isPoisoned);
+    ctx.meta.isPoisoned === true ||
+    (disabledByStatus && !isDrunk);
+  const isAbilityActive =
+    ctx.meta.abilityEffective !== false &&
+    ctx.meta.isAbilityActive !== false &&
+    !disabledByStatus &&
+    !isDrunk &&
+    !isPoisoned;
 
   // 只有在夜晚死亡才触发农夫传递
   const isNight =
@@ -82,7 +94,8 @@ export function pickFarmerSuccessor(
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const isAbilityActive = ctx.meta.isAbilityActive !== false;
+  const isAbilityActive =
+    ctx.meta.abilityEffective !== false && ctx.meta.isAbilityActive !== false;
 
   // 🎲 确定性随机：同一夜、同一农夫的重复计算（提示预演 / 实际执行）必须挑到
   // 同一名继承者，否则「当前的行动」提示与实际改写的座位会对不上。

@@ -10,6 +10,19 @@
  *   （镇民/外来者）替换为戏子，数量不变。
  */
 import type { Seat } from "../../app/data";
+import { isBaristaCleared } from "./gameRules";
+import { isSeatDisabled } from "./seatDisabled";
+
+/** 场上是否存在清醒健康的异端分子（即使已死亡，只要未醉酒/中毒即生效） */
+export function hasEffectiveHeretic(seats: Seat[]): boolean {
+  return seats.some(
+    (s) =>
+      (s.role?.id === "heretic" ||
+        (s as any).philosopherGainedRole === "heretic" ||
+        (s as any).grantedRoleId === "heretic") &&
+      (isBaristaCleared(s) || !isSeatDisabled(s, seats))
+  );
+}
 
 /** 场上是否有戏子（不论死活） */
 export function hasActorInGame(seats: Seat[]): boolean {
@@ -23,6 +36,16 @@ export function applyActorVictoryFlip(
 ): "good" | "evil" | undefined | null {
   if (!winner) return winner;
   if (!hasActorInGame(seats)) return winner;
+  return winner === "good" ? "evil" : "good";
+}
+
+/** 异端分子胜负对调：有清醒健康的异端分子在场时调换判定结果 */
+export function applyHereticVictoryFlip(
+  winner: "good" | "evil" | undefined | null,
+  seats: Seat[]
+): "good" | "evil" | undefined | null {
+  if (!winner) return winner;
+  if (!hasEffectiveHeretic(seats)) return winner;
   return winner === "good" ? "evil" : "good";
 }
 

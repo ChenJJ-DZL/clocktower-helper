@@ -54,6 +54,21 @@ import { taotieAbility } from "../new_engine/taotie.ability";
 import { taowuAbility } from "../new_engine/taowu.ability";
 import { widowAbility } from "../new_engine/widow.ability";
 import { zhenAbility } from "../new_engine/zhen.ability";
+import { applyHereticVictoryFlip, hasEffectiveHeretic } from "../../utils/actorVictory";
+import { isSeatProtected, isImmuneToDemonKill, resolveMayorDemonKill } from "../../utils/soldierImmunity";
+import { applyXaanDoomPoison, resolveXaanNightPoison } from "../../utils/xaanRule";
+import { alHadikhiaAbility } from "../new_engine/al_hadikhia.ability";
+import { bansheeAbility } from "../new_engine/banshee.ability";
+import { dreamerAbility } from "../new_engine/dreamer.ability";
+import { hadesiaAbility } from "../new_engine/hadesia.ability";
+import { legionAbility } from "../new_engine/legion.ability";
+import { lord_of_typhonAbility } from "../new_engine/lord_of_typhon.ability";
+import { organ_grinderAbility } from "../new_engine/organ_grinder.ability";
+import { shamanAbility } from "../new_engine/shaman.ability";
+import { slayerAbility } from "../new_engine/slayer.ability";
+import { vortoxAbility } from "../new_engine/vortox.ability";
+import { xaanAbility } from "../new_engine/xaan.ability";
+import { yaggababbleAbility } from "../new_engine/yaggababble.ability";
 import { board, runRole } from "./_tbHarness";
 
 const poisonSeat = (seats: any[], id = 0) =>
@@ -669,5 +684,294 @@ describe("W12.16 二轮深扫补充修复回归", () => {
       targetId: 0,
     });
     expect(barberEvt.nextActionHint).not.toBe("BARBER_SWAP_NEEDED");
+  });
+
+  it("Fix I: 异端分子(heretic) 死亡仍生效、醉酒/中毒失效、咖啡师免疫恢复且 checkGameEnd 反转胜负并带 reasonCode", () => {
+    const deadHereticGoodWin = board(["heretic", "chef", "imp"]).map((s, i) =>
+      i === 0 || i === 2 ? { ...s, isDead: true } : s
+    );
+    expect(hasEffectiveHeretic(deadHereticGoodWin)).toBe(true);
+    expect(applyHereticVictoryFlip("good", deadHereticGoodWin)).toBe("evil");
+    const endDeadHeretic = checkGameEnd(deadHereticGoodWin, "execution", 2);
+    expect(endDeadHeretic.winner).toBe("Evil");
+    expect((endDeadHeretic as any).reasonCode).toBe("HERETIC_SWAP_EVIL_WIN");
+
+    const poisonedHeretic = poisonSeat(board(["heretic", "chef", "imp"]), 0).map(
+      (s, i) => (i === 2 ? { ...s, isDead: true } : s)
+    );
+    expect(hasEffectiveHeretic(poisonedHeretic)).toBe(false);
+    expect(applyHereticVictoryFlip("good", poisonedHeretic)).toBe("good");
+    const endPoisoned = checkGameEnd(poisonedHeretic, "execution", 2);
+    expect(endPoisoned.winner).toBe("Good");
+    expect((endPoisoned as any).reasonCode).toBe("DEMON_ALL_DEAD");
+
+    const baristaHeretic = poisonedHeretic.map((s, i) =>
+      i === 0 ? { ...s, baristaCleared: true } : s
+    );
+    expect(hasEffectiveHeretic(baristaHeretic)).toBe(true);
+    const endBarista = checkGameEnd(baristaHeretic, "execution", 2);
+    expect(endBarista.winner).toBe("Evil");
+    expect((endBarista as any).reasonCode).toBe("HERETIC_SWAP_EVIL_WIN");
+  });
+
+  it("Fix J: 猎手/筑梦师/报丧女妖/风琴手/灵言师/哈迪寂亚 遵循毒醉门控与首夜守卫", async () => {
+    const poisonedSlayer = poisonSeat(board(["slayer", "imp", "chef"]), 0);
+    const slayerBlocked = await runRole(slayerAbility, poisonedSlayer, 0, {
+      night: 2,
+      phase: "day",
+      targets: [1],
+    });
+    expect(slayerBlocked.meta.abilityEffective).toBe(false);
+    expect(slayerBlocked.meta.abilityResult?.killed).toBe(false);
+    expect(slayerBlocked.snapshot.seats[1].isDead).toBe(false);
+
+    const healthySlayer = board(["slayer", "imp", "chef"]);
+    const slayerHit = await runRole(slayerAbility, healthySlayer, 0, {
+      night: 2,
+      phase: "day",
+      targets: [1],
+    });
+    expect(slayerHit.meta.abilityResult?.killed).toBe(true);
+    expect(slayerHit.snapshot.seats[1].isDead).toBe(true);
+
+    const poisonedDreamer = poisonSeat(
+      board(["dreamer", "chef", "imp", "poisoner"]),
+      0
+    );
+    const dRes = await runRole(dreamerAbility, poisonedDreamer, 0, {
+      night: 2,
+      targets: [1],
+    });
+    expect(dRes.meta.abilityEffective).toBe(false);
+    expect(dRes.meta.isCorrupted).toBe(true);
+
+    const bansheePoisoned = poisonSeat(
+      board(["banshee", "imp", "chef"]),
+      0
+    ).map((s, i) => (i === 0 ? { ...s, isDead: true, diedAtNight: 2 } : s));
+    const bRes = await runRole(bansheeAbility, bansheePoisoned, 0, {
+      night: 2,
+      meta: { killedByDemon: true },
+    });
+    expect(bRes.meta.abilityEffective).toBe(false);
+    expect(bRes.meta.abilityResult?.bansheeAwakened).toBe(false);
+    expect((bRes.snapshot as any).bansheeAwakened).not.toBe(true);
+
+    const ogPoisoned = poisonSeat(
+      board(["organ_grinder", "chef", "imp"]),
+      0
+    );
+    const ogRes = await runRole(organ_grinderAbility, ogPoisoned, 0, {
+      night: 2,
+    });
+    expect(ogRes.meta.abilityResult?.organGrinderActive).toBe(false);
+    expect((ogRes.snapshot as any).organGrinderActive).toBe(false);
+
+    const shamanPoisoned = poisonSeat(board(["shaman", "chef", "imp"]), 0);
+    const shRes = await runRole(shamanAbility, shamanPoisoned, 0, {
+      night: 1,
+      phase: "firstNight",
+    });
+    expect(shRes.meta.abilityResult?.keyword).toBeNull();
+    expect(shRes.meta.abilityResult?.isCorrupted).toBe(true);
+
+    const hadN1 = await runRole(
+      hadesiaAbility,
+      board(["hadesia", "chef", "empath", "imp"]),
+      0,
+      { night: 1, phase: "firstNight", targets: [1, 2, 3] }
+    );
+    expect(hadN1.aborted).toBe(true);
+
+    const alPoisoned = poisonSeat(
+      board(["al_hadikhia", "chef", "empath", "saint"]),
+      0
+    );
+    const alRes = await runRole(alHadikhiaAbility, alPoisoned, 0, {
+      night: 2,
+      targets: [1, 2, 3],
+    });
+    expect(alRes.meta.abilityEffective).toBe(false);
+    expect((alRes.snapshot as any).alHadikhiaTargets).toBeUndefined();
+    expect(alRes.meta.pendingModal).toBeUndefined();
+  });
+
+  it("Fix K: soldierImmunity(poison别名/咖啡师) 与 恶魔保护/士兵/梼杌防护一致性", async () => {
+    const soldierPoisonAlias = {
+      id: 0,
+      role: APP_ROLES.find((r) => r.id === "soldier"),
+      statusEffects: [{ type: "poison" }],
+    };
+    expect(isImmuneToDemonKill(soldierPoisonAlias as any)).toBe(false);
+    expect(
+      isImmuneToDemonKill({ ...soldierPoisonAlias, baristaCleared: true } as any)
+    ).toBe(true);
+    expect(isSeatProtected({ isProtected: true } as any)).toBe(true);
+    const mayorSeats = board(["imp", "mayor", "chef"]);
+    const drunkMayor = { ...mayorSeats[1], isDrunk: true };
+    expect(resolveMayorDemonKill(mayorSeats, drunkMayor, 3, 0.1).reason).toBe(
+      "disabled_by_status"
+    );
+    expect(
+      resolveMayorDemonKill(
+        mayorSeats,
+        { ...drunkMayor, baristaCleared: true },
+        3,
+        0.1
+      ).substituted
+    ).toBe(true);
+
+    const typhonN1 = await runRole(
+      lord_of_typhonAbility,
+      board(["lord_of_typhon", "chef", "imp"]),
+      0,
+      { night: 1, phase: "firstNight", targets: [1] }
+    );
+    expect(typhonN1.meta.abilityResult?.isFirstNightSetup).toBe(true);
+    expect(typhonN1.meta.abilityResult?.killed).toBe(false);
+    expect(typhonN1.snapshot.seats[1].isDead).toBe(false);
+    expect(lord_of_typhonAbility.targetConfig?.min).toBe(1);
+
+    const typhonVsSoldier = await runRole(
+      lord_of_typhonAbility,
+      board(["lord_of_typhon", "soldier", "chef"]),
+      0,
+      { night: 2, targets: [1] }
+    );
+    expect(typhonVsSoldier.meta.abilityResult?.killed).toBe(false);
+    expect(typhonVsSoldier.snapshot.seats[1].isDead).toBe(false);
+
+    const taowuBoards = (demonId: string) =>
+      board([demonId, "imp", "poisoner", "chef"]).map((s, i) =>
+        i === 1
+          ? {
+              ...s,
+              role: { id: "taowu", name: "梼杌", type: "demon" },
+            }
+          : s
+      );
+
+    const typhonVsTaowu = await runRole(
+      lord_of_typhonAbility,
+      taowuBoards("lord_of_typhon"),
+      0,
+      { night: 2, targets: [1] }
+    );
+    expect(typhonVsTaowu.meta.abilityResult?.taowuSubstituted).toBe(true);
+    expect(typhonVsTaowu.snapshot.seats[1].isDead).toBe(false);
+    expect(
+      (typhonVsTaowu.snapshot.seats[2].statusEffects ?? []).some(
+        (e: any) => e.type === "lost_ability"
+      )
+    ).toBe(true);
+
+    const protectedChef = board([
+      "yaggababble",
+      "chef",
+      "soldier",
+      "imp",
+    ]).map((s, i) => (i === 1 ? { ...s, isProtected: true } : s));
+    const yagProtected = await runRole(yaggababbleAbility, protectedChef, 0, {
+      night: 2,
+      targets: [1],
+      storytellerInput: { curseSpoken: true, spokenCount: 1 },
+    });
+    expect(yagProtected.meta.abilityResult?.killedIds).toEqual([]);
+    expect(yagProtected.snapshot.seats[1].isDead).toBe(false);
+
+    const lilVsSoldier = await runRole(
+      lil_monstaAbility,
+      board(["lil_monsta", "poisoner", "soldier", "chef"]),
+      0,
+      {
+        night: 2,
+        targets: [2],
+        snapshot: { lilMonstaHolder: 1 },
+      }
+    );
+    expect(lilVsSoldier.snapshot.seats[2].isDead).toBe(false);
+
+    const legVsProtected = await runRole(
+      legionAbility,
+      board(["legion", "chef", "empath"]).map((s, i) =>
+        i === 1 ? { ...s, isProtected: true } : s
+      ),
+      0,
+      { night: 2, targets: [1] }
+    );
+    expect(legVsProtected.meta.abilityResult?.killedPlayerId).toBeNull();
+    expect(legVsProtected.meta.abilityResult?.isBlocked).toBe(true);
+    expect(legVsProtected.snapshot.seats[1].isDead).toBe(false);
+
+    const vortoxVsTaowu = await runRole(
+      vortoxAbility,
+      taowuBoards("vortox"),
+      0,
+      { night: 2, targets: [1] }
+    );
+    expect(vortoxVsTaowu.snapshot.seats[1].isDead).toBe(false);
+    expect(
+      (vortoxVsTaowu.snapshot.seats[2].statusEffects ?? []).some(
+        (e: any) => e.type === "lost_ability"
+      )
+    ).toBe(true);
+  });
+
+  it("Fix L: 限(xaan) 等同于初始外来者数量的夜晚使全部镇民中毒至下个黄昏，死亡/中毒即解除", async () => {
+    const initialSeats = board(["xaan", "chef", "empath", "butler", "saint", "imp"]);
+    // 初始 2 名外来者（butler + saint），中途就算外来者变化，仍以第 2 夜为准
+    const currentSeats = board(["xaan", "chef", "empath", "butler", "baron", "imp"]);
+
+    const n1 = resolveXaanNightPoison({
+      seats: currentSeats,
+      initialSeats,
+      nightCount: 1,
+    });
+    expect(n1.triggered).toBe(false);
+    expect(n1.initialOutsiderCount).toBe(2);
+
+    const n2Run = await runRole(xaanAbility, currentSeats, 0, {
+      night: 2,
+      snapshot: { initialSeats },
+    });
+    expect(n2Run.meta.abilityResult?.triggered).toBe(true);
+    expect(n2Run.meta.abilityResult?.targetTownsfolkIds).toEqual([1, 2]);
+    const n2Seats = n2Run.snapshot.seats as any[];
+    expect(computeIsPoisoned(n2Seats[1], n2Seats)).toBe(true);
+    expect(computeIsPoisoned(n2Seats[2], n2Seats)).toBe(true);
+    expect(computeIsPoisoned(n2Seats[3], n2Seats)).toBe(false); // 外来者不中毒
+    expect(computeIsPoisoned(n2Seats[5], n2Seats)).toBe(false); // 恶魔不中毒
+
+    // 限死亡后，源自限的中毒立即失效（SOURCE_DEPENDENT_POISON_SOURCES）
+    const afterXaanDead = n2Seats.map((s, i) =>
+      i === 0 ? { ...s, isDead: true } : s
+    );
+    expect(computeIsPoisoned(afterXaanDead[1], afterXaanDead)).toBe(false);
+    expect(computeIsPoisoned(afterXaanDead[2], afterXaanDead)).toBe(false);
+
+    // 限中毒时同样立即失效
+    const afterXaanPoisoned = poisonSeat(n2Seats, 0);
+    expect(computeIsPoisoned(afterXaanPoisoned[1], afterXaanPoisoned)).toBe(
+      false
+    );
+
+    // 第 3 夜不再触发；0 外来者永不触发；咖啡师免疫的镇民不中限毒
+    const n3 = applyXaanDoomPoison(currentSeats, initialSeats, 3);
+    expect(n3.resolution.triggered).toBe(false);
+    const zeroOutsider = applyXaanDoomPoison(
+      board(["xaan", "chef", "imp"]),
+      board(["xaan", "chef", "imp"]),
+      1
+    );
+    expect(zeroOutsider.resolution.triggered).toBe(false);
+
+    const baristaTown = currentSeats.map((s, i) =>
+      i === 1 ? { ...s, baristaCleared: true } : s
+    );
+    const n2Barista = applyXaanDoomPoison(baristaTown, initialSeats, 2);
+    expect(n2Barista.resolution.targetTownsfolkIds).toEqual([2]);
+    expect(computeIsPoisoned(n2Barista.seats[1] as any, n2Barista.seats as any[])).toBe(
+      false
+    );
   });
 });

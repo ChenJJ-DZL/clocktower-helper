@@ -44,7 +44,8 @@ const calculateResult = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const { snapshot, targetIds, meta } = context;
-  const isAbilityActive = meta.isAbilityActive ?? true;
+  const isAbilityActive =
+    meta.abilityEffective !== false && meta.isAbilityActive !== false;
   const targets = targetIds || [];
 
   if (targets.length !== 1) {
@@ -76,12 +77,8 @@ const calculateResult = async (
   //   涡流死后仍会把信息作假。统一走 SST `isVortoxWorldActive`。
   const hasVortox = isVortoxWorldActive(snapshot.seats as any);
 
-  // 确定是否应该显示正确信息
-  let shouldShowCorrect = isAbilityActive;
-  if (hasVortox || isVortoxWorld) {
-    // 涡流在场时，镇民信息必定错误
-    shouldShowCorrect = !shouldShowCorrect;
-  }
+  // 确定是否应该显示正确信息（受醉酒/中毒或涡流任一干扰均为假）
+  const shouldShowCorrect = !(!isAbilityActive || hasVortox || isVortoxWorld);
 
   // 获取所有角色分类（availableRoles 缺失时兜底用在场角色，避免 getRandom 空池返回 undefined）
   const allRoles =
@@ -150,7 +147,15 @@ const calculateResult = async (
     actualRole,
   };
 
-  return { ...context, meta: { ...context.meta, abilityResult: result } };
+  return {
+    ...context,
+    meta: {
+      ...context.meta,
+      isCorrupted: !shouldShowCorrect,
+      hasVortox: hasVortox || isVortoxWorld,
+      abilityResult: result,
+    },
+  };
 };
 
 export const dreamerAbility = createRoleAbility({

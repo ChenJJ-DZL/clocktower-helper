@@ -8,6 +8,8 @@
  */
 
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
+import { computeIsPoisoned, isBaristaCleared } from "../../utils/gameRules";
+import { isImmuneToDemonKill, isSeatProtected } from "../../utils/soldierImmunity";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
@@ -70,11 +72,18 @@ const findPoisonedTargets = async (
 ): Promise<MiddlewareContext> => {
   const { snapshot } = context;
 
-  const poisonedTargets = snapshot.seats
+  const seats = snapshot.seats ?? [];
+  const poisonedTargets = seats
     .filter((s: any) => {
       if (isSeatDead(s)) return false;
+      if (isSeatProtected(s) || isImmuneToDemonKill(s, true, undefined, seats)) {
+        return false;
+      }
+      if (isBaristaCleared(s)) return false;
       const effects = s.statusEffects ?? snapshot.statusEffects?.[s.id] ?? [];
-      return effects.some((e: any) => e.type === "poisoned");
+      const candidateSeat =
+        s.statusEffects === undefined ? { ...s, statusEffects: effects } : s;
+      return computeIsPoisoned(candidateSeat, seats);
     })
     .map((s: any) => s.id);
 

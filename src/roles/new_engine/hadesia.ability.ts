@@ -21,9 +21,26 @@ import {
   postProcess as alHadikhiaPostProcess,
 } from "./al_hadikhia.ability";
 
+const calculate = async (
+  ctx: MiddlewareContext
+): Promise<MiddlewareContext> => {
+  const result = await alHadikhiaCalculate(ctx);
+  if (ctx.meta.abilityEffective === false) {
+    return {
+      ...result,
+      meta: {
+        ...result.meta,
+        abilityResult: { ...(result.meta?.abilityResult ?? {}), effective: false },
+      },
+    };
+  }
+  return result;
+};
+
 export const hadesiaAbility = createRoleAbility({
   /** 角色标识符：data.ts 的哈迪寂亚座位 */
   roleId: "hadesia",
+  effectSemantics: "kill",
   /** 能力标识符 */
   abilityId: "hadesia_night",
   /** 能力中文名 */
@@ -34,6 +51,7 @@ export const hadesiaAbility = createRoleAbility({
   firstNightPriority: null,
   otherNightPriority: 51,
   firstNightOnly: false,
+  otherNightOnly: true,
   /** 唤醒提示词 ID */
   wakePromptId: "role.hadesia.wake",
 
@@ -48,7 +66,7 @@ export const hadesiaAbility = createRoleAbility({
   },
 
   preCheck: [alHadikhiaPreCheck],
-  calculate: [alHadikhiaCalculate],
+  calculate: [calculate],
   stateUpdate: [alHadikhiaStateUpdate],
   postProcess: [alHadikhiaPostProcess],
 });

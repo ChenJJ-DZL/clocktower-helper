@@ -72,8 +72,26 @@ export function findFarmerSuccessionTrigger<T extends FarmerGuardSeatLike>(
     const seat = prevSeats.find((s) => s.id === id);
     if (!seat) return false;
     if (seat.role?.id !== "farmer") return false;
-    if (seat.isDrunk || seat.isPoisoned) return false;
-    if (isPoisonedByAura?.(seat, prevSeats)) return false;
+    const effects = Array.isArray((seat as any).statusEffects)
+      ? ((seat as any).statusEffects as any[])
+      : [];
+    const baristaCleared =
+      (seat as any).isBaristaImmune === true ||
+      effects.some(
+        (e: any) => e?.type === "barista" && e?.data?.isAbilityEffective !== false
+      );
+    if (!baristaCleared) {
+      if (seat.isDrunk || seat.isPoisoned) return false;
+      if (
+        effects.some(
+          (e: any) =>
+            e?.type === "drunk" || e?.type === "poisoned" || e?.type === "poison"
+        )
+      ) {
+        return false;
+      }
+      if (isPoisonedByAura?.(seat, prevSeats)) return false;
+    }
     return true;
   });
 }

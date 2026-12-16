@@ -54,8 +54,20 @@ const calculate = async (
       ? ctx.snapshot.seats.find((s: any) => s.id === targetId)
       : null;
 
+  const stRecluseAsDemon = (ctx.storytellerInput as any)?.recluseAsDemon;
+  const isRecluseDemon =
+    target?.role?.id === "recluse" &&
+    (stRecluseAsDemon !== undefined
+      ? Boolean(stRecluseAsDemon)
+      : (target as any).registerAsEvil !== false &&
+        (target as any).registerAsDemon !== false);
+  const isSpyDemon =
+    target?.role?.id === "spy" && (target as any).registerAsDemon === true;
   const isDemon =
-    target?.roleType === "demon" || target?.role?.type === "demon";
+    target?.roleType === "demon" ||
+    target?.role?.type === "demon" ||
+    isRecluseDemon ||
+    isSpyDemon;
   const effective = ctx.meta.abilityEffective !== false;
   const targetDies = !isDemon && targetId != null && effective;
 

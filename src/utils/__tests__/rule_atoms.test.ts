@@ -455,7 +455,7 @@ describe("语义对账 · compareRuleAtoms 分级口径", () => {
 });
 
 describe("胜负能力映射表 ROLE_WIN_CODES", () => {
-  it("覆盖任务要求的关键角色，且 politician/heretic 登记为已知缺口", () => {
+  it("覆盖任务要求的关键角色，heretic 已注册对应 reasonCode，politician 保留为已知缺口", () => {
     for (const roleId of [
       "saint",
       "mayor",
@@ -473,9 +473,12 @@ describe("胜负能力映射表 ROLE_WIN_CODES", () => {
       expect(roleId in ROLE_WIN_CODES, `${roleId} 应出现在 ROLE_WIN_CODES`).toBe(true);
     }
     expect(KNOWN_WIN_CODE_GAPS.has("politician")).toBe(true);
-    expect(KNOWN_WIN_CODE_GAPS.has("heretic")).toBe(true);
+    expect(KNOWN_WIN_CODE_GAPS.has("heretic")).toBe(false);
     expect(winCodesForRole("politician")).toEqual([]);
-    expect(winCodesForRole("heretic")).toEqual([]);
+    expect(winCodesForRole("heretic")).toEqual([
+      "HERETIC_SWAP_GOOD_WIN",
+      "HERETIC_SWAP_EVIL_WIN",
+    ]);
   });
 
   it("映射的每个 reasonCode 都真实存在于 WIN_REASON_META", () => {

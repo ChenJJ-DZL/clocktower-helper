@@ -1,5 +1,32 @@
 # 更新日志
 
+## W12.16 — 盲区收口：异端分子判胜 / 限（Xaan）中毒 / 毒源动态失效 / 范例与 E2E 补盲（2026-12-16）
+
+> 承接 W12.15.326 之后的增量审计：把已检出问题残留边角、新判胜未登记、官方范例与 E2E 断言盲区一并收口（未升版本号，应用版本仍为 W12.15.326）。
+
+### 一、判胜与规则落地
+1. **异端分子（Heretic）胜负对调**：新增 `HERETIC_SWAP_GOOD_WIN` / `HERETIC_SWAP_EVIL_WIN` reasonCode（`winReasonCodes.ts` + `winReasonMatrix` 正反例）；`app/gameLogic.ts` 在 `checkGameEndCore` 外层统一按在场异端分子对调原判胜结果并保留原始证据；`useConfirmHandlers` 的圣徒/善良双子/呆瓜等处决链路通过 `actorVictory.applyHereticVictoryFlip` 走同一裁定；`ruleAtoms.ROLE_WIN_CODES` 登记 heretic 并移出 `KNOWN_WIN_CODE_GAPS`。
+2. **限（Xaan）群体中毒**：新增 `src/utils/xaanRule.ts`（按初始外来者数决定生效夜晚，令所有镇民中毒至下个黄昏），`xaan.ability.ts` 接入并补毒醉/失能门控。
+3. **中毒来源动态失效**：`gameRules.ts` 新增 `isPoisonEffectCurrentlyActive` / `cleanupDeadSourcePoisons`，来源死亡或失能的 widow / leech 持续毒实时失效；统一替换多处手写毒醉判断为 `isSeatDisabled` / `isBaristaCleared`（hooks、`StorytellerTuningContext`、`VoteInputModal`、多个 ability 文件）。
+4. **引擎/UI 深水区修复**：方古跳变状态透传并落库；教授 `preview` 阶段误中止导致选人窗无法弹出；呆瓜处决 `KLUTZ_CHOICE` 被 `EXECUTION_RESULT` 覆盖；`spy_magician` 相克规则补入 `jinxes.json`。
+
+### 二、官方范例编码
+- 新增 `tests/conformance/examples/exp_batch3/4/5.test.ts`（39 条），官方范例编码 **267 → 403 / 438（92.0%）**。
+- `waivers.json` 移除冗余的 `lord_of_typhon` target.count 登记（waived 21 → 20）；刷新 `outputs/rule_conformance/baseline.json`。
+
+### 三、E2E 补盲
+- `e2e/special/x07_death_chain.spec.ts` / `x08_madness.spec.ts` 取消 skip 并扩展真机点击流（X07 14 条 + X08 3 条，共 17 passed）。其中 X07-11 按官方边界拆为「祖母+农夫」与「心上人」两案：心上人死亡默认令座位号最小的其他存活玩家醉酒（8 人局里正是 2 号农夫），醉酒的农夫夜死不触发传承，原单案断言随机失败属测试设计问题。
+- 新增 `e2e/regression/expansion_and_fabled_assertions.spec.ts`（15 passed）：13 个传奇角色选择/锁定/操作面板、16 个旅行者落座与暮色/日间入口、54 个扩充与实验角色首夜实机（消费 `travelers` 形状修正、革命家按钮正则、E6 二次开局清 localStorage）。
+- L6 E2E 断言型覆盖：100 角色 / 798 条 → **183 角色 / 897 条**。
+
+### 四、混沌不变量与验收
+- `chaos.ts` / `chaos-tb.ts` / `chaos-omni.ts` 的 I-CH8 增加 `HERETIC_SWAP_GOOD_WIN` 合法豁免（异端分子对调原邪恶胜 ⇒ 善良胜且恶魔仍存活属规则内结果）；此前 chaos:omni 472 局中 5 局违例即此因。
+- 验收（2026-12-16）：
+  - `npx tsc --noEmit` 0 错；`npx vitest run` **458 文件 / 6420 用例全绿**（74.7s）；Biome lint **0 errors**；`next build` ✓（First Load JS 102 kB）。
+  - `conformance:audit`：官方 232 · 项目 183 · 已映射 178 · **P0=0 P1=0 P2=0 INFO=44 waived=20**；L3 官方范例 403/438 · 语义偏差 15；L4 fuzz 12 局 / 246 动作 / 0 违例；chaos:all 900 局 + chaos:tb 100 局 + chaos:omni 472 局 = **1472 局 0 违例**；mutation 23/23（100%）。
+  - `verify:all --skip=build` **单次整轮 13 步 ALL GREEN（46m19s，退出码 0）**：tsc(4.6s) / vitest(74.7s) / coverage(1.6s) / ratchet(1.7s) / conformance(8.7s) / terminal(539.4s) / matrix(144.2s) / roleCoverage(1.1s) / roleScenarios(1311.3s，118 passed) / nightOrder(49.3s) / modals(9.1s，7 文件 50 用例) / dayCycle(21.8s) / orphan(611.7s，12 passed)。
+  - 新增 E2E 复跑：`x07_death_chain.spec.ts` + `x08_madness.spec.ts` 17 passed；`expansion_and_fabled_assertions.spec.ts` 15 passed（2.9m）。
+
 ## W12.15.326 — 新版报告缺陷修复批次二（2026-12-15）
 
 > 收口《Role Testing Full Report W12.11.126》批次一后剩余项：能力文件裸 isDead、瘟疫医生说书人代使爪牙能力 UI、女祭司（实验角色）公开、Biome lint 债务。

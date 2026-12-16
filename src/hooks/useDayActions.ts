@@ -375,8 +375,8 @@ export function useDayActions(deps: DayActionsDeps) {
                 nominatorSeat.role?.id !== "recluse") ||
                 isSpyAsTownsfolk ||
                 isRecluseAsTownsfolk) &&
-              !nominatorSeat.isDrunk &&
-              !isActorDisabledByPoisonOrDrunk(nominatorSeat));
+              (isBaristaCleared(nominatorSeat) ||
+                !isSeatDisabled(nominatorSeat, seats)));
 
           const nominatorName = nominatorSeat?.role?.name || "镇民";
 
@@ -485,15 +485,22 @@ export function useDayActions(deps: DayActionsDeps) {
 
         markAbilityUsed("golem", sourceId);
 
+        const isGolemDisabled =
+          !isBaristaCleared(nominatorSeat) && isSeatDisabled(nominatorSeat, seats);
         const targetSeat = seats.find((s) => s.id === id);
         const isRecluseDemon =
           targetSeat?.role?.id === "recluse" &&
-          (targetSeat as any).registerAsEvil !== false;
+          (targetSeat as any).registerAsEvil !== false &&
+          (targetSeat as any).registerAsDemon !== false;
+        const isSpyDemon =
+          targetSeat?.role?.id === "spy" &&
+          (targetSeat as any).registerAsDemon === true;
         const isDemon =
           targetSeat &&
           (targetSeat.role?.type === "demon" ||
             targetSeat.isDemonSuccessor ||
-            isRecluseDemon);
+            isRecluseDemon ||
+            isSpyDemon);
 
         setNominationRecords(
           (prev: { nominators: Set<number>; nominees: Set<number> }) => ({
@@ -525,7 +532,7 @@ export function useDayActions(deps: DayActionsDeps) {
         );
         setSeats(updatedSeats);
 
-        if (!isDemon) {
+        if (!isDemon && !isGolemDisabled) {
           addLog(
             `🗿 【${sourceId + 1}号-魔像】提名了【${id + 1}号】，被提名者不是恶魔，被魔像直接处决杀死！（不进行常规投票）`
           );
@@ -538,6 +545,17 @@ export function useDayActions(deps: DayActionsDeps) {
             type: "EXECUTION_RESULT",
             data: {
               message: `【${sourceId + 1}号-魔像】提名了【${id + 1}号】！\n被提名者不是恶魔，直接被魔像处决杀死！（不进行常规投票）`,
+              isInstantNight: true,
+            },
+          });
+        } else if (isGolemDisabled) {
+          addLog(
+            `🗿 【${sourceId + 1}号-魔像】处于醉酒/中毒状态，提名【${id + 1}号】未触发直接击杀。（魔像能力已消耗，不进行常规投票）`
+          );
+          setCurrentModal({
+            type: "EXECUTION_RESULT",
+            data: {
+              message: `【${sourceId + 1}号-魔像】处于醉酒/中毒状态，提名【${id + 1}号】能力未生效！（魔像能力已消耗）`,
               isInstantNight: true,
             },
           });

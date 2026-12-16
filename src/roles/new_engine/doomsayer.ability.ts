@@ -27,7 +27,12 @@ const calculate = async (
     targetId != null
       ? ctx.snapshot.seats.find((s: any) => s.id === targetId)
       : null;
-  const isCorrect = guessedRole != null && target?.role === guessedRole;
+  const isCorrect =
+    guessedRole != null &&
+    target != null &&
+    (target.role === guessedRole ||
+      target.role?.id === guessedRole ||
+      target.role?.name === guessedRole);
 
   return {
     ...ctx,

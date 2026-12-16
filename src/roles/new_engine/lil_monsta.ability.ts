@@ -17,8 +17,10 @@ import {
 import {
   getDemonKillImmunityType,
   isImmuneToDemonKill,
+  isSeatProtected,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
+import { isTaowuSeat, tryTaowuSubstitute } from "../../utils/taowuImmunity";
 import {
   AbilityTriggerTiming,
   createRoleAbility,
@@ -87,10 +89,19 @@ const calculate = async (
     } else if (!target || !isSeatAlive(target)) {
       isBlocked = true;
       killReason = "目标无效或已死亡";
-    } else if (isImmuneToDemonKill(target)) {
+    } else if (isSeatProtected(target)) {
+      isBlocked = true;
+      killReason = "目标受到保护（protected），免于死亡";
+    } else if (isImmuneToDemonKill(target, true, undefined, seats)) {
       const immType = getDemonKillImmunityType(target);
       isBlocked = true;
       killReason = `目标受到保护（${immType}），免于死亡`;
+    } else if (
+      target.role?.id === "zombuul" &&
+      !(target as any).zombuulTrulyDead
+    ) {
+      isBlocked = true;
+      killReason = "目标为僵怖首次免死";
     } else {
       const mayorResult = resolveMayorDemonKill(
         seats,
@@ -143,7 +154,20 @@ const stateUpdate = async (
     return ctx;
   }
 
-  const updatedSeats = (ctx.snapshot.seats ?? []).map((s: any) => {
+  let nextSeats = [...(ctx.snapshot.seats ?? [])];
+  let taowuSaved = false;
+  if (killedId != null) {
+    const victimSeat = nextSeats.find((s: any) => s.id === killedId);
+    if (victimSeat && isTaowuSeat(victimSeat)) {
+      const sub = tryTaowuSubstitute(nextSeats, victimSeat);
+      if (sub.saved) {
+        nextSeats = sub.seats;
+        taowuSaved = true;
+      }
+    }
+  }
+  const effectiveKilledId = taowuSaved ? null : killedId;
+  const updatedSeats = nextSeats.map((s: any) => {
     let next = s;
     if (hasHolder) {
       const isHolder = s.id === holderId;
@@ -159,7 +183,7 @@ const stateUpdate = async (
           : cleanedDetails,
       };
     }
-    if (killedId != null && s.id === killedId && isSeatAlive(next)) {
+    if (effectiveKilledId != null && s.id === effectiveKilledId && isSeatAlive(next)) {
       next = {
         ...next,
         isDead: true,

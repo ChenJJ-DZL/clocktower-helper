@@ -29,16 +29,20 @@ export interface VirginLikeSeat {
   [k: string]: unknown;
 }
 
-/** 有效角色（伪装身份优先） */
+import { isBaristaCleared } from "./gameRules";
+import { isSeatDisabled as checkSeatDisabled } from "./seatDisabled";
+
 function effectiveRole(seat: VirginLikeSeat) {
   return seat.charadeRole ?? seat.role ?? null;
 }
 
-function isSeatDisabled(seat: VirginLikeSeat): boolean {
-  if (seat.isDrunk === true || seat.isPoisoned === true) return true;
-  return (seat.statusEffects ?? []).some(
-    (e) => e?.type === "drunk" || e?.type === "poisoned" || e?.type === "poison"
-  );
+function isNominatorDisabled(
+  seat: VirginLikeSeat,
+  allSeats?: readonly VirginLikeSeat[]
+): boolean {
+  if (isBaristaCleared(seat as any)) return false;
+  if (checkSeatDisabled(seat as any, allSeats as any)) return true;
+  return (seat.statusEffects ?? []).some((e) => e?.type === "poison");
 }
 
 export interface VirginResolution {
@@ -59,7 +63,8 @@ export interface VirginResolution {
  */
 export function resolveVirginTrigger(
   virginSeat: VirginLikeSeat | null | undefined,
-  nominatorSeat: VirginLikeSeat | null | undefined
+  nominatorSeat: VirginLikeSeat | null | undefined,
+  allSeats?: readonly VirginLikeSeat[]
 ): VirginResolution {
   const reject = (reason: string): VirginResolution => ({
     shouldPrompt: false,
@@ -82,7 +87,7 @@ export function resolveVirginTrigger(
     (!isBareDisguisedRole &&
       nominatorRole?.type === "townsfolk" &&
       nominatorRole?.id !== "drunk" &&
-      !isSeatDisabled(nominatorSeat)) ||
+      !isNominatorDisabled(nominatorSeat, allSeats)) ||
     (nominatorRole?.id === "spy" && (nominatorSeat as any).registerAsTownsfolk !== false);
 
   /**
@@ -106,10 +111,11 @@ export function resolveVirginTrigger(
  */
 export function shouldExecuteNominator(
   virginSeat: VirginLikeSeat | null | undefined,
-  nominatorSeat: VirginLikeSeat | null | undefined
+  nominatorSeat: VirginLikeSeat | null | undefined,
+  allSeats?: readonly VirginLikeSeat[]
 ): boolean {
-  const r = resolveVirginTrigger(virginSeat, nominatorSeat);
+  const r = resolveVirginTrigger(virginSeat, nominatorSeat, allSeats);
   if (!r.shouldPrompt || !r.isFirstTime || !r.nominatorIsTownsfolk) return false;
   if (!virginSeat) return false;
-  return !isSeatDisabled(virginSeat);
+  return !isNominatorDisabled(virginSeat, allSeats);
 }

@@ -14,6 +14,7 @@ import {
   consumeLimitedAbility,
 } from "../../utils/LimitedAbilityManager";
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
+import { isVortoxWorldActive } from "../../utils/vortoxWorld";
 import {
   createDeterministicRandom,
   nightInfoSeed,
@@ -59,8 +60,10 @@ const calculate = async (
   const effective = ctx.meta.abilityEffective !== false;
   const isVortox =
     ctx.meta.prioritySource === "vortox" ||
+    isVortoxWorldActive(ctx.snapshot.seats as any) ||
     Boolean(
       (ctx.snapshot as any)?.vortoxWorld ||
+        (ctx.snapshot as any)?.isVortoxWorld ||
         (ctx.snapshot as any)?.globalEffects?.vortoxWorld
     );
   const isDrunkOrPoisoned = Boolean(

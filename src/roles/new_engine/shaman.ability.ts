@@ -53,6 +53,17 @@ export const shamanAbility = createRoleAbility({
   preCheck: [commonPreCheckAlive],
   calculate: [
     async (ctx) => {
+      const effective = ctx.meta.abilityEffective !== false;
+      if (!effective) {
+        return {
+          ...ctx,
+          meta: {
+            ...ctx.meta,
+            isCorrupted: true,
+            abilityResult: { keyword: null, effective: false, isCorrupted: true },
+          },
+        };
+      }
       // 🎲 确定性随机：同一夜、同一角色的重复计算必须得到同一个关键词
       const rng = createDeterministicRandom(
         nightInfoSeed(
@@ -62,7 +73,10 @@ export const shamanAbility = createRoleAbility({
         )
       );
       const keyword = pickKeyword(rng);
-      return { ...ctx, meta: { ...ctx.meta, abilityResult: { keyword } } };
+      return {
+        ...ctx,
+        meta: { ...ctx.meta, abilityResult: { keyword, effective: true } },
+      };
     },
   ],
   stateUpdate: [async (ctx) => ctx],

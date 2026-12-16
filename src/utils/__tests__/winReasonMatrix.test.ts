@@ -708,6 +708,60 @@ const CASES: Record<WinReasonCode, CodeCase> = {
         { conjurerCorrectSeatId: 1 } // 差一点：戏法师中毒时猜测无效
       ),
   },
+  HERETIC_SWAP_GOOD_WIN: {
+    label: "异端分子对调：邪恶原胜 → 善良获胜",
+    positive: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "saint", { isDead: true }),
+          seat(2, "heretic", { isDead: true }), // 官方：即使已死亡仍生效
+          seat(3, "chef"),
+          seat(4, "soldier"),
+        ],
+        "execution",
+        1
+      ),
+    negative: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "saint", { isDead: true }),
+          seat(2, "heretic", { isPoisoned: true }), // 差一点：异端分子中毒时不反转
+          seat(3, "chef"),
+          seat(4, "soldier"),
+        ],
+        "execution",
+        1
+      ),
+  },
+  HERETIC_SWAP_EVIL_WIN: {
+    label: "异端分子对调：善良原胜 → 邪恶获胜",
+    positive: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp", { isDead: true }),
+          seat(1, "heretic"),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+        ],
+        "execution",
+        0
+      ),
+    negative: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp", { isDead: true }),
+          seat(1, "heretic", { isDrunk: true }), // 差一点：异端分子醉酒时不反转
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+        ],
+        "execution",
+        0
+      ),
+  },
 };
 
 describe("🏁 终局原因码覆盖矩阵（正例 + 近似反例）", () => {

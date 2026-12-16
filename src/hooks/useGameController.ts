@@ -20,6 +20,7 @@ import {
   isProtectedByDevilsAdvocate,
 } from "../utils/bmrMechanics";
 import { buildDawnAnnouncementFromSeats } from "../utils/dawnAnnouncement";
+import { applyHereticVictoryFlip } from "../utils/actorVictory";
 import {
   generateDynamicNightQueue,
   isDeathTriggeredRole,
@@ -152,6 +153,8 @@ export function useGameController() {
     setCurrentModal,
     isVortoxWorld,
     setIsVortoxWorld,
+    fangGuConverted,
+    setFangGuConverted,
     lastDuskExecution,
     setLastDuskExecution,
     poppyGrowerDead,
@@ -1807,6 +1810,8 @@ export function useGameController() {
           lilMonstaHolder,
           yaggababblePhrase,
           yaggababbleSpokenCountToday,
+          fangGuConverted,
+          setFangGuConverted,
           // 🌙 本夜已唤醒集合（侍女统计的唯一来源）
           wokenThisNight: wokenThisNightRef.current,
           setEvilTwinPair,
@@ -2304,9 +2309,19 @@ export function useGameController() {
         !victoryRef.current &&
         isVortoxDuskWinActive(seatsRef.current, hasExecutionToday)
       ) {
-        addLog("⚖️ 涡流：今日无人被处决 ⇒ 邪恶阵营获胜！");
-        setWinResult("evil");
-        setWinReason("涡流：今日无人被处决");
+        const finalWinner =
+          applyHereticVictoryFlip("evil", seatsRef.current) ?? "evil";
+        const reasonText =
+          finalWinner === "good"
+            ? "涡流：今日无人被处决（异端分子在场，胜负对调为善良获胜）"
+            : "涡流：今日无人被处决";
+        addLog(
+          finalWinner === "good"
+            ? "⚖️ 涡流：今日无人被处决（异端分子胜负对调）⇒ 善良阵营获胜！"
+            : "⚖️ 涡流：今日无人被处决 ⇒ 邪恶阵营获胜！"
+        );
+        setWinResult(finalWinner);
+        setWinReason(reasonText);
         setGamePhase("gameOver");
         setCurrentModal({ type: "GAME_OVER", data: null });
         return;
@@ -2336,13 +2351,20 @@ export function useGameController() {
           hasExecutionToday
         );
         if (mayorWin) {
+          const finalWinner =
+            applyHereticVictoryFlip(mayorWin.winner, seatsRef.current) ??
+            mayorWin.winner;
+          const finalReason =
+            finalWinner !== mayorWin.winner
+              ? `${mayorWin.reason}（异端分子在场，胜负对调）`
+              : mayorWin.reason;
           addLog(
-            `☠️ ${mayorWin.reason}：${
-              mayorWin.winner === "good" ? "善良" : "邪恶"
+            `☠️ ${finalReason}：${
+              finalWinner === "good" ? "善良" : "邪恶"
             }阵营获胜！`
           );
-          setWinResult(mayorWin.winner);
-          setWinReason(mayorWin.reason);
+          setWinResult(finalWinner);
+          setWinReason(finalReason);
           setGamePhase("gameOver");
           setCurrentModal({ type: "GAME_OVER", data: null });
           return;

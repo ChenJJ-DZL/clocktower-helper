@@ -145,11 +145,11 @@ export interface NightPick {
 export async function driveNight(
   page: Page,
   picks: NightPick[],
-  opts: { maxSteps?: number; stopBefore?: string } = {}
+  opts: { maxSteps?: number; stopBefore?: string; stopOnDialog?: string } = {}
 ): Promise<NightReport> {
   const maxSteps = opts.maxSteps ?? 400;
   return (await page.evaluate(
-    async ({ picks, maxSteps, stopBefore, SNAPSHOT_KEY }) => {
+    async ({ picks, maxSteps, stopBefore, stopOnDialog, SNAPSHOT_KEY }) => {
       const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
       const norm = (el: any) =>
         ((el?.textContent as string) || "").replace(/\s+/g, "");
@@ -307,6 +307,42 @@ export async function driveNight(
 
         if (dlg) {
           const hint = norm(dlg);
+          if (stopOnDialog && hint.includes(stopOnDialog)) {
+            return { status: "paused" as any, steps };
+          }
+
+          if (/月之子已死|心上人致醉/.test(hint)) {
+            const cards = btnsIn(dlg).filter((b: any) =>
+              /^\d+号/.test(norm(b)) && !b.disabled
+            );
+            const wantedSeat = Array.isArray(pick?.targets) ? pick.targets[0] : undefined;
+            const chosen =
+              (wantedSeat !== undefined
+                ? cards.find((c: any) => norm(c).startsWith(`${wantedSeat}号`))
+                : undefined) ??
+              cards.find((c: any) => !/\(自己\)/.test(norm(c))) ??
+              cards[0];
+            if (chosen) {
+              const chosenNum = Number((norm(chosen).match(/^(\d+)号/) ?? [])[1] ?? 0);
+              const before = slice(snapNow());
+              await clickSettled(chosen, 500);
+              const after = snapNow();
+              if (act) {
+                steps.push({
+                  seat: act.seat,
+                  role: act.role,
+                  note: pick?.note ?? null,
+                  dialog: hint.slice(0, 600),
+                  buttons: btnsIn(dlg).map((b: any) => norm(b).slice(0, 24)),
+                  picked: chosenNum ? [chosenNum] : [],
+                  seats: slice(after).seats,
+                  state: slice(after).state,
+                  beforeState: before.state,
+                });
+              }
+              continue;
+            }
+          }
 
           // ① 角色选择器（洗脑师 / 哲学家 / 奥乔 …）
           const roleGrid =
@@ -341,18 +377,19 @@ export async function driveNight(
            *   ⇒ `driveNight` 在同一弹窗上空转到 maxSteps（实测 S07/S10 各 203 步 timeout）。
            *   ⇒ 正则放宽为「请选择…目标」，覆盖这两种写法。
            */
-          if (/请选择(?:需要洗脑的)?目标|请选择(?:\d+\s*名)?目标玩家/.test(hint)) {
+          if (/请选择(?:需要洗脑的)?目标|请选择(?:\d+\s*名)?目标玩家|请为.+选择(?:一名|\d+名)/.test(hint)) {
             const m = hint.match(/最少(\d+)人/);
             const need = m ? Number(m[1]) : 1;
             const cards = btnsIn(dlg).filter((b: any) =>
               /^\d+号/.test(norm(b))
             );
-            const wanted = Array.isArray(pick?.substitute)
-              ? [pick.substitute]
-              : Array.isArray(pick?.targets)
-                ? pick.targets
-                : // 没给计划 → 取前 N 个可用（跳过「自己」）
-                  [];
+            const wanted =
+              typeof pick?.substitute === "number"
+                ? [pick.substitute]
+                : Array.isArray(pick?.targets)
+                  ? pick.targets
+                  : // 没给计划 → 取前 N 个可用（跳过「自己」）
+                    [];
             for (const t of wanted) {
               const card = cards.find((c: any) =>
                 norm(c).startsWith(`${t}号`)
@@ -428,11 +465,11 @@ export async function driveNight(
            *   ⇒ 兜底必须排除撤销/取消/返回类。
            */
           const ok =
-            okBtns.find((b: any) => /确认替死|确认选择|确认击杀/.test(norm(b)) && !b.disabled) ??
+            okBtns.find((b: any) => /确认替死|确认选择|确认击杀|确认转变为/.test(norm(b)) && !b.disabled) ??
             okBtns.find((b: any) => CONFIRM.test(norm(b)) && !b.disabled) ??
             okBtns.find(
               (b: any) =>
-                !b.disabled && !/撤销|取消|返回|关闭|跳过/.test(norm(b))
+                !b.disabled && !/撤销|取消|返回|关闭|跳过|^✕$|^×$/.test(norm(b))
             );
           if (ok) {
             // ⚠️ 记录这一次「弹窗 + 选择 + 结果」，作为该步的留证
@@ -478,7 +515,13 @@ export async function driveNight(
         },
       };
     },
-    { picks, maxSteps, stopBefore: opts.stopBefore ?? null, SNAPSHOT_KEY }
+    {
+      picks,
+      maxSteps,
+      stopBefore: opts.stopBefore ?? null,
+      stopOnDialog: opts.stopOnDialog ?? null,
+      SNAPSHOT_KEY,
+    }
   )) as NightReport;
 }
 
@@ -524,10 +567,14 @@ export interface DuskPlan {
   voters?: number[];
   /** 判定类弹窗（圣徒/市长等）选哪一项：`noop`（无事发生，默认）| `execute` */
   decision?: "noop" | "execute";
+  /** 处决触发选人弹窗（月之子 / 呆瓜等）要选的 1 基座位号 */
+  modalPick?: number;
+  /** 遇到包含指定标题/文案的弹窗时暂停并返回（如 "理发师：交换两名玩家角色"） */
+  stopOnDialog?: string;
 }
 
 export interface DuskReport {
-  status: "night" | "gameover" | "timeout";
+  status: "night" | "gameover" | "timeout" | "paused";
   /** 提名是否真的发起成功（点到了「确认发起提名」） */
   nominated: boolean;
   /** 处决结算是否真的执行过 */
@@ -594,6 +641,7 @@ export async function driveDusk(page: Page, plan: DuskPlan = {}): Promise<DuskRe
       };
 
       const dialogs: string[] = [];
+      let stoppedOnDialog = false;
       /** 清空当前弹窗（判定类按 plan.decision 选，其余点确认） */
       const drainDialogs = async (max = 12): Promise<void> => {
         for (let k = 0; k < max; k++) {
@@ -601,7 +649,36 @@ export async function driveDusk(page: Page, plan: DuskPlan = {}): Promise<DuskRe
           if (!dlg) return;
           const t = norm(dlg);
           if (t) dialogs.push(t.slice(0, 600));
+          if (plan.stopOnDialog && t.includes(plan.stopOnDialog)) {
+            stoppedOnDialog = true;
+            return;
+          }
           const btns = Array.from(dlg.querySelectorAll("button")) as any[];
+          if (
+            typeof plan.modalPick === "number" &&
+            /呆瓜死亡判定|月之子已死|心上人致醉/.test(t)
+          ) {
+            const seatBtn = btns.find(
+              (b) =>
+                new RegExp(`^${plan.modalPick}号`).test(norm(b)) && !b.disabled
+            );
+            if (seatBtn) {
+              await clickSettled(seatBtn, 400);
+              const tConfirm0 = Date.now();
+              let confirmAfter: any = null;
+              while (Date.now() - tConfirm0 < 600) {
+                confirmAfter = Array.from(
+                  (document.querySelector('[role="dialog"]') ?? dlg).querySelectorAll("button")
+                ).find((b: any) => /^确认选择$/.test(norm(b)) && !b.disabled) as any;
+                if (confirmAfter) break;
+                await sleep(25);
+              }
+              if (confirmAfter) {
+                await clickSettled(confirmAfter, 400);
+              }
+              continue;
+            }
+          }
           const decision = btns.filter(
             (b) => /无事发生|执行处决|是，|否，/.test(norm(b)) && !b.disabled
           );
@@ -741,7 +818,24 @@ export async function driveDusk(page: Page, plan: DuskPlan = {}): Promise<DuskRe
         if (dlg) {
           const t = norm(dlg);
           if (t) dialogs.push(t.slice(0, 600));
+          if (plan.stopOnDialog && t.includes(plan.stopOnDialog)) {
+            stoppedOnDialog = true;
+            break;
+          }
           const btns = Array.from(dlg.querySelectorAll("button")) as any[];
+          if (
+            typeof plan.modalPick === "number" &&
+            /呆瓜死亡判定|月之子已死|心上人致醉/.test(t)
+          ) {
+            const seatBtn = btns.find(
+              (b) =>
+                new RegExp(`^${plan.modalPick}号`).test(norm(b)) && !b.disabled
+            );
+            if (seatBtn) {
+              await clickSettled(seatBtn, 400);
+              continue;
+            }
+          }
 
           // 举手表决计票：按计划勾人
           if (/举手表决计票|投票/.test(t)) {
@@ -794,6 +888,7 @@ export async function driveDusk(page: Page, plan: DuskPlan = {}): Promise<DuskRe
           await drainDialogs(10);
           const m = dialogs.join("|").match(/【(\d+)号被处决】/);
           if (m) executedSeat = Number(m[1]);
+          if (stoppedOnDialog) break;
           continue;
         }
 
@@ -802,6 +897,7 @@ export async function driveDusk(page: Page, plan: DuskPlan = {}): Promise<DuskRe
         if (toNight) {
           await clickSettled(toNight, 900);
           await drainDialogs(8);
+          if (stoppedOnDialog) break;
           const ph = phaseNow();
           if (gameEnded()) break;
           if (ph && /night|firstNight|twilight/i.test(ph)) break;
@@ -821,12 +917,14 @@ export async function driveDusk(page: Page, plan: DuskPlan = {}): Promise<DuskRe
        *   `isDay()`（`/第\s*\d+\s*天/`）保持同一判据。
        */
       const inDayPhase = /第\s*\d+\s*天/.test(text());
-      const status: any = gameEnded()
-        ? "gameover"
-        : /night|firstNight|twilight/i.test(phaseNow() ?? "") ||
-            (!inDayPhase && /夜晚行动顺序/.test(text()))
-          ? "night"
-          : "timeout";
+      const status: any = stoppedOnDialog
+        ? "paused"
+        : gameEnded()
+          ? "gameover"
+          : /night|firstNight|twilight/i.test(phaseNow() ?? "") ||
+              (!inDayPhase && /夜晚行动顺序/.test(text()))
+            ? "night"
+            : "timeout";
 
       return {
         status,

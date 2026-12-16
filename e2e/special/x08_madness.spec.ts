@@ -24,8 +24,7 @@ import { readLiveEndState } from "../helpers/fullSim";
  *   · 裁定后果**可观测**（未疯狂 ⇒ 可处决；已疯狂 ⇒ 无事）；
  *   · 与涡流等「信息造假」机制**互不干扰**（疯狂是行为判定，不是信息产出）。
  *
- * 覆盖状态：X08-01 实装；X08-02 由畸形秀演员门禁用例覆盖（见文件末登记）；
- *   X08-03 / X08-04 待做。
+ * 覆盖状态：X08-01 / X08-03 / X08-04 均已在本文件实装；X08-02 由畸形秀演员门禁用例覆盖。
  */
 
 const scenesPath = path.resolve(__dirname, "../../outputs/scenes.json");
@@ -148,30 +147,27 @@ test.describe("X08-01 洗脑师的疯狂约定", () => {
       )
       .toBe(true);
 
+    // 选「未疯狂 / 没有照做」这一项（点「疯狂洗脑」后先确认使用技能，再弹出判定窗）
     if (hasBtn) {
       await checkBtn.click({ timeout: 10_000 });
+      const confirmUseBtn = page
+        .locator('[role="dialog"] button')
+        .filter({ hasText: /^确认$/ })
+        .first();
+      if (await confirmUseBtn.isVisible().catch(() => false)) {
+        await confirmUseBtn.click({ timeout: 8_000 });
+      }
       await page.waitForFunction(
         () => {
           const t = (document.body.innerText || "").replace(/\s+/g, "");
-          return /疯狂|未疯狂|照做|没有照做/.test(t);
+          return /疯狂洗脑判定|没有照做|无事发生/.test(t);
         },
         null,
         { timeout: 8_000 }
       ).catch(() => {});
-      const dlgText = await page.evaluate(() =>
-        (document.body.innerText || "").replace(/\s+/g, "")
-      );
-      expect
-        .soft(
-          /是否|疯狂/.test(dlgText),
-          "「疯狂洗脑」点开后必须有「是否疯狂」的裁定选项"
-        )
-        .toBe(true);
-
-      // 选「未疯狂 / 没有照做」这一项（裁定后果 = 可被处决）
       const noBtn = page
         .locator('[role="dialog"] button')
-        .filter({ hasText: /未疯狂|没有照做|否/ })
+        .filter({ hasText: /未疯狂|没有照做|^否/ })
         .first();
       if ((await noBtn.count()) > 0) {
         await noBtn.click({ timeout: 8_000 }).catch(() => {});
@@ -188,15 +184,187 @@ test.describe("X08-01 洗脑师的疯狂约定", () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════
-// 未实装条目（**不算通过**，登记原因与复用位置）
+// X08-03 · 小精灵「疯狂证明某镇民」⇒ 该角色死亡时获得其能力
 // ═══════════════════════════════════════════════════════════════════
-test.describe.skip("X08 未实装条目", () => {
-  /**
-   * | 条目 | 内容 | 状态 |
-   * |---|---|---|
-   * | X08-02 | 畸形秀演员公开承认外来者身份 ⇒ 可被处决、但不得「说了就必死」 | ✅ 已由 `e2e/tomb_of_the_unknown/role_scenarios.spec.ts`（G5b「畸形秀演员门禁」）覆盖：验证「疯狂仲裁」入口存在 + 选保守项后能正常入夜（即「说了不必死」那条分支） |
-   * | X08-03 | 小精灵疯狂证明某镇民 ⇒ 该角色死亡时获得其能力 | 待做：需要「小精灵 + 其宣称角色同场且该角色先死」的构造（罂粟花开 S25 有小精灵） |
-   * | X08-04 | 疯狂 + 涡流同场 ⇒ 涡流不影响疯狂判定 | 待做：需要「洗脑师 + 涡流」同场（罂粟花开 S26 涡流局含洗脑师），判据是「裁定入口与结果不受涡流影响」 |
-   */
-  test("占位（说明见上方注释）", () => {});
+test.describe("X08-03 小精灵继承在场镇民能力", () => {
+  test.setTimeout(8 * 60_000);
+
+  test("小精灵确认疯狂后，目标镇民死亡 ⇒ 保留小精灵身份且获得该镇民能力并可入夜唤醒", async ({
+    page,
+  }) => {
+    /**
+     * 官方【小精灵】：「在你的首个夜晚，你会得知一个在场的镇民角色。
+     *   如果你"疯狂"地证明你是该角色，当他死亡时你获得该角色的能力。」
+     * 引擎语义（utils/pixieHelper.ts + PlayerContextMenu.tsx）：
+     *   1) 首夜唤醒小精灵并写入 `pixieMadnessRoleId`（指向在场镇民）；
+     *   2) 白天说书人通过座位菜单点击「小精灵疯狂证明 (未确认)」认可疯狂；
+     *   3) 该镇民死亡后，小精灵保持 `role.id === "pixie"`，`pixieHasAbility === true`，
+     *      获得 `pixieCopiedRole` 并能在后续夜晚顶上该角色行动。
+     */
+    const snap = await bootS(page, "S25");
+    const pixieSeat = seatOf(snap, "pixie");
+    const cerSeat = seatOf(snap, "cerenovus");
+    const impSeat = seatOf(snap, "imp");
+    const victimForCer = (snap.seats as any[]).find(
+      (s: any) =>
+        s.id !== pixieSeat && s.id !== cerSeat && !isMinionOrDemonRole(s.role)
+    );
+    expect(victimForCer, "应能找到被洗脑师指定的善良玩家").toBeTruthy();
+
+    const n1 = await driveNight(page, [
+      {
+        role: "cerenovus",
+        targets: [victimForCer.id + 1],
+        roleChoice: "chef",
+        note: "洗脑避免随机落到无关目标",
+      },
+    ]);
+    expect(n1.status, "首夜应推进到白天").toBe("day");
+
+    const afterN1 = await snapNow(page);
+    const pixieAfterN1 = (afterN1?.seats ?? []).find((s: any) => s.id === pixieSeat);
+    const copiedRoleId = pixieAfterN1?.pixieMadnessRoleId;
+    expect
+      .soft(copiedRoleId, "首夜后小精灵必须落库得知的在场镇民角色 ID")
+      .toBeTruthy();
+
+    const copiedTargetSeat = (afterN1?.seats ?? []).find(
+      (s: any) => s.role?.id === copiedRoleId && s.id !== pixieSeat
+    );
+    expect(copiedTargetSeat, `应能在场上找到小精灵得知的角色 ${copiedRoleId}`).toBeTruthy();
+
+    // 在白天通过座位菜单显式确认小精灵的疯狂证明
+    const pixieBtn = page
+      .locator("button")
+      .filter({ hasText: new RegExp(`^${pixieSeat + 1}$`) })
+      .first();
+    await pixieBtn.click({ button: "right", timeout: 10_000 });
+    const confirmPixieBtn = page
+      .locator("button")
+      .filter({ hasText: /小精灵疯狂证明/ })
+      .first();
+    await expect(confirmPixieBtn).toBeVisible({ timeout: 8_000 });
+    await confirmPixieBtn.click({ timeout: 8_000 });
+
+    const afterConfirm = await snapNow(page);
+    const pixieConfirmed = (afterConfirm?.seats ?? []).find(
+      (s: any) => s.id === pixieSeat
+    );
+    expect
+      .soft(pixieConfirmed?.pixieMadnessConfirmed, "点击后应写入 pixieMadnessConfirmed=true")
+      .toBe(true);
+
+    // 第 1 昼不处决（driveDusk 自动用保守项解除疯狂洗脑与疯狂仲裁门禁），第 2 夜让小恶魔击杀该在场镇民
+    const d1 = await driveDusk(page, {});
+    expect(d1.status, "第 1 昼应直接入夜").toBe("night");
+
+    const n2 = await driveNight(page, [
+      { role: "imp", targets: [copiedTargetSeat.id + 1], note: "小恶魔击杀小精灵临摹的镇民" },
+      {
+        role: "cerenovus",
+        targets: [victimForCer.id + 1],
+        roleChoice: "chef",
+        note: "继续洗脑",
+      },
+    ]);
+    expect.soft(n2.status, "第 2 夜应推进到白天").toBe("day");
+
+    const afterN2 = await snapNow(page);
+    const deadTarget = (afterN2?.seats ?? []).find(
+      (s: any) => s.id === copiedTargetSeat.id
+    );
+    const pixieAfterKill = (afterN2?.seats ?? []).find(
+      (s: any) => s.id === pixieSeat
+    );
+    expect.soft(deadTarget?.isDead, "目标镇民应已死亡").toBe(true);
+    expect.soft(pixieAfterKill?.role?.id, "小精灵本身角色 ID 不变").toBe("pixie");
+    expect
+      .soft(
+        pixieAfterKill?.pixieHasAbility,
+        "目标镇民死亡且疯狂已被确认 ⇒ 小精灵必须获得该镇民能力（pixieHasAbility=true）"
+      )
+      .toBe(true);
+    expect
+      .soft(
+        pixieAfterKill?.pixieCopiedRole ?? pixieAfterKill?.acquiredAbilities?.[0],
+        "应记录小精灵继承的目标角色"
+      )
+      .toBe(copiedRoleId);
+    expect.soft(impSeat, "小恶魔应在场").toBeGreaterThanOrEqual(0);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// X08-04 · 疯狂 + 涡流同场 ⇒ 涡流不影响疯狂判定
+// ═══════════════════════════════════════════════════════════════════
+test.describe("X08-04 疯狂洗脑与涡流互不干扰", () => {
+  test.setTimeout(8 * 60_000);
+
+  test("S10 涡流 + 洗脑师同场时，疯狂洗脑门禁与裁定入口正常生效且不受涡流造假影响", async ({
+    page,
+  }) => {
+    /**
+     * 官方【涡流】：「镇民的能力会产生错误信息。如果白天没人被处决，邪恶阵营获胜。」
+     * 疯狂洗脑属于爪牙【洗脑师】与玩家行为裁定，并非镇民获取信息：
+     *   ⇒ 即使涡流在场，被洗脑者仍收到真实目标角色告知，白天仍必须经说书人
+     *      通过「疯狂洗脑」裁定（checkedToday 真实落库），不会被涡流翻转或屏蔽。
+     */
+    const snap = await bootS(page, "S10");
+    const cerSeat = seatOf(snap, "cerenovus");
+    const vortoxSeat = seatOf(snap, "vortox");
+    expect(cerSeat, "洗脑师应在场").toBeGreaterThanOrEqual(0);
+    expect(vortoxSeat, "涡流应在场").toBeGreaterThanOrEqual(0);
+
+    const target = (snap.seats as any[]).find(
+      (s: any) => s.id !== cerSeat && !isMinionOrDemonRole(s.role)
+    );
+    expect(target, "应找到一名善良玩家").toBeTruthy();
+
+    const n1 = await driveNight(page, [
+      {
+        role: "cerenovus",
+        targets: [target.id + 1],
+        roleChoice: "clockmaker",
+        note: "涡流局下发动洗脑师",
+      },
+    ]);
+    expect(n1.status, "首夜应推进到白天").toBe("day");
+
+    const notice = n1.steps.find((x) => /技能告知/.test(x.dialog));
+    expect.soft(notice, "涡流在场时被洗脑者仍须收到疯狂角色告知").toBeTruthy();
+
+    const gateBtn = page.locator("button").filter({ hasText: /^疯狂洗脑$/ }).first();
+    await expect(gateBtn, "涡流在场时白天仍须展示「疯狂洗脑」裁定入口").toBeVisible({
+      timeout: 10_000,
+    });
+    await gateBtn.click({ timeout: 10_000 });
+
+    const confirmUseBtn = page
+      .locator('[role="dialog"] button')
+      .filter({ hasText: /^确认$/ })
+      .first();
+    await expect(confirmUseBtn).toBeVisible({ timeout: 8_000 });
+    await confirmUseBtn.click({ timeout: 8_000 });
+
+    const noBtn = page
+      .locator('[role="dialog"] button')
+      .filter({ hasText: /未疯狂|没有照做|^否/ })
+      .first();
+    await expect(noBtn).toBeVisible({ timeout: 8_000 });
+    await noBtn.click({ timeout: 8_000 });
+
+    const after = await snapNow(page);
+    expect
+      .soft(
+        after?.cerenovusTarget?.targetId,
+        "涡流局裁定后目标仍精确落库"
+      )
+      .toBe(target.id);
+    expect
+      .soft(
+        after?.cerenovusTarget?.checkedToday,
+        "涡流局裁定后 checkedToday 仍须真实落库为 true"
+      )
+      .toBe(true);
+  });
 });

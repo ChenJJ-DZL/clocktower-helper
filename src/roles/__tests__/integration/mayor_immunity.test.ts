@@ -276,11 +276,13 @@ describe("小恶魔攻击镇长完整管道集成测试", () => {
     expect(result.snapshot.lastKill?.targetId).toBe(1);
   });
 
-  test("诺-达鲺攻击镇长时，通过 storytellerInput.mayorSubstituteId 指定替死生效", async () => {
-    const mayor = mkSeat(1, "mayor", "镇长", "townsfolk");
+  test("诺-达鲺攻击镇长时，通过 storytellerInput.mayorSubstituteId 指定替死生效（相邻镇长则被诺-达鲺毒死）", async () => {
+    // 非相邻站位：chef(1) 与 empath(3) 分别紧邻 noDashii(0) 而中毒；mayor(2) 清醒健康可替死
     const noDashii = mkSeat(0, "no_dashii", "诺-达鲺", "demon");
-    const chef = mkSeat(2, "chef", "厨师", "townsfolk");
-    const seats = [noDashii, mayor, chef];
+    const chef = mkSeat(1, "chef", "厨师", "townsfolk");
+    const mayor = mkSeat(2, "mayor", "镇长", "townsfolk");
+    const empath = mkSeat(3, "empath", "共情者", "townsfolk");
+    const seats = [noDashii, chef, mayor, empath];
 
     const ctx: any = {
       snapshot: {
@@ -294,23 +296,39 @@ describe("小恶魔攻击镇长完整管道集成测试", () => {
         roleId: "no_dashii",
         roleName: "诺-达鲺",
         priority: 51,
-        targetIds: [1],
+        targetIds: [2],
       },
-      targetIds: [1],
+      targetIds: [2],
       meta: {},
-      storytellerInput: { mayorSubstituteId: 2 },
+      storytellerInput: { mayorSubstituteId: 1 },
       aborted: false,
     };
 
     const result = await runFullAbilityPipeline(pipe(no_dashiiAbility), ctx);
     const updatedSeats = result.snapshot.seats as any[];
-    const mayorAfter = updatedSeats.find((s: any) => s.id === 1);
-    const substituteAfter = updatedSeats.find((s: any) => s.id === 2);
+    const mayorAfter = updatedSeats.find((s: any) => s.id === 2);
+    const substituteAfter = updatedSeats.find((s: any) => s.id === 1);
 
     expect(mayorAfter.isDead).toBe(false);
     expect(substituteAfter.isDead).toBe(true);
     expect(substituteAfter.deathSource).toBe("mayor_substitute");
-    expect(result.snapshot.lastKill?.targetId).toBe(2);
+    expect(result.snapshot.lastKill?.targetId).toBe(1);
+
+    // 紧邻 3 人圆桌时，诺-达鲺会毒死紧邻镇长 ⇒ 镇长失去替死能力并正常死亡
+    const adjacentSeats = [
+      mkSeat(0, "no_dashii", "诺-达鲺", "demon"),
+      mkSeat(1, "mayor", "镇长", "townsfolk"),
+      mkSeat(2, "chef", "厨师", "townsfolk"),
+    ];
+    const adjResult = await runFullAbilityPipeline(pipe(no_dashiiAbility), {
+      ...ctx,
+      snapshot: { ...ctx.snapshot, seats: adjacentSeats },
+      actionNode: { ...ctx.actionNode, targetIds: [1] },
+      targetIds: [1],
+      storytellerInput: { mayorSubstituteId: 2 },
+    });
+    const adjMayor = (adjResult.snapshot.seats as any[]).find((s) => s.id === 1);
+    expect(adjMayor.isDead).toBe(true);
   });
 
   test("亡骨魔攻击镇长时，通过 storytellerInput.mayorSubstituteId 指定替死生效", async () => {

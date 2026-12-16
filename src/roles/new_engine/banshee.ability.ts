@@ -23,6 +23,17 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const effective = ctx.meta.abilityEffective !== false;
+  if (!effective) {
+    return {
+      ...ctx,
+      meta: {
+        ...ctx.meta,
+        isCorrupted: true,
+        abilityResult: { killedByDemon: false, bansheeAwakened: false, isCorrupted: true },
+      },
+    };
+  }
   // 检测是否被恶魔杀死：优先说书人/元数据，自愈读取座位上的 deathSource 与 killedBy
   const seat = ctx.snapshot.seats.find(
     (s: any) => s.id === ctx.actionNode.seatId

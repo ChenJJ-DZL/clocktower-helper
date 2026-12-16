@@ -16,6 +16,15 @@ import {
 export const preCheck = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const nightCount = ctx.snapshot?.nightCount ?? 1;
+  const gamePhase = (ctx.snapshot as any)?.gamePhase;
+  if (nightCount === 1 || gamePhase === "firstNight") {
+    return {
+      ...ctx,
+      aborted: true,
+      abortReason: "哈迪哈/哈迪寂亚仅在除首个夜晚之外的夜晚行动",
+    };
+  }
   return commonPreCheckAlive(ctx);
 };
 
@@ -48,6 +57,24 @@ export const stateUpdate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
+  const effective = ctx.meta.abilityEffective !== false;
+  if (!effective) {
+    return {
+      ...ctx,
+      snapshot: {
+        ...ctx.snapshot,
+        _abilityResults: {
+          ...((ctx.snapshot as any)._abilityResults ?? {}),
+          al_hadikhia: { ...r, blockedByDrunkOrPoison: true },
+        },
+      },
+      meta: {
+        ...ctx.meta,
+        isCorrupted: true,
+        alHadikhiaResult: { ...r, blockedByDrunkOrPoison: true },
+      },
+    };
+  }
   if (!r?.targetIds?.length) return ctx;
   return {
     ...ctx,
@@ -67,19 +94,24 @@ export const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
+  const effective = ctx.meta.abilityEffective !== false;
   const targets = (r?.targetIds ?? [])
     .map((id: number) => `${id + 1}号`)
     .join("、");
-  const log = `[AlHadikhia] 哈迪哈选择: ${targets || "无"}`;
+  const log = effective
+    ? `[AlHadikhia] 哈迪哈选择: ${targets || "无"}`
+    : `[AlHadikhia] 哈迪哈处于醉酒/中毒状态，选择(${targets || "无"})未生效`;
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
       abilityLog: log,
-      prompt: `唤醒${ctx.actionNode.seatId + 1}号【哈迪哈】，选择3名玩家。`,
-      // 拂晓生/死交互：3 目标齐时挂 HADESIA_KILL_CONFIRM 弹窗
+      prompt: effective
+        ? `唤醒${ctx.actionNode.seatId + 1}号【哈迪哈】，选择3名玩家。`
+        : `${ctx.actionNode.seatId + 1}号【哈迪哈】处于醉酒/中毒状态，能力未生效。`,
+      // 拂晓生/死交互：3 目标齐且未受干扰时挂 HADESIA_KILL_CONFIRM 弹窗
       // （GameModals 挂载，confirmHadesia 按官方规则结算：都活→全灭，否则选死者亡）
-      ...(r?.targetIds?.length === 3
+      ...(effective && r?.targetIds?.length === 3
         ? {
             modal: {
               type: "HADESIA_KILL_CONFIRM",
@@ -93,12 +125,14 @@ export const postProcess = async (
 
 export const alHadikhiaAbility = createRoleAbility({
   roleId: "al_hadikhia",
+  effectSemantics: "kill",
   abilityId: "al_hadikhia_night",
   abilityName: "哈迪哈",
   triggerTiming: [AbilityTriggerTiming.EVERY_NIGHT],
   firstNightPriority: null,
   otherNightPriority: 51,
   firstNightOnly: false,
+  otherNightOnly: true,
   wakePromptId: "role.al_hadikhia.wake",
   targetConfig: { min: 3, max: 3, allowSelf: true, allowDead: false },
   preCheck: [preCheck],

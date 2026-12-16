@@ -13,8 +13,10 @@ import { isSeatAlive } from "../../utils/seatAlive";
 import {
   getDemonKillImmunityType,
   isImmuneToDemonKill,
+  isSeatProtected,
   resolveMayorDemonKill,
 } from "../../utils/soldierImmunity";
+import { isTaowuSeat, tryTaowuSubstitute } from "../../utils/taowuImmunity";
 import {
   AbilityTriggerTiming,
   commonPreCheckAlive,
@@ -109,9 +111,20 @@ const calculateResult = async (
           blockedReasons.push(`${tid + 1}号无效或已死亡`);
           continue;
         }
-        if (isImmuneToDemonKill(targetSeat)) {
+        if (isSeatProtected(targetSeat)) {
+          blockedReasons.push(`${tid + 1}号受到保护，免于死亡`);
+          continue;
+        }
+        if (isImmuneToDemonKill(targetSeat, true, undefined, seats)) {
           const immType = getDemonKillImmunityType(targetSeat);
           blockedReasons.push(`${tid + 1}号受到保护（${immType}），免于死亡`);
+          continue;
+        }
+        if (
+          targetSeat.role?.id === "zombuul" &&
+          !(targetSeat as any).zombuulTrulyDead
+        ) {
+          blockedReasons.push(`${tid + 1}号为僵怖首次免死`);
           continue;
         }
         const mayorResult = resolveMayorDemonKill(
@@ -165,8 +178,19 @@ const stateUpdateResult = async (
   let updatedSeats = [...(ctx.snapshot.seats ?? [])];
 
   if (!firstNightPhrase && Array.isArray(killedIds) && killedIds.length > 0) {
+    const survivedByTaowu = new Set<number>();
+    for (const tid of killedIds) {
+      const targetSeat = updatedSeats.find((s: any) => s.id === tid);
+      if (targetSeat && isTaowuSeat(targetSeat)) {
+        const sub = tryTaowuSubstitute(updatedSeats, targetSeat);
+        if (sub.saved) {
+          updatedSeats = sub.seats;
+          survivedByTaowu.add(tid);
+        }
+      }
+    }
     updatedSeats = updatedSeats.map((s: any) => {
-      if (!killedIds.includes(s.id)) return s;
+      if (!killedIds.includes(s.id) || survivedByTaowu.has(s.id)) return s;
       return {
         ...s,
         isDead: true,

@@ -325,7 +325,7 @@ export const getRegisteredAlignment = (
 //  中毒判定相关
 // ======================================================================
 
-const SOURCE_DEPENDENT_POISON_SOURCES = new Set(["widow", "leech"]);
+const SOURCE_DEPENDENT_POISON_SOURCES = new Set(["widow", "leech", "xaan"]);
 
 function isSourceDependentPoisonEffect(effect: any): boolean {
   return Boolean(
@@ -489,7 +489,7 @@ export const getNoDashiiPoisonedPlayers = (allSeats: Seat[]): number[] => {
     (s) =>
       s.role?.id === "no_dashii" &&
       !s.isDead &&
-      !isActorDisabledByPoisonOrDrunk(s)
+      (isBaristaCleared(s) || !isActorDisabledByPoisonOrDrunk(s))
   );
 
   for (const noDashii of activeNoDashis) {
