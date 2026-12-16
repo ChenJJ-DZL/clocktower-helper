@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T08:17:47.680Z",
+  "generatedAt": "2026-12-16T06:54:34.212Z",
   "method": "roleIds ← app/data.ts scripts[].roleIds；seen ← temp/(terminal|full_sim|x05|scene)_<seed>.json 的 roleIds/lineup；scenes ← outputs/scenes.json 的 27 个逐角色场次；specRef ← e2e/<script>/role_scenarios.spec.ts",
   "totals": {
     "scripts": 9,
@@ -1438,24 +1438,25 @@
         {
           "id": "clockmaker",
           "name": "钟表匠",
-          "seen": 2,
+          "seen": 4,
           "scenes": 2,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
+            "scene_S16",
+            "scene_S17",
             "x05_94027"
           ]
         },
         {
           "id": "investigator",
           "name": "调查员",
-          "seen": 8,
+          "seen": 7,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
             "scene_S16",
-            "scene_S17",
             "terminal_91006",
             "x05_94026",
             "x05_94027",
@@ -1466,12 +1467,11 @@
         {
           "id": "empath",
           "name": "共情者",
-          "seen": 4,
+          "seen": 3,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "scene_S16",
-            "scene_S17",
             "x05_94029",
             "x05_94030"
           ]
@@ -1479,22 +1479,24 @@
         {
           "id": "chambermaid",
           "name": "侍女",
-          "seen": 2,
+          "seen": 3,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
+            "scene_S16",
             "x05_94026"
           ]
         },
         {
           "id": "artist",
           "name": "艺术家",
-          "seen": 5,
+          "seen": 6,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
+            "scene_S16",
             "x05_94027",
             "x05_94028",
             "x05_94029",
@@ -1504,11 +1506,12 @@
         {
           "id": "sage",
           "name": "贤者",
-          "seen": 4,
+          "seen": 5,
           "scenes": 1,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
+            "scene_S17",
             "x05_94026",
             "x05_94028",
             "x05_94029"
@@ -1530,10 +1533,11 @@
         {
           "id": "klutz",
           "name": "呆瓜",
-          "seen": 1,
+          "seen": 2,
           "scenes": 1,
           "specRef": true,
           "evidence": [
+            "scene_S17",
             "terminal_91006"
           ]
         },
@@ -1567,12 +1571,13 @@
         {
           "id": "imp",
           "name": "小恶魔",
-          "seen": 8,
+          "seen": 9,
           "scenes": 2,
           "specRef": true,
           "evidence": [
             "full_sim_90006",
             "scene_S16",
+            "scene_S17",
             "terminal_91006",
             "x05_94026",
             "x05_94027",

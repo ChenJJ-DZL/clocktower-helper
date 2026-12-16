@@ -80,8 +80,9 @@ Saved in parser cache with key gstone_wiki:pcache:idhash:48-0!canonical and time
     target: {
       count: {
         min: 0,
-        max: 0,
+        max: 1,
       },
+      canSelect: (target, self) => !target.isDead && target.id !== self.id,
     },
 
     dialog: (playerSeatId: number, _isFirstNight: boolean) => {

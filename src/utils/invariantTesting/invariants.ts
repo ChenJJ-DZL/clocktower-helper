@@ -17,6 +17,7 @@ import { LEGION_MUTUAL_RECOGNITION_ID } from "../../roles/demon/demonFirstNightH
 import { collectGlobalRules } from "../globalRuleEngine";
 import { runFullAbilityPipeline } from "../middlewarePipeline";
 import { nightOrderParser } from "../nightOrderParser";
+import { hasAliveLilMonstaHolder } from "../seatAlive";
 import type { NightSimResult } from "./simulator";
 import { buildContextForNode } from "./simulator";
 
@@ -76,8 +77,16 @@ export const I2QueueLegality: InvariantCheck = (result, abilityMap) => {
       (s) => s.id === node.seatId
     );
 
-    // 2.1 死亡角色不得入队（间谍 deadActorWakes 与拥有死后保留能力标记者除外）
-    if (seat?.isDead && node.roleId !== "spy" && !seat.hasAbilityEvenDead) {
+    // 2.1 死亡角色不得入队（间谍 deadActorWakes、拥有死后保留能力标记者、以及仍有存活照看者的小怪宝占位除外）
+    const lilMonstaActiveElsewhere =
+      node.roleId === "lil_monsta" &&
+      hasAliveLilMonstaHolder(result.initialSnapshot.seats as any[], seat?.id);
+    if (
+      seat?.isDead &&
+      node.roleId !== "spy" &&
+      !seat.hasAbilityEvenDead &&
+      !lilMonstaActiveElsewhere
+    ) {
       errs.push(
         `I2: 死亡玩家 ${node.roleId}(${node.seatId + 1}号) 被排入夜间队列`
       );
@@ -110,10 +119,14 @@ export const I3DeadPlayerAbilityBlocked: InvariantCheck = async (
   const finalSeats = (result.finalSnapshot.seats as any[]) ?? [];
 
   for (const seat of finalSeats) {
+    const lilMonstaActiveElsewhere =
+      seat.role?.id === "lil_monsta" &&
+      hasAliveLilMonstaHolder(finalSeats, seat.id);
     if (
       !seat.isDead ||
       seat.role?.id === "spy" ||
       seat.hasAbilityEvenDead ||
+      lilMonstaActiveElsewhere ||
       (seat.role?.id === "zombuul" && !(seat as any).zombuulTrulyDead)
     )
       continue;

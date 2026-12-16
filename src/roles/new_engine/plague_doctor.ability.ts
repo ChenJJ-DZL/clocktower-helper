@@ -31,6 +31,7 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const effective = ctx.meta.abilityEffective !== false;
   // 选定赋予说书人的爪牙能力（支持说书人输入指定，默认 poisoner）
   const grantedMinionRole =
     ctx.storytellerInput?.minionRole ??
@@ -41,6 +42,7 @@ const calculate = async (
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
         plagueDoctorSeatId: ctx.actionNode.seatId,
         /** 内部用：爪牙角色 id（如 poisoner） */
@@ -54,7 +56,8 @@ const calculate = async (
         grantedMinionRoleName:
           roles.find((x) => x.id === grantedMinionRole)?.name ??
           grantedMinionRole,
-        storytellerAcquired: true,
+        storytellerAcquired: effective,
+        blockedByDrunkOrPoison: !effective,
       },
     },
   };
@@ -116,17 +119,21 @@ const postProcess = async (
 ): Promise<MiddlewareContext> => {
   const r = ctx.meta.abilityResult as any;
   const roleName = r.grantedMinionRoleName ?? r.grantedMinionRole;
-  const log = `[PlagueDoctor] 瘟疫医生死亡，说书人获得了【${roleName}】爪牙能力！`;
+  const log = r?.storytellerAcquired
+    ? `[PlagueDoctor] 瘟疫医生死亡，说书人获得了【${roleName}】爪牙能力！`
+    : "[PlagueDoctor]【受干扰】瘟疫医生死亡时醉酒/中毒，说书人未获得爪牙能力";
   console.log(log);
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
       abilityLog: log,
-      prompt: `瘟疫医生死亡。说书人已获得爪牙【${roleName}】能力。`,
+      prompt: r?.storytellerAcquired
+        ? `瘟疫医生死亡。说书人已获得爪牙【${roleName}】能力。`
+        : "瘟疫医生死亡时处于醉酒/中毒状态，说书人未获得爪牙能力。",
       displayInfo: {
         type: "plague_doctor_storyteller_gain",
-        minionRole: r.grantedMinionRole,
+        minionRole: r?.storytellerAcquired ? r.grantedMinionRole : null,
         log,
       },
     },

@@ -50,8 +50,17 @@ import {
   buildFarmerSuccessorGuide,
   findFarmerSuccessionTrigger,
 } from "../utils/farmerSuccession";
-import { computeIsPoisoned } from "../utils/gameRules";
+import {
+  cleanupDeadSourcePoisons,
+  computeIsPoisoned,
+  isBaristaCleared,
+} from "../utils/gameRules";
+import { isSeatDisabled } from "../utils/seatDisabled";
 import { resolveGrandmotherChainDeaths } from "../utils/grandmotherChain";
+import {
+  isProtectedByAliveLeechHost,
+  resolveLeechChainDeaths,
+} from "../utils/leechHostRule";
 import {
   findAbilityGrantingSeat,
   seatHasAcquiredAbility,
@@ -1190,6 +1199,13 @@ export async function executeViaNewEngine(
             "leviathan",
             "riot",
             "lil_monsta",
+            "leech",
+            "lord_of_typhon",
+            "hadesia",
+            "lloam",
+            "saint_demon",
+            "titus",
+            "liz",
             "taowu",
             "qiongqi",
             "taotie",
@@ -1339,6 +1355,7 @@ export async function executeViaNewEngine(
                 "gambler",
                 "courtier",
                 "plague_doctor",
+                "zhen",
               ].includes(roleId) ||
               (roleId === "summoner" &&
                 (context.nightCount ?? 1) >= 3 &&
@@ -1367,7 +1384,9 @@ export async function executeViaNewEngine(
             roleSelectionTitle:
               roleId === "plague_doctor"
                 ? "请选择说书人获得的爪牙能力（优先不在场爪牙）"
-                : undefined,
+                : roleId === "zhen"
+                  ? "请选择一名镇民角色（若该角色在场则中毒并死亡）"
+                  : undefined,
             availableRoles: (() => {
               if (roleId !== "plague_doctor") {
                 return availableRolesForRoleSelection(
@@ -1619,6 +1638,29 @@ export async function executeViaNewEngine(
                     ...(context.actionData || {}),
                     targetRoleId: chosenRoleId,
                     roleId: chosenRoleId,
+                  },
+                };
+                await executeViaNewEngine(realContext, roleId);
+                return;
+              }
+
+              if (roleId === "zhen") {
+                const chosenRoleId =
+                  typeof chosenRoleIdOrRole === "string"
+                    ? chosenRoleIdOrRole
+                    : chosenRoleIdOrRole?.id;
+                if (!chosenRoleId) {
+                  showAlert("鸩必须选择一个镇民角色");
+                  return;
+                }
+                const realContext: NightActionHandlerContext = {
+                  ...context,
+                  preview: false,
+                  selectedTargets: [],
+                  actionData: {
+                    ...(context.actionData || {}),
+                    roleId: chosenRoleId,
+                    targetRoleId: chosenRoleId,
                   },
                 };
                 await executeViaNewEngine(realContext, roleId);
@@ -1999,6 +2041,33 @@ export async function executeViaNewEngine(
       );
     }
 
+    // 🩸 痢蛭不死守卫：宿主存活且痢蛭自身未醉酒/中毒时，夜杀/自杀之外效果不能杀死痢蛭
+    if (syncedSeats.length > 0) {
+      syncedSeats = syncedSeats.map((s) => {
+        const prev = context.seats.find((p) => p.id === s.id);
+        if (!prev || prev.isDead) return s;
+        const dyingNow = s.isDead || (s as any).markedForDeath;
+        if (
+          dyingNow &&
+          isProtectedByAliveLeechHost(
+            context.seats,
+            prev,
+            (s as any).deathSource
+          )
+        ) {
+          context.addLog(
+            `🩸 ${s.id + 1}号(痢蛭) 宿主仍存活，免疫本次夜间死亡`
+          );
+          return {
+            ...prev,
+            isDead: false,
+            markedForDeath: false,
+          } as Seat;
+        }
+        return s;
+      });
+    }
+
     if (syncedSeats.length > 0) {
       syncedSeats = checkAndUpdatePixieAbility(syncedSeats, context.addLog);
       // 🔧 补调 setDeadThisNight：新引擎管道（imp.ability 等）只设 markedForDeath → isDead，
@@ -2049,6 +2118,43 @@ export async function executeViaNewEngine(
         }
       }
 
+      // 🩸 痢蛭宿主连带死亡：宿主夜间死亡时，对应的痢蛭立即死亡
+      if (newlyDead.length > 0) {
+        for (const deadId of [...newlyDead]) {
+          const leechDeaths = resolveLeechChainDeaths(
+            syncedSeats as any,
+            deadId
+          );
+          for (const lid of leechDeaths) {
+            if (!newlyDead.includes(lid)) {
+              newlyDead.push(lid);
+              syncedSeats = syncedSeats.map((s) =>
+                s.id === lid
+                  ? {
+                      ...s,
+                      isDead: true,
+                      markedForDeath: true,
+                      diedAtNight: context.nightCount,
+                      killedBy: "leech_host_death",
+                      deathSource: "leech_host_death",
+                      statusDetails: [
+                        ...(s.statusDetails ?? []),
+                        `宿主${deadId + 1}号已死亡`,
+                      ],
+                    }
+                  : s
+              );
+              context.addLog(
+                `🩸 痢蛭连带死亡：宿主${deadId + 1}号死亡，${lid + 1}号痢蛭随之立即死亡`
+              );
+            }
+          }
+        }
+      }
+
+      // 🩸 清理因来源玩家死亡/失去能力而终止的持续中毒（寡妇 / 痢蛭等）
+      syncedSeats = cleanupDeadSourcePoisons(syncedSeats);
+
       // 收集死亡触发唤醒 & 不可变标记 hasAbilityEvenDead / 红唇女郎继承 / 一次性消耗标记
       const deathWakeupsToEnqueue: Array<{ seatId: number; roleId: string }> =
         [];
@@ -2093,8 +2199,7 @@ export async function executeViaNewEngine(
           (s) =>
             s.role?.id === "scarlet_woman" &&
             isSeatAlive(s) &&
-            !s.isDrunk &&
-            !s.isPoisoned
+            (isBaristaCleared(s) || !isSeatDisabled(s, syncedSeats))
         );
         if (aliveNonTravelers >= 4 && swSeat) {
           const deadDemonSeat = syncedSeats.find((s) => s.id === deadDemon);
@@ -2215,7 +2320,9 @@ export async function executeViaNewEngine(
       const deadPoppy = newlyDead
         .map((id) => syncedSeats.find((s) => s.id === id))
         .find(
-          (s) => s?.role?.id === "poppy_grower" && !s.isDrunk && !s.isPoisoned
+          (s) =>
+            s?.role?.id === "poppy_grower" &&
+            (isBaristaCleared(s) || !isSeatDisabled(s, syncedSeats))
         );
       if (deadPoppy) {
         if ((context as any).setPoppyGrowerDead) {

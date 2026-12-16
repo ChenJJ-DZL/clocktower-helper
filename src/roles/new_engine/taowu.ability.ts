@@ -53,13 +53,16 @@ const calculateResult = async (
   if (targetId === undefined || targetId === null) {
     return { ...ctx, aborted: true, abortReason: "梼杌未选择目标" };
   }
+  const effective = ctx.meta.abilityEffective !== false;
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
         targetId,
-        isCorrupted: ctx.meta.isCorrupted ?? false,
+        effective,
+        isCorrupted: !effective,
       },
     },
   };
@@ -71,10 +74,12 @@ const stateUpdateResult = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const abilityResult = ctx.meta.abilityResult as
-    | { targetId: number }
+    | { targetId: number; effective?: boolean }
     | undefined;
   if (!abilityResult) return ctx;
 
+  const effective =
+    ctx.meta.abilityEffective !== false && abilityResult.effective !== false;
   const { targetId } = abilityResult;
   const nightCount = ctx.snapshot.nightCount ?? 0;
   const seats = [...(ctx.snapshot.seats as any[])];
@@ -83,10 +88,14 @@ const stateUpdateResult = async (
   const record: Record<string, any> = {
     targetId,
     nightCount,
+    blockedByDrunkOrPoison: !effective,
     timestamp: Date.now(),
   };
 
-  if (targetIdx !== -1) {
+  if (!effective) {
+    record.blocked = true;
+    record.killed = false;
+  } else if (targetIdx !== -1) {
     const target = seats[targetIdx];
     const protected_ =
       target.statusEffects?.some((e: any) => e.type === "protected") ||
@@ -134,7 +143,9 @@ const postProcessResult = async (
 
   const targetLabel = `${record.targetId + 1}号`;
   let abilityLog: string;
-  if (record.blocked) {
+  if (record.blockedByDrunkOrPoison) {
+    abilityLog = `梼杌处于受干扰（醉酒/中毒）状态，选择【${targetLabel}】未造成死亡`;
+  } else if (record.blocked) {
     abilityLog = `梼杌选择【${targetLabel}】，但目标受保护或免疫，未死亡`;
   } else {
     abilityLog = `梼杌杀死【${targetLabel}】`;

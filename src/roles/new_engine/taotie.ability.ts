@@ -69,12 +69,15 @@ const calculateResult = async (
     };
   }
 
+  const effective = ctx.meta.abilityEffective !== false;
+
   // 无目标 = 选择任意数量（0）→ 无人死亡，正常结算
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
-      abilityResult: { targetIds, hasTraveler },
+      isCorrupted: !effective,
+      abilityResult: { targetIds, hasTraveler, effective },
     },
   };
 };
@@ -82,21 +85,23 @@ const calculateResult = async (
 // ─── 状态更新中间件 ────────────────────────────────────────────────────
 
 /**
- * stateUpdate：若所有目标角色类型互不相同 → 全部标记死亡；否则无人死亡。
+ * stateUpdate：若所有目标角色类型互不相同（且饕餮未醉酒/中毒）→ 全部标记死亡；否则无人死亡。
  */
 const stateUpdateResult = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const abilityResult = ctx.meta.abilityResult as
-    | { targetIds: number[]; hasTraveler: boolean }
+    | { targetIds: number[]; hasTraveler: boolean; effective?: boolean }
     | undefined;
   if (!abilityResult) return ctx;
 
+  const effective =
+    ctx.meta.abilityEffective !== false && abilityResult.effective !== false;
   const { targetIds } = abilityResult;
   const nightCount = ctx.snapshot.nightCount ?? 0;
   const seats = [...(ctx.snapshot.seats as any[])];
 
-  // 角色类型集合：互不相同才触发
+  // 角色类型集合：互不相同且能力未被干扰才触发
   const types = targetIds.map((tid) => {
     const s = seats.find((x) => x.id === tid);
     return s?.role?.type ?? "unknown";
@@ -104,7 +109,7 @@ const stateUpdateResult = async (
   const allDistinct = new Set(types).size === types.length;
 
   const killedIds: number[] = [];
-  if (allDistinct && types.length > 0) {
+  if (effective && allDistinct && types.length > 0) {
     for (const tid of targetIds) {
       const idx = seats.findIndex((s: any) => s.id === tid);
       if (idx === -1) continue;
@@ -130,6 +135,7 @@ const stateUpdateResult = async (
     targetIds,
     allDistinct,
     killedIds,
+    blockedByDrunkOrPoison: !effective,
     nightCount,
     timestamp: Date.now(),
   };
@@ -163,7 +169,9 @@ const postProcessResult = async (
       : "（未选择）";
 
   let abilityLog: string;
-  if (record.targetIds.length === 0) {
+  if (record.blockedByDrunkOrPoison) {
+    abilityLog = `饕餮处于受干扰（醉酒/中毒）状态，选择【${targetsLabel}】未造成死亡`;
+  } else if (record.targetIds.length === 0) {
     abilityLog = "饕餮未选择目标，今晚无人死亡";
   } else if (record.allDistinct) {
     abilityLog = `饕餮选择【${targetsLabel}】，角色类型互不相同，全部死亡`;

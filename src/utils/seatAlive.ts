@@ -46,3 +46,35 @@ export function countAliveSeats(
 ): number {
   return seats.filter((s) => s.role && !isSeatDead(s)).length;
 }
+
+export interface LilMonstaHolderCheckSeat extends AliveCheckSeat {
+  id?: number;
+  isLilMonstaHolder?: boolean;
+  statusDetails?: string[];
+}
+
+/** 该座位是否持有小怪宝（`isLilMonstaHolder` 或 `"is_lil_monsta"` 标记） */
+export function isLilMonstaHolderSeat(
+  seat: LilMonstaHolderCheckSeat | null | undefined
+): boolean {
+  if (!seat) return false;
+  return (
+    seat.isLilMonstaHolder === true ||
+    Boolean(seat.statusDetails?.includes("is_lil_monsta"))
+  );
+}
+
+/** 场上是否存在存活的小怪宝照看者（可选排除指定座位 id） */
+export function hasAliveLilMonstaHolder(
+  seats: readonly LilMonstaHolderCheckSeat[] | null | undefined,
+  excludeSeatId?: number
+): boolean {
+  if (!Array.isArray(seats)) return false;
+  return seats.some(
+    (s) =>
+      s &&
+      (excludeSeatId === undefined || s.id !== excludeSeatId) &&
+      isSeatAlive(s) &&
+      isLilMonstaHolderSeat(s)
+  );
+}

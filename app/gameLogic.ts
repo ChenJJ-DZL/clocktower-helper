@@ -12,8 +12,10 @@ import {
   hasExecutionProof,
   hasTeaLadyProtection,
   isActorDisabledByPoisonOrDrunk,
+  isBaristaCleared,
   isGoodAlignment,
 } from "../src/utils/gameRules";
+import { isSeatDisabled } from "../src/utils/seatDisabled";
 import {
   resolveMastermindExtraDay,
   shouldEnterMastermindExtraDay,
@@ -318,7 +320,10 @@ export function processGameEvent(
        *   ② 只在 `KILL_PLAYER` 分支判，`EXECUTE_PLAYER` 分支没有
        *      ⇒ 官方「如果你死亡」（**不分死因**）被缩成了「只在夜杀时」。
        */
-      if (target.role?.id === "barber") {
+      if (
+        target.role?.id === "barber" &&
+        (isBaristaCleared(target) || !isSeatDisabled(target, nextSeats))
+      ) {
         nextActionHint = "BARBER_SWAP_NEEDED";
         logs.push("理发师死亡，触发交换");
       }
@@ -369,7 +374,10 @@ export function processGameEvent(
 
       // 🪒 理发师：官方「如果你死亡，在当晚，说书人可以选择两名玩家：他们交换角色」
       //   ⇒ 死因不限（处决同样触发）。此前这里缺判据，只有 KILL_PLAYER 分支有（且 id 写错）。
-      if (target.role?.id === "barber") {
+      if (
+        target.role?.id === "barber" &&
+        (isBaristaCleared(target) || !isSeatDisabled(target, nextSeats))
+      ) {
         nextActionHint = "BARBER_SWAP_NEEDED";
         logs.push("理发师死亡，触发交换");
       }
@@ -632,17 +640,16 @@ function checkGameEndCore(
     cultLeaderUnanimousSeatId !== null
   ) {
     const clSeat = seats.find((s) => s.id === cultLeaderUnanimousSeatId);
+    const clEffective =
+      Boolean(clSeat) &&
+      (isBaristaCleared(clSeat) || !isSeatDisabled(clSeat, seats));
     const hasCultAbility =
       Boolean(clSeat) &&
       !clSeat!.isDead &&
       (clSeat!.role?.id === "cult_leader" ||
         (clSeat as any).philosopherGainedRole === "cult_leader" ||
         (clSeat as any).grantedRoleId === "cult_leader") &&
-      !clSeat!.isDrunk &&
-      !clSeat!.isPoisoned &&
-      !(clSeat!.statusEffects ?? []).some(
-        (e: any) => e.type === "drunk" || e.type === "poisoned"
-      );
+      clEffective;
     if (hasCultAbility && clSeat) {
       const clIsEvil = isPlayerEvil(clSeat);
       return clIsEvil
@@ -670,15 +677,14 @@ function checkGameEndCore(
     conjurerCorrectSeatId !== null
   ) {
     const conjurerSeat = seats.find((s) => s.id === conjurerCorrectSeatId);
+    const conjurerEffective =
+      Boolean(conjurerSeat) &&
+      (isBaristaCleared(conjurerSeat) || !isSeatDisabled(conjurerSeat, seats));
     const hasConjurerAbility =
       Boolean(conjurerSeat) &&
       !conjurerSeat!.isDead &&
       conjurerSeat!.role?.id === "conjurer" &&
-      !conjurerSeat!.isDrunk &&
-      !conjurerSeat!.isPoisoned &&
-      !(conjurerSeat!.statusEffects ?? []).some(
-        (e: any) => e.type === "drunk" || e.type === "poisoned"
-      );
+      conjurerEffective;
     if (hasConjurerAbility && conjurerSeat) {
       return makeWinResult(
         "CONJURER_GUESS_CORRECT",
@@ -730,11 +736,12 @@ function checkGameEndCore(
    *   （存活 + 非中毒 + 非醉酒 —— 与 `computeIsPoisoned` 的口径一致）。
    *   这样任何新增的判胜入口都不会再漏掉主谋。
    */
+  const isSeatEffective = (s: Seat) =>
+    isBaristaCleared(s) || !isSeatDisabled(s, seats);
   const isMastermindActive =
     isMastermindActiveOpt ??
     seats.some(
-      (s) =>
-        s.role?.id === "mastermind" && !s.isDead && !s.isPoisoned && !s.isDrunk
+      (s) => s.role?.id === "mastermind" && !s.isDead && isSeatEffective(s)
     );
 
   const hasLegionInPlay = seats.some((s) => s.role?.id === "legion");
@@ -749,11 +756,7 @@ function checkGameEndCore(
       s.role?.id === "zombuul" &&
       s.isDead &&
       !s.isZombuulTrulyDead &&
-      !s.isDrunk &&
-      !s.isPoisoned &&
-      !(s.statusEffects ?? []).some(
-        (e: any) => e.type === "drunk" || e.type === "poisoned"
-      )
+      isSeatEffective(s)
   );
   const totalEffectiveDemons = livingDemons.length + zombuulActive.length;
 
@@ -819,8 +822,7 @@ function checkGameEndCore(
                 (s) =>
                   s.role?.id === "mastermind" &&
                   !s.isDead &&
-                  !s.isPoisoned &&
-                  !s.isDrunk
+                  isSeatEffective(s)
               )?.id ?? null,
           }
         );
@@ -1000,7 +1002,7 @@ function checkGameEndCore(
     (lastAction === "execution" || lastAction === "check_phase");
 
   const peacefulMayorSeat = aliveSeats.find(
-    (s) => s.role?.id === "mayor" && !s.isPoisoned && !s.isDrunk
+    (s) => s.role?.id === "mayor" && isSeatEffective(s)
   );
   const hasMayorPeacefulWin =
     isNoExecutionResolution &&
@@ -1131,8 +1133,7 @@ function checkGameEndCore(
             (s) =>
               s.role?.id === "mastermind" &&
               !s.isDead &&
-              !s.isPoisoned &&
-              !s.isDrunk
+              isSeatEffective(s)
           )?.id ?? null,
       });
     }

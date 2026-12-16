@@ -15,6 +15,11 @@ import {
   generateDynamicNightQueue,
   type NightOrderEntry,
 } from "../dynamicQueueGenerator";
+import { cleanupDeadSourcePoisons } from "../gameRules";
+import {
+  isProtectedByAliveLeechHost,
+  resolveLeechChainDeaths,
+} from "../leechHostRule";
 import {
   type MiddlewareContext,
   runFullAbilityPipeline,
@@ -166,15 +171,61 @@ export function buildContextForNode(
  * 仿真器在每夜结束后执行等价结算，保证与 UI 语义一致。
  */
 export function settleDawn(snapshot: GameStateSnapshot): GameStateSnapshot {
-  const seats = (snapshot.seats as any[]).map((s) => {
-    const marked = !!(s as any).markedForDeath;
-    const wasDead = !!(s as any).isDead;
+  const prevSeats = (snapshot.seats ?? []) as any[];
+  const nightCount = Number(snapshot.nightCount ?? 1);
+  const newlyDeadIds: number[] = [];
+
+  let seats = prevSeats.map((s) => {
+    const marked = !!s.markedForDeath;
+    const wasDead = !!s.isDead;
+    if (
+      marked &&
+      !wasDead &&
+      isProtectedByAliveLeechHost(
+        prevSeats,
+        s,
+        s.deathSource ?? s.killedBy
+      )
+    ) {
+      return {
+        ...s,
+        isDead: false,
+        markedForDeath: false,
+        diedAtNight: undefined,
+        killedBy: undefined,
+        deathSource: undefined,
+        deathSourceSeatId: undefined,
+      };
+    }
     const nowDead = wasDead || marked;
     if (nowDead && !wasDead) {
+      newlyDeadIds.push(s.id);
       return { ...s, isDead: true };
     }
     return s;
   });
+
+  if (newlyDeadIds.length > 0) {
+    for (const deadId of newlyDeadIds) {
+      const leechDeaths = resolveLeechChainDeaths(seats, deadId);
+      if (leechDeaths.length > 0) {
+        seats = seats.map((s) =>
+          leechDeaths.includes(s.id)
+            ? {
+                ...s,
+                isDead: true,
+                markedForDeath: true,
+                diedAtNight: nightCount,
+                killedBy: "leech_host_death",
+                deathSource: "leech_host_death",
+              }
+            : s
+        );
+      }
+    }
+  }
+
+  seats = cleanupDeadSourcePoisons(seats);
   return { ...snapshot, seats };
 }
 

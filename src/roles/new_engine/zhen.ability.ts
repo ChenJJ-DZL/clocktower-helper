@@ -75,28 +75,56 @@ const calculateResult = async (
   if (!roleId) {
     return { ...ctx, aborted: true, abortReason: "鸩未选择镇民角色" };
   }
+  const effective = ctx.meta.abilityEffective !== false;
   return {
     ...ctx,
-    meta: { ...ctx.meta, abilityResult: { roleId } },
+    meta: {
+      ...ctx.meta,
+      isCorrupted: !effective,
+      abilityResult: { roleId, effective },
+    },
   };
 };
 
 // ─── 状态更新中间件 ────────────────────────────────────────────────────
 
 /**
- * stateUpdate：若选择的镇民角色在场 → 该角色一名玩家中毒并死亡。
+ * stateUpdate：若选择的镇民角色在场（且鸩未醉酒/中毒）→ 该角色一名玩家中毒并死亡。
  */
 const stateUpdateResult = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const abilityResult = ctx.meta.abilityResult as
-    | { roleId: string }
+    | { roleId: string; effective?: boolean }
     | undefined;
   if (!abilityResult) return ctx;
 
+  const effective =
+    ctx.meta.abilityEffective !== false && abilityResult.effective !== false;
   const { roleId } = abilityResult;
   const nightCount = ctx.snapshot.nightCount ?? 0;
   const seats = [...(ctx.snapshot.seats as any[])];
+
+  if (!effective) {
+    const blockedRecord = {
+      roleId,
+      found: false,
+      blockedByDrunkOrPoison: true,
+      nightCount,
+      timestamp: Date.now(),
+    };
+    return {
+      ...ctx,
+      snapshot: {
+        ...ctx.snapshot,
+        _abilityResults: {
+          ...((ctx.snapshot as any)._abilityResults ?? {}),
+          zhen: blockedRecord,
+        },
+      },
+      meta: { ...ctx.meta, zhenResult: blockedRecord },
+    };
+  }
 
   // 找该镇民角色的存活玩家（若多名在场，仅一名受鸩影响）
   const targetSeat = seats.find(
@@ -161,7 +189,9 @@ const postProcessResult = async (
   if (!record) return ctx;
 
   let abilityLog: string;
-  if (!record.found) {
+  if (record.blockedByDrunkOrPoison) {
+    abilityLog = `鸩处于受干扰（醉酒/中毒）状态，选择镇民角色【${record.roleId}】未生效`;
+  } else if (!record.found) {
     abilityLog = `鸩选择镇民角色【${record.roleId}】，该角色不在场，无人受影响`;
   } else {
     abilityLog = `鸩选择镇民角色【${record.roleId}】，${record.targetId + 1}号玩家中毒并死亡`;

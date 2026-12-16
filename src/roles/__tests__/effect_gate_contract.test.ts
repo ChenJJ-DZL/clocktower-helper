@@ -27,15 +27,7 @@ const DIR = "src/roles/new_engine";
  * 🔒 一旦某角色修好门控，**必须**从此表删除（否则护栏形同虚设）。
  */
 const EFFECT_GATE_EXEMPT: Record<string, string> = {
-  // ✅ 2026-09-21 已核实并移出：`assassin` / `professor`
-  //   —— 二者用**命名函数引用**（`stateUpdate: [updateAssassinationStatus]`），
-  //      初版扫描器只扫 `const stateUpdate = …` 之后 ⇒ **完全扫不到函数体** ⇒ 误报「零门控」。
-  //      实际两者都有 `const isAbilityEffective = meta.abilityEffective ?? true;`（真门控）。
-
-  qiongqi: "⏳ 待核验（国风角色）",
-  taotie: "⏳ 待核验（国风角色）",
-  taowu: "⏳ 待核验（国风角色）",
-  zhen: "⏳ 待核验（国风角色）",
+  // ✅ 已核实并移出：`assassin` / `professor` / `qiongqi` / `taotie` / `taowu` / `zhen`
 };
 
 /** 剥块注释与行注释（纯字符串方法，无反斜杠） */

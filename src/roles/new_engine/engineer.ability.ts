@@ -17,12 +17,16 @@ const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const used = ctx.storytellerInput?.swapped ?? false;
+  const effective = ctx.meta.abilityEffective !== false;
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
-        swappedMinions: used,
+        swappedMinions: Boolean(used && effective),
+        requestedSwap: Boolean(used),
+        blockedByDrunkOrPoison: Boolean(used && !effective),
       },
     },
   };

@@ -10,7 +10,10 @@
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import { MARIONETTE_NO_WAKE_NOTE } from "../../utils/roleFlags";
-import { isSeatAlive } from "../../utils/seatAlive";
+import {
+  hasAliveLilMonstaHolder,
+  isSeatAlive,
+} from "../../utils/seatAlive";
 import {
   getDemonKillImmunityType,
   isImmuneToDemonKill,
@@ -22,8 +25,30 @@ import {
 } from "../core/roleAbility.types";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
-  // 小怪宝作为团队共同照看的标记，即使原本占用该角色位的座位已死亡，
-  // 只要游戏未结束，每夜仍由爪牙/说书人传递标记与判定击杀。
+  // 小怪宝作为团队共同照看的标记：
+  // 1) 原占位玩家存活时正常行动；
+  // 2) 原占位玩家已死亡但仍有其他存活玩家照看小怪宝（或持有死后保留能力/includeDead）时继续行动；
+  // 3) 若小怪宝占位已死且场上再无存活照看者，则能力失效中止（满足 I3 死亡能力拦截）。
+  const seats = (ctx.snapshot.seats ?? []) as any[];
+  const actor = seats.find((s) => s.id === ctx.actionNode.seatId);
+  if (!actor) {
+    return {
+      ...ctx,
+      aborted: true,
+      abortReason: "未找到小怪宝行动座位，能力失效",
+    };
+  }
+  const allowedDead =
+    Boolean((actor as any).hasAbilityEvenDead) ||
+    Boolean((ctx.snapshot as any).includeDead) ||
+    hasAliveLilMonstaHolder(seats, actor.id);
+  if (!isSeatAlive(actor) && !allowedDead) {
+    return {
+      ...ctx,
+      aborted: true,
+      abortReason: "小怪宝持有者已死亡，能力失效",
+    };
+  }
   return ctx;
 };
 

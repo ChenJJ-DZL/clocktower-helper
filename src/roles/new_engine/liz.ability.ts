@@ -78,14 +78,21 @@ export function pickSuccessor(
 const calculateChoice = async (
   context: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const lizDies = (context.storytellerInput as any)?.lizDies === true;
+  const requestedLizDies = (context.storytellerInput as any)?.lizDies === true;
+  const effective = context.meta.abilityEffective !== false;
 
-  if (!lizDies) {
+  if (!requestedLizDies || !effective) {
     return {
       ...context,
       meta: {
         ...context.meta,
-        abilityResult: { lizDies: false },
+        isCorrupted: !effective,
+        abilityResult: {
+          lizDies: false,
+          killed: false,
+          requestedLizDies,
+          blockedByDrunkOrPoison: requestedLizDies && !effective,
+        },
       },
     };
   }
@@ -110,6 +117,7 @@ const calculateChoice = async (
       ...context.meta,
       abilityResult: {
         lizDies: true,
+        killed: true,
         successorId: successor?.id ?? null,
         hasSuccessor: successor !== null,
       },
@@ -205,7 +213,10 @@ const postProcess = async (
   let prompt: string;
   let abilityLog: string;
 
-  if (!r?.lizDies) {
+  if ((r as any)?.blockedByDrunkOrPoison) {
+    prompt = `唤醒${selfId + 1}号【利兹】，询问是否选择死亡。（受醉酒/中毒干扰，未生效）`;
+    abilityLog = `利兹（${selfId + 1}号）【受干扰】尝试选择死亡，但因醉酒/中毒未生效`;
+  } else if (!r?.lizDies) {
     prompt = `唤醒${selfId + 1}号【利兹】，询问是否选择死亡。（说书人选择不死亡）`;
     abilityLog = `利兹（${selfId + 1}号）选择继续存活`;
   } else if (r.hasSuccessor) {
@@ -234,6 +245,7 @@ const postProcess = async (
 
 export const lizAbility = createRoleAbility({
   roleId: "liz",
+  effectSemantics: "kill",
   abilityId: "liz_night_ability",
   abilityName: "利兹传位",
   triggerTiming: [AbilityTriggerTiming.EVERY_NIGHT],

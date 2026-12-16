@@ -95,7 +95,7 @@ export function ConjurerGuessModal({
       <div className="flex flex-col gap-3 w-full text-slate-100">
         <div className="text-sm text-slate-300 bg-slate-800/60 border border-white/5 rounded-xl p-3 leading-relaxed">
           {seatId + 1}
-          号【戏法师】公开猜测：请为每名邪恶的非旅行者玩家指定其是恶魔还是爪牙（死亡玩家也需要猜中；邪恶旅行者无需猜中）。
+          号【戏法师】公开猜测：请为场上每名恶魔与爪牙指定对应身份（含已死亡及善良阵营恶魔/爪牙，不含邪恶镇民/外来者与旅行者）。
           一次性猜中全部恶魔与爪牙时善良阵营获胜。
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">

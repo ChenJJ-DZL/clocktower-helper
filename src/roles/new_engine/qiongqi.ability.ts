@@ -104,16 +104,19 @@ const calculateResult = async (
   if (targetId === undefined || targetId === null) {
     return { ...ctx, aborted: true, abortReason: "穷奇未选择目标" };
   }
-  const outsiderDied = hasOutsiderDiedToday(ctx.snapshot as any);
+  const effective = ctx.meta.abilityEffective !== false;
+  const outsiderDied = effective && hasOutsiderDiedToday(ctx.snapshot as any);
 
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
+      isCorrupted: !effective,
       abilityResult: {
         targetId,
         outsiderDiedToday: outsiderDied,
-        isCorrupted: ctx.meta.isCorrupted ?? false,
+        effective,
+        isCorrupted: !effective,
       },
     },
   };
@@ -131,12 +134,42 @@ const stateUpdateResult = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
   const abilityResult = ctx.meta.abilityResult as
-    | { targetId: number; outsiderDiedToday: boolean }
+    | { targetId: number; outsiderDiedToday: boolean; effective?: boolean }
     | undefined;
   if (!abilityResult) return ctx;
 
+  const effective =
+    ctx.meta.abilityEffective !== false && abilityResult.effective !== false;
   const { targetId, outsiderDiedToday } = abilityResult;
   const nightCount = ctx.snapshot.nightCount ?? 0;
+
+  if (!effective) {
+    const blockedRecord = {
+      targetId,
+      outsiderDiedToday: false,
+      nightCount,
+      blocked: true,
+      blockedByDrunkOrPoison: true,
+      timestamp: Date.now(),
+    };
+    return {
+      ...ctx,
+      snapshot: {
+        ...ctx.snapshot,
+        lastKill: {
+          demonId: ctx.actionNode.seatId,
+          targetId: null,
+          demonRole: "qiongqi",
+          killed: false,
+        },
+        _abilityResults: {
+          ...((ctx.snapshot as any)._abilityResults ?? {}),
+          qiongqi: blockedRecord,
+        },
+      },
+      meta: { ...ctx.meta, qiongqiResult: blockedRecord },
+    };
+  }
   const updatedSeats = [...(ctx.snapshot.seats as any[])];
 
   // 🎲 确定性随机：同一夜、同一角色的重复执行必须选出同一名额外死者
@@ -257,7 +290,10 @@ const postProcessResult = async (
   let abilityLog: string;
   let storytellerPrompt: string;
 
-  if (record.blocked) {
+  if (record.blockedByDrunkOrPoison) {
+    abilityLog = `穷奇处于受干扰（醉酒/中毒）状态，选择【${targetLabel}】未造成死亡`;
+    storytellerPrompt = `唤醒${ctx.actionNode.seatId + 1}号【穷奇】，选择一名玩家。（受干扰状态，${targetLabel}未死亡）`;
+  } else if (record.blocked) {
     abilityLog = `穷奇选择【${targetLabel}】，但目标受保护未死亡`;
     storytellerPrompt = `唤醒${ctx.actionNode.seatId + 1}号【穷奇】，选择一名玩家。（选择了${targetLabel}，受保护未死亡）`;
   } else if (record.aliveDead) {

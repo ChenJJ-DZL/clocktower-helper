@@ -10,7 +10,11 @@ import type { NightInfoResult } from "../types/game";
 import type { ModalType } from "../types/modal";
 import { appendExecutedDeathTriggeredToQueue } from "../utils/dynamicQueueGenerator";
 import { resolveEvilTwinPair } from "../utils/evilTwinHelper";
-import { hasTeaLadyProtection } from "../utils/gameRules";
+import {
+  hasTeaLadyProtection,
+  isBaristaCleared,
+} from "../utils/gameRules";
+import { isSeatDisabled } from "../utils/seatDisabled";
 import { shouldZeroLegionVote } from "../utils/legionVoteRule";
 import { resolveMastermindExtraDay } from "../utils/mastermindRule";
 import {
@@ -342,11 +346,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       if (t.role.id === "saint" && !options?.forceExecution) {
         // 官方规则：如果圣徒处于中毒或醉酒状态，被处决时善良阵营不会失败，直接普通处决死亡
         const isSaintDisabled =
-          t.isPoisoned ||
-          t.isDrunk ||
-          t.statusEffects?.some(
-            (e: any) => e.type === "poison" || e.type === "drunk"
-          );
+          !isBaristaCleared(t) && isSeatDisabled(t, seatsSnapshot);
         if (!isSaintDisabled) {
           setCurrentModal({
             type: "SAINT_EXECUTION_CONFIRM",
@@ -371,8 +371,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           (s) =>
             s.role?.id === "evil_twin" &&
             !s.isDead &&
-            !s.isPoisoned &&
-            !s.isDrunk
+            (isBaristaCleared(s) || !isSeatDisabled(s, seatsSnapshot))
         );
         if (activeEvilTwin) {
           const { goodTwinSeat, isGoodTwin } = resolveEvilTwinPair(
@@ -455,8 +454,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         t.role.id !== "fool" ||
         (t as any).foolUsed ||
         (t as any).hasUsedFoolAbility ||
-        t.isPoisoned ||
-        t.isDrunk
+        (!isBaristaCleared(t) && isSeatDisabled(t, seatsSnapshot))
       ) {
         seatsSnapshot = seatsSnapshot.map((s) =>
           s.id === id ? { ...s, isDead: true, executedToday: true } : s
@@ -474,7 +472,10 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
 
       // 🔧 吟游诗人（Bard）被动：爪牙死于处决 → 除吟游诗人、爪牙、旅行者外的存活玩家醉酒直到明天黄昏
       const bardSeat = seatsSnapshot.find(
-        (s) => s.role?.id === "bard" && !s.isDead
+        (s) =>
+          s.role?.id === "bard" &&
+          !s.isDead &&
+          (isBaristaCleared(s) || !isSeatDisabled(s, seatsSnapshot))
       );
       const isMinionExecuted = t.role.type === "minion";
       if (bardSeat && isMinionExecuted) {
@@ -597,7 +598,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     const impSeat = nightInfo.seat;
 
     const actorSeat = seats.find((s) => s.id === nightInfo?.seat?.id);
-    if (isActorDisabledByPoisonOrDrunk(actorSeat, nightInfo.isPoisoned)) {
+    if (isActorDisabledByPoisonOrDrunk(actorSeat, nightInfo.isPoisoned, seats)) {
       addLogWithDeduplication(
         `${nightInfo?.seat?.id ? nightInfo.seat.id + 1 : 0}号(${nightInfo?.effectiveRole?.name ?? ""}) 处于中毒/醉酒状态，本夜对${targetId + 1}号的攻击无效，无事发生`,
         nightInfo.seat.id,
@@ -743,7 +744,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
             (voterSeat.role?.id === "butler" ||
               voterSeat.role?.id === "qutler") &&
             !voterSeat.isDead &&
-            !isActorDisabledByPoisonOrDrunk(voterSeat);
+            !isActorDisabledByPoisonOrDrunk(voterSeat, false, seats);
           // 🔧 防御：masterId 无效（null/undefined/等于自己）时不做管家拦截，
           // 避免初始化值为 null 时误报"主人未投票"（null !== undefined 的坑）
           const rawMaster = (voterSeat as any).masterId;
@@ -925,7 +926,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         (s) =>
           s.role?.id === "vizier" &&
           !s.isDead &&
-          !isActorDisabledByPoisonOrDrunk(s)
+          !isActorDisabledByPoisonOrDrunk(s, false, seats)
       );
 
       if (!openedFollowUpModal && activeVizier && voters && voters.length > 0) {
@@ -1393,6 +1394,9 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       const executedForBarber = seats.find((s) => s.id === todayExecutedId);
       if (
         executedForBarber?.role?.id === "barber" &&
+        executedForBarber.isDead &&
+        (isBaristaCleared(executedForBarber) ||
+          !isSeatDisabled(executedForBarber, seats)) &&
         barberSwapShownRef.current !== todayExecutedId
       ) {
         barberSwapShownRef.current = todayExecutedId;

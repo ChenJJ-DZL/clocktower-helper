@@ -18,7 +18,8 @@ import {
   getNewEngineDayAbility,
 } from "../utils/dayAbilityBridge";
 import { isStorytellerNominatorId } from "../utils/fabledLock";
-import { computeIsPoisoned } from "../utils/gameRules";
+import { computeIsPoisoned, isBaristaCleared } from "../utils/gameRules";
+import { isSeatDisabled } from "../utils/seatDisabled";
 import { showAlert } from "../utils/nativeDialogShim";
 import {
   checkNominationPair,
@@ -279,7 +280,7 @@ export function useDayActions(deps: DayActionsDeps) {
         const witchHealthy =
           !witchSeat ||
           ((!witchSeat.isDead || witchSeat.hasAbilityEvenDead) &&
-            !isActorDisabledByPoisonOrDrunk(witchSeat));
+            (isBaristaCleared(witchSeat) || !isSeatDisabled(witchSeat, seats)));
         // 官方【女巫】：「当只有三名玩家存活时（不计旅行者），你失去能力。」
         const aliveCount = seats.filter(
           (s) => !s.isDead && !isSeatTraveler(s)
@@ -357,7 +358,8 @@ export function useDayActions(deps: DayActionsDeps) {
           // 首次被提名：永久消耗贞洁者能力（双重持久化：markAbilityUsed + Seat 状态）
           markAbilityUsed("virgin", id);
 
-          const isVirginDisabled = isActorDisabledByPoisonOrDrunk(target);
+          const isVirginDisabled =
+            !isBaristaCleared(target) && isSeatDisabled(target, seats);
           const isSpyAsTownsfolk =
             nominatorSeat?.role?.id === "spy" &&
             (nominatorSeat as any).registerAsGood !== false &&
@@ -1015,7 +1017,8 @@ export function useDayActions(deps: DayActionsDeps) {
       //   若角色无新引擎 DAY 能力，则整块跳过，行为与改动前一致（零回归风险）。
       const newEngineAbility = getNewEngineDayAbility(effectiveRole.id);
       if (newEngineAbility) {
-        const isActorDisabled = isActorDisabledByPoisonOrDrunk(sourceSeat);
+        const fallbackDisabled =
+          !isBaristaCleared(sourceSeat) && isSeatDisabled(sourceSeat, seats);
         void executeDayAbilityViaNewEngine(
           {
             seatId: sourceSeatId,
@@ -1067,7 +1070,9 @@ export function useDayActions(deps: DayActionsDeps) {
                     info.playerFacingLog ?? info.log ?? bridge.abilityLog,
                   summary: info.log ?? bridge.abilityLog,
                   abilityResult: result,
-                  isActorDisabled,
+                  isActorDisabled:
+                    bridge.raw?.meta?.abilityEffective === false ||
+                    fallbackDisabled,
                 },
               } as any;
             })
@@ -1258,7 +1263,8 @@ export function useDayActions(deps: DayActionsDeps) {
                 const isFakeOrDisabled =
                   sourceSeat.role?.id === "drunk" ||
                   sourceSeat.role?.id === "marionette" ||
-                  isActorDisabledByPoisonOrDrunk(sourceSeat) ||
+                  (!isBaristaCleared(sourceSeat) &&
+                    isSeatDisabled(sourceSeat, seats)) ||
                   computeIsPoisoned(sourceSeat as any, seats as any);
                 setSeats((prev) =>
                   prev.map((s) =>

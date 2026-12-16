@@ -35,12 +35,22 @@ export const missionaryAbility = createRoleAbility({
         return { ...ctx, aborted: true, abortReason: "未选择目标" };
       const target = snapshot.seats.find((s: any) => s.id === targetId);
       if (!target) return { ...ctx, aborted: true, abortReason: "目标不存在" };
+      const effective = ctx.meta.abilityEffective !== false;
       const isMinion = target.role?.type === "minion";
+      const isMarionette = target.role?.id === "marionette";
+      const isBlocked = effective && isMinion && !isMarionette;
       return {
         ...ctx,
         meta: {
           ...ctx.meta,
-          abilityResult: { targetId, isMinion, isBlocked: isMinion },
+          isCorrupted: !effective,
+          abilityResult: {
+            targetId,
+            isMinion,
+            isMarionette,
+            isBlocked,
+            blockedByDrunkOrPoison: !effective,
+          },
         },
       };
     },
@@ -48,7 +58,8 @@ export const missionaryAbility = createRoleAbility({
   stateUpdate: [
     async (ctx) => {
       const r = ctx.meta.abilityResult;
-      if (!r?.isMinion) return ctx;
+      if (!r?.isBlocked) return ctx;
+      const actorId = ctx.actionNode.seatId;
       return {
         ...ctx,
         snapshot: {
@@ -57,9 +68,19 @@ export const missionaryAbility = createRoleAbility({
             s.id === r.targetId
               ? {
                   ...s,
+                  preached: true,
+                  isAbilityDisabled: true,
+                  preacherSeatId: actorId,
                   statusEffects: [
-                    ...(s.statusEffects || []),
-                    { type: "blocked", source: "missionary" },
+                    ...(s.statusEffects || []).filter(
+                      (e: any) =>
+                        !(e?.type === "blocked" && e?.source === "missionary")
+                    ),
+                    {
+                      type: "blocked",
+                      source: "missionary",
+                      sourceSeatId: actorId,
+                    },
                   ],
                 }
               : s
@@ -72,9 +93,13 @@ export const missionaryAbility = createRoleAbility({
     async (ctx) => {
       const r = ctx.meta.abilityResult;
       // 🔴 孤儿审计修复（2026-10-08）：此前只 console.log 不写 meta 文案（I-S2 零提示）
-      const log = r?.isMinion
+      const log = r?.isBlocked
         ? "[Missionary] 选中的爪牙能力被封禁"
-        : "[Missionary] 选中的玩家不是爪牙，无事发生";
+        : r?.blockedByDrunkOrPoison
+          ? "[Missionary]【受干扰】因醉酒/中毒，能力未生效"
+          : r?.isMarionette
+            ? "[Missionary] 选中提线木偶，官方规则不通知且不封禁"
+            : "[Missionary] 选中的玩家不是爪牙，无事发生";
       console.log(log);
       return {
         ...ctx,

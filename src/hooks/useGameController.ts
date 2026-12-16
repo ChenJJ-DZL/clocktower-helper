@@ -28,6 +28,7 @@ import {
 } from "../utils/dynamicQueueGenerator";
 import {
   addPoisonMark,
+  cleanupDeadSourcePoisons,
   computeIsPoisoned,
   getAliveNeighbors,
   getMisinformation,
@@ -35,13 +36,19 @@ import {
   getSeatPosition,
   isActionAbility,
   isActorDisabledByPoisonOrDrunk,
+  isBaristaCleared,
   isEvil,
   isGoodAlignment,
 } from "../utils/gameRules";
+import { isSeatDisabled } from "../utils/seatDisabled";
 import {
   isDemonKillSource,
   resolveGrandmotherChainDeaths,
 } from "../utils/grandmotherChain";
+import {
+  isProtectedByAliveLeechHost,
+  resolveLeechChainDeaths,
+} from "../utils/leechHostRule";
 import { resolveMayorDuskWin } from "../utils/mayorRule";
 import { resolveMinstrelIntoxication } from "../utils/minstrelRule";
 import { showAlert } from "../utils/nativeDialogShim";
@@ -823,6 +830,22 @@ export function useGameController() {
         return;
       }
 
+      const leechHostProbe = seatsRef.current.find((s) => s.id === targetId);
+      if (
+        isProtectedByAliveLeechHost(seatsRef.current, leechHostProbe, source)
+      ) {
+        addLog(`🩸 ${targetId + 1}号(痢蛭) 的宿主仍存活 —— 痢蛭不会死亡`);
+        if (source === "execution") {
+          commitSeats((prev) =>
+            prev.map((s) =>
+              s.id === targetId ? { ...s, isDead: false } : s
+            )
+          );
+        }
+        if (onAfterKill) onAfterKill();
+        return;
+      }
+
       // 首先处理死亡逻辑
       commitSeats((prev: Seat[]) => {
         // 🧟 僵怖豁免：僵怖夜晚被杀死不真死（仅处决能杀死僵怖）
@@ -893,6 +916,25 @@ export function useGameController() {
                   : s
               );
             }
+            const leechChain = resolveLeechChainDeaths(updatedSeats, targetId, {
+              isExecution: source === "execution",
+            });
+            if (leechChain.length > 0) {
+              updatedSeats = updatedSeats.map((s) =>
+                leechChain.includes(s.id)
+                  ? {
+                      ...s,
+                      isDead: true,
+                      diedOnDay: nightCount,
+                      deathSource: "leech_host_death",
+                      statusDetails: [
+                        ...((s as any).statusDetails ?? []),
+                        `宿主${targetId + 1}号已死亡`,
+                      ],
+                    }
+                  : s
+              );
+            }
           }
         }
 
@@ -952,7 +994,10 @@ export function useGameController() {
 
         // 🌺 罂粟种植者死亡处理：若在未中毒未醉酒状态下死亡，触发邪恶互认
         if (targetSeat?.role?.id === "poppy_grower") {
-          if (!targetSeat.isDrunk && !targetSeat.isPoisoned) {
+          if (
+            isBaristaCleared(targetSeat) ||
+            !isSeatDisabled(targetSeat, updatedSeats)
+          ) {
             setPoppyGrowerDead(true);
             addLog("🌺 罂粟种植者已死亡！恶魔与爪牙将在当晚互相认识。");
           } else {
@@ -979,8 +1024,7 @@ export function useGameController() {
               (s) =>
                 s.role?.id === "scarlet_woman" &&
                 isSeatAlive(s) &&
-                !s.isDrunk &&
-                !s.isPoisoned
+                (isBaristaCleared(s) || !isSeatDisabled(s, updatedSeats))
             );
             if (swSeat && targetSeat) {
               if (targetWasLilMonstaHolder) {
@@ -1104,6 +1148,9 @@ export function useGameController() {
 
         // 🧚 小精灵能力激活检测：如果死者中有小精灵临摹的镇民，小精灵获得其能力
         updatedSeats = checkAndUpdatePixieAbility(updatedSeats, addLog);
+
+        // 🩸 清理因来源玩家死亡而终止的持续中毒（寡妇 / 痢蛭等）
+        updatedSeats = cleanupDeadSourcePoisons(updatedSeats);
 
         return updatedSeats;
       });

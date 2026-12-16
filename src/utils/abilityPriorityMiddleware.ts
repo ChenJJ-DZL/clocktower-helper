@@ -4,7 +4,11 @@
  */
 
 import type { MiddlewareContext } from "./middlewareTypes";
-import { getNoDashiiPoisonedPlayers, isBaristaCleared } from "./gameRules";
+import {
+  computeIsPoisoned,
+  getNoDashiiPoisonedPlayers,
+  isBaristaCleared,
+} from "./gameRules";
 
 /**
  * 全局优先级计算中间件
@@ -42,6 +46,42 @@ export const abilityPriorityCalculation = async (
         ...meta,
         abilityEffective: brewmasterEffect.data?.isAbilityEffective ?? true,
         prioritySource: "brewmaster",
+      },
+    };
+  }
+
+  // 2.5 传教士 / 传教（preacher / missionary）封禁爪牙能力（官方：失去能力直到来源死亡或醉酒/中毒）
+  const isPreacherSourceActive = (sourceSeatId: unknown): boolean => {
+    if (sourceSeatId == null || !Array.isArray(snapshot?.seats)) return true;
+    const src = snapshot.seats.find((s: any) => s.id === sourceSeatId);
+    if (!src) return true;
+    if (src.isDead) return false;
+    if (isBaristaCleared(src)) return true;
+    const srcEffects = Array.isArray((src as any).statusEffects)
+      ? (src as any).statusEffects
+      : [];
+    const srcDrunk =
+      Boolean((src as any).isDrunk) ||
+      src.role?.id === "drunk" ||
+      src.role?.id === "marionette" ||
+      srcEffects.some((e: any) => e?.type === "drunk");
+    if (srcDrunk) return false;
+    return !computeIsPoisoned(src as any, snapshot.seats as any[]);
+  };
+  const blockedEffectActive = effects.some(
+    (e: any) => e?.type === "blocked" && isPreacherSourceActive(e?.sourceSeatId)
+  );
+  const directDisabledActive =
+    ((seat as any).preached === true || (seat as any).isAbilityDisabled === true) &&
+    isPreacherSourceActive((seat as any).preacherSeatId);
+  if (blockedEffectActive || directDisabledActive) {
+    return {
+      ...context,
+      meta: {
+        ...meta,
+        abilityEffective: false,
+        isAbilityDisabled: true,
+        prioritySource: "preacher",
       },
     };
   }
@@ -84,6 +124,7 @@ export const abilityPriorityCalculation = async (
     "gambler",
     "alchemist",
     "cannibal",
+    "conjurer",
   ]);
 
   const isDrunkRole = seat.role?.id === "drunk";
@@ -104,9 +145,7 @@ export const abilityPriorityCalculation = async (
       hasAliveVortoxDemon
   );
 
-  const poisonedFromEffects = effects.some((e: any) => e.type === "poisoned");
   const drunkFromEffects = effects.some((e: any) => e.type === "drunk");
-  const poisonedFromLegacy = !!(seat as any).isPoisoned;
   const drunkFromLegacy = !!(seat as any).isDrunk;
   const noDashiiPoisoned =
     !seat.isDead &&
@@ -114,7 +153,7 @@ export const abilityPriorityCalculation = async (
     Array.isArray(snapshot?.seats) &&
     getNoDashiiPoisonedPlayers(snapshot.seats as any[]).includes(seat.id);
   const isPoisoned =
-    poisonedFromEffects || poisonedFromLegacy || noDashiiPoisoned;
+    computeIsPoisoned(seat as any, snapshot?.seats as any[]) || noDashiiPoisoned;
   const isDrunk = drunkFromEffects || drunkFromLegacy;
 
   // ☕ 咖啡师「解除并免受醉酒和中毒影响」统一标志

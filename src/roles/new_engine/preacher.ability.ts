@@ -66,12 +66,20 @@ const stateUpdate = async (
   if (!r?.isPreached) return ctx;
 
   const targetId = r.targetId;
+  const actorId = ctx.actionNode.seatId;
   const updatedSeats = ctx.snapshot.seats.map((s: any) => {
     if (s.id === targetId) {
       return {
         ...s,
         preached: true,
         isAbilityDisabled: true,
+        preacherSeatId: actorId,
+        statusEffects: [
+          ...(s.statusEffects || []).filter(
+            (e: any) => !(e?.type === "blocked" && e?.source === "preacher")
+          ),
+          { type: "blocked", source: "preacher", sourceSeatId: actorId },
+        ],
         statusDetails: [
           ...(s.statusDetails || []).filter((d: string) => d !== "被传教士净化(失去能力)"),
           "被传教士净化(失去能力)",

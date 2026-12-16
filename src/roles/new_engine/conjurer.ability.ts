@@ -5,9 +5,10 @@
  *   如果你猜对，善良阵营获胜。
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
+import { isLilMonstaHolderSeat } from "../../utils/seatAlive";
 import {
   isSeatDemon,
-  isSeatEvil,
+  isSeatMinion,
   isSeatTraveler,
 } from "../../utils/seatAlignment";
 import {
@@ -41,33 +42,49 @@ const calculate = async (
     guessedMinionIds.length > 0 ||
     rawEvilIds.length > 0;
 
-  // 实际在场的非旅行者邪恶玩家
+  // 官方【戏法师 / Alsaahir】：只需且必须猜中全部非旅行者的「恶魔」与「爪牙」
+  // （含善良阵营恶魔/爪牙；军团视为恶魔；不含邪恶镇民/外来者与邪恶旅行者）
   const nonTravelers = (ctx.snapshot.seats ?? []).filter(
     (s: any) => !isSeatTraveler(s)
   );
-  const actualDemons = new Set(
-    nonTravelers.filter((s: any) => isSeatDemon(s)).map((s: any) => s.id)
+  const hasExplicitLilHolder = nonTravelers.some((s: any) =>
+    isLilMonstaHolderSeat(s)
   );
-  const actualEvils = new Set(
-    nonTravelers.filter((s: any) => isSeatEvil(s)).map((s: any) => s.id)
+  const actualDemons = new Set<number>(
+    nonTravelers
+      .filter((s: any) => {
+        const rid = s.role?.id ?? s.roleId;
+        if (isLilMonstaHolderSeat(s)) return true;
+        if (hasExplicitLilHolder && rid === "lil_monsta") return false;
+        return isSeatDemon(s);
+      })
+      .map((s: any) => s.id)
   );
+  const actualMinions = new Set<number>(
+    nonTravelers
+      .filter((s: any) => isSeatMinion(s) && !actualDemons.has(s.id))
+      .map((s: any) => s.id)
+  );
+  const actualTargets = new Set<number>([...actualDemons, ...actualMinions]);
+
+  const setsEqual = (a: Set<number>, b: Set<number>) =>
+    a.size === b.size && [...a].every((id) => b.has(id));
 
   let isCorrect = false;
-  if (isAbilityActive && hasStructuredGuess && actualEvils.size > 0) {
+  if (isAbilityActive && hasStructuredGuess && actualTargets.size > 0) {
     if (guessedDemonIds.length > 0 || guessedMinionIds.length > 0) {
-      const guessedEvils = new Set([...guessedDemonIds, ...guessedMinionIds]);
-      const demonOk =
-        actualDemons.size === guessedDemonIds.length &&
-        guessedDemonIds.every((id) => actualDemons.has(id));
-      const evilOk =
-        actualEvils.size === guessedEvils.size &&
-        [...guessedEvils].every((id) => actualEvils.has(id));
-      isCorrect = demonOk && evilOk;
+      const guessedDemonSet = new Set(guessedDemonIds);
+      const guessedMinionSet = new Set(guessedMinionIds);
+      const noDup =
+        guessedDemonSet.size === guessedDemonIds.length &&
+        guessedMinionSet.size === guessedMinionIds.length;
+      isCorrect =
+        noDup &&
+        setsEqual(guessedDemonSet, actualDemons) &&
+        setsEqual(guessedMinionSet, actualMinions);
     } else {
       const guessedSet = new Set(rawEvilIds);
-      isCorrect =
-        actualEvils.size === guessedSet.size &&
-        [...guessedSet].every((id) => actualEvils.has(id));
+      isCorrect = setsEqual(guessedSet, actualTargets);
     }
   }
 

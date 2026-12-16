@@ -94,6 +94,7 @@ function cleanseTempStatuses(
   if (!hasProtect) {
     cleaned.isProtected = false;
     cleaned.protectedBy = null;
+    (cleaned as any).protectedTonight = false;
   }
   return cleaned;
 }
@@ -510,7 +511,10 @@ export function useGameFlow(): UseGameFlowResult {
     // 🛡️ 自愈机制：基于 kept 中残留效果状态动态重置布尔，杜绝洗白其他合法效果
     if (removed.some((e: any) => e.type === "protected")) {
       next.isProtected = kept.some((e: any) => e.type === "protected");
-      if (!next.isProtected) next.protectedBy = null;
+      if (!next.isProtected) {
+        next.protectedBy = null;
+        (next as any).protectedTonight = false;
+      }
     }
     if (removed.some((e: any) => e.type === "poisoned")) {
       next.isPoisoned = kept.some((e: any) => e.type === "poisoned");
@@ -696,6 +700,7 @@ export function useGameFlow(): UseGameFlowResult {
           isPoisoned: false,
           isProtected: false,
           protectedBy: null,
+          protectedTonight: false,
           isRedHerring: false,
           isFortuneTellerRedHerring: false,
           isSentenced: false,

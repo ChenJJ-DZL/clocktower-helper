@@ -22,6 +22,8 @@ import {
   createDeterministicRandom,
   nightInfoSeed,
 } from "../roles/core/deterministicRandom";
+import { AbilityTriggerTiming } from "../roles/core/roleAbility.types";
+import { unifiedRoleDefinition } from "../roles/unifiedRoleDefinition";
 import type { NightInfoResult } from "../types/game";
 import type { RegistrationResult } from "../types/registration";
 import type { NightActionContext } from "../types/roleDefinition";
@@ -117,7 +119,7 @@ export function generateNightInfo(
   const effectivePoisoned =
     (vortoxActive && effectiveRole.type === "townsfolk") || isPoisoned;
 
-  const poisonSources = getPoisonSources(targetSeat);
+  const poisonSources = getPoisonSources(targetSeat, seats);
   let reason = "";
   if (poisonSources.permanent || poisonSources.snakeCharmer) {
     reason = "永久中毒";
@@ -189,6 +191,52 @@ export function generateNightInfo(
       ? (safeWake ??
         `唤醒${currentSeatId + 1}号【${seatName}】，准备执行技能。`)
       : `${currentSeatId + 1}号【${seatName}】为被动技能，无需唤醒。`;
+    const resolvedTargetLimit = (() => {
+      if (effectiveDisplayConfig?.target?.count) {
+        return effectiveDisplayConfig.target.count;
+      }
+      if (!hasAnyNightAction) return { min: 0, max: 0 };
+      const ability = unifiedRoleDefinition.getRoleAbilities(effectiveRole.id)[0];
+      if (!ability) return { min: 0, max: 0 };
+      if ((ability as any).deathTriggered) return { min: 0, max: 0 };
+      const timings = Array.isArray(ability.triggerTiming)
+        ? ability.triggerTiming
+        : [];
+      const isDeathOnly =
+        timings.includes(AbilityTriggerTiming.ON_DEATH) &&
+        !timings.includes(AbilityTriggerTiming.FIRST_NIGHT) &&
+        !timings.includes(AbilityTriggerTiming.EVERY_NIGHT);
+      if (isDeathOnly) return { min: 0, max: 0 };
+      if (
+        effectiveRole.id === "godfather" &&
+        (isFirstNight || !outsiderDiedToday)
+      ) {
+        return { min: 0, max: 0 };
+      }
+      if (isFirstNight && ability.otherNightOnly) return { min: 0, max: 0 };
+      if (!isFirstNight && ability.firstNightOnly) return { min: 0, max: 0 };
+      const tc = ability.targetConfig;
+      return tc
+        ? { min: tc.min ?? 0, max: tc.max ?? 0 }
+        : { min: 0, max: 0 };
+    })();
+    const fallbackAbility = hasAnyNightAction
+      ? unifiedRoleDefinition.getRoleAbilities(effectiveRole.id)[0]
+      : undefined;
+    const resolvedCanSelectSelf =
+      resolvedTargetLimit.max > 0
+        ? Boolean(fallbackAbility?.targetConfig?.allowSelf)
+        : false;
+    const resolvedCanSelectDead =
+      resolvedTargetLimit.max > 0
+        ? Boolean(fallbackAbility?.targetConfig?.allowDead)
+        : false;
+    const resolvedValidTargetIds =
+      resolvedTargetLimit.max > 0
+        ? (resolvedCanSelectDead ? seats : seats.filter((s) => !s.isDead))
+            .map((s) => s.id)
+            .filter((id) => resolvedCanSelectSelf || id !== currentSeatId)
+        : [];
     return {
       seat: targetSeat,
       effectiveRole,
@@ -203,18 +251,18 @@ export function generateNightInfo(
       index: 0,
       /** 🌺 纯被动角色：下游必须跳过"唤醒 + 能力派发"，否则会误弹结果窗 */
       passiveNoAction: !hasAnyNightAction,
-      targetLimit: effectiveDisplayConfig?.target?.count ?? { min: 0, max: 0 },
-      canSelectDead: false,
-      canSelectSelf: false,
-      validTargetIds: [],
+      targetLimit: resolvedTargetLimit,
+      canSelectDead: resolvedCanSelectDead,
+      canSelectSelf: resolvedCanSelectSelf,
+      validTargetIds: resolvedValidTargetIds,
       guideText: defaultGuide,
       actionText: "",
       interaction: {
-        type: "none",
-        amount: 0,
-        required: false,
-        canSelectSelf: false,
-        canSelectDead: false,
+        type: resolvedTargetLimit.max > 0 ? "choose_player" : "none",
+        amount: resolvedTargetLimit.max,
+        required: resolvedTargetLimit.min > 0,
+        canSelectSelf: resolvedCanSelectSelf,
+        canSelectDead: resolvedCanSelectDead,
         effect: { type: "none" },
       },
     };

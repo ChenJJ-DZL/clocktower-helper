@@ -19,7 +19,10 @@ import {
 import type { GameStateSnapshot, NightActionNode } from "./nightStateMachine";
 import { EVIL_CONVERTED_NOTICE_ID } from "./nightStepIds";
 import { isRealMinion } from "./roleFlags";
-import { isSeatAlive } from "./seatAlive";
+import {
+  hasAliveLilMonstaHolder,
+  isSeatAlive,
+} from "./seatAlive";
 
 // 全量夜晚顺序表项
 export interface NightOrderEntry {
@@ -368,6 +371,24 @@ export function seatHasNightAction(seat: any): boolean {
   return roleHasNightAction(getEffectiveRoleId(seat));
 }
 
+/** 查找夜序条目的直接行动座位（兼顾死后仍唤醒与小怪宝存活照看者兜底） */
+function findDirectActorSeat(
+  seats: any[],
+  entry: NightOrderEntry,
+  includeDead: boolean
+): any | undefined {
+  const effectiveIncludeDead = (entry as any).deadActorWakes || includeDead;
+  return seats.find(
+    (s) =>
+      getEffectiveRoleId(s) === entry.roleId &&
+      (effectiveIncludeDead ||
+        !s.isDead ||
+        (s as any).hasAbilityEvenDead === true ||
+        (entry.roleId === "lil_monsta" &&
+          hasAliveLilMonstaHolder(seats, s.id)))
+  );
+}
+
 /**
  * 动态生成当前夜晚的唤醒队列
  * @param fullNightOrder 全量夜晚顺序表（从nightOrderParser获取）
@@ -640,13 +661,10 @@ export function generateDynamicNightQueue(
     // 找到对应的座位（默认只找存活玩家）
     // includeDead 全局覆盖 + deadActorWakes 角色级覆盖（如间谍死后仍唤醒）
     // + **deathTriggered 角色级覆盖**（见下方 P1-16 说明）
-    const effectiveIncludeDead = (entry as any).deadActorWakes || includeDead;
-    const directSeat = snapshot.seats.find(
-      (s) =>
-        getEffectiveRoleId(s) === entry.roleId &&
-        (effectiveIncludeDead ||
-          !s.isDead ||
-          (s as any).hasAbilityEvenDead === true)
+    const directSeat = findDirectActorSeat(
+      snapshot.seats as any[],
+      entry,
+      includeDead
     );
 
     // 🎭 能力继承（SST：utils/grantedAbilityHelper）
@@ -941,13 +959,10 @@ export function generateDynamicNightQueue(
           (s) => s.role?.id === "legion" && !s.isDead
         )!;
       } else {
-        seat = snapshot.seats.find(
-          (s) =>
-            getEffectiveRoleId(s) === entry.roleId &&
-            (includeDead ||
-              (entry as any).deadActorWakes ||
-              !s.isDead ||
-              (s as any).hasAbilityEvenDead === true)
+        seat = findDirectActorSeat(
+          snapshot.seats as any[],
+          entry,
+          includeDead
         );
         // 🎭 能力继承兜底（SST：utils/grantedAbilityHelper）
         if (!seat) {

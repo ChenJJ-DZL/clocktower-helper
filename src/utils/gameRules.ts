@@ -325,8 +325,96 @@ export const getRegisteredAlignment = (
 //  中毒判定相关
 // ======================================================================
 
+const SOURCE_DEPENDENT_POISON_SOURCES = new Set(["widow", "leech"]);
+
+function isSourceDependentPoisonEffect(effect: any): boolean {
+  return Boolean(
+    effect &&
+      (effect.type === "poisoned" || effect.type === "poison") &&
+      (SOURCE_DEPENDENT_POISON_SOURCES.has(effect.source) ||
+        effect.duration === "until_source_dead")
+  );
+}
+
+function isPoisonSourceSeatDisabled(
+  sourceSeat: Seat,
+  allSeats: Seat[],
+  visitedSeatIds: Set<number>
+): boolean {
+  if (isBaristaCleared(sourceSeat)) return false;
+  if (
+    sourceSeat.isDrunk ||
+    sourceSeat.role?.id === "drunk" ||
+    sourceSeat.role?.id === "marionette"
+  ) {
+    return true;
+  }
+  const sourceEffects = Array.isArray((sourceSeat as any).statusEffects)
+    ? (sourceSeat as any).statusEffects
+    : [];
+  if (sourceEffects.some((e: any) => e?.type === "drunk")) {
+    return true;
+  }
+  const srcInfo = getPoisonSources(sourceSeat, allSeats, visitedSeatIds);
+  const directPoison =
+    srcInfo.permanent ||
+    srcInfo.vigormortis ||
+    srcInfo.pukka ||
+    srcInfo.dayPoison ||
+    srcInfo.noDashiiMark ||
+    srcInfo.cannibal ||
+    srcInfo.snakeCharmer ||
+    srcInfo.statusPoison ||
+    srcInfo.direct ||
+    srcInfo.anyMark;
+  if (directPoison) return true;
+  if (sourceSeat.role?.type === "townsfolk" && !sourceSeat.isDead) {
+    return getNoDashiiPoisonedPlayers(allSeats).includes(sourceSeat.id);
+  }
+  return false;
+}
+
+/**
+ * 判断一条 statusEffects 中毒记录在当前全盘状态下是否仍处于激活状态。
+ * - widow / leech / duration==="until_source_dead" 的持续毒：当源头座位存活、未失去能力
+ *   且自身未醉酒/中毒时才生效；若源头已死、失去能力或正在醉酒/中毒，则该毒暂停/解除。
+ */
+export function isPoisonEffectCurrentlyActive(
+  effect: any,
+  allSeats?: Seat[],
+  visitedSeatIds: Set<number> = new Set()
+): boolean {
+  if (!effect || (effect.type !== "poisoned" && effect.type !== "poison")) {
+    return false;
+  }
+  if (
+    !isSourceDependentPoisonEffect(effect) ||
+    !Array.isArray(allSeats) ||
+    effect.sourceSeatId == null
+  ) {
+    return true;
+  }
+  const sourceSeat = allSeats.find((s) => s.id === effect.sourceSeatId);
+  if (!sourceSeat) {
+    return true;
+  }
+  if (sourceSeat.isDead || (sourceSeat as any).leechLostAbility) {
+    return false;
+  }
+  if (visitedSeatIds.has(sourceSeat.id)) {
+    return false;
+  }
+  const nextVisited = new Set(visitedSeatIds);
+  nextVisited.add(sourceSeat.id);
+  return !isPoisonSourceSeatDisabled(sourceSeat, allSeats, nextVisited);
+}
+
 // 统一计算中毒来源（永久、亡骨魔、普卡、日毒、状态标记）
-export const getPoisonSources = (seat: Seat) => {
+export const getPoisonSources = (
+  seat: Seat,
+  allSeats?: Seat[],
+  visitedSeatIds?: Set<number>
+) => {
   // ⚠️ 防御性归一化（2026-09-14）：`statusDetails` 历史上可能混入非字符串
   //   （随机压测/旧存档/第三方写入），直接 `.includes()` 会抛
   //   `d.includes is not a function`。统一入口后该方法被更多路径调用，
@@ -341,8 +429,18 @@ export const getPoisonSources = (seat: Seat) => {
   const effects = Array.isArray((seat as any).statusEffects)
     ? (seat as any).statusEffects
     : [];
-  const hasEnginePoison = effects.some(
+  const poisonEffects = effects.filter(
     (e: any) => e?.type === "poisoned" || e?.type === "poison"
+  );
+  const hasEnginePoison = poisonEffects.some((e: any) =>
+    isPoisonEffectCurrentlyActive(e, allSeats, visitedSeatIds)
+  );
+  const hasSourceBoundPoison = poisonEffects.some((e: any) =>
+    isSourceDependentPoisonEffect(e)
+  );
+  const suppressStaleMirrors = hasSourceBoundPoison && !hasEnginePoison;
+  const hasSyncedEnginePoisonDetail = details.some((d) =>
+    d.includes("新引擎中毒")
   );
   // 检查所有带清除时间的中毒标记
   const poisonPatterns = [
@@ -357,6 +455,13 @@ export const getPoisonSources = (seat: Seat) => {
   const hasAnyPoisonMark =
     poisonPatterns.some((pattern) => details.some((d) => pattern.test(d))) ||
     hasEnginePoison;
+  const statusPoisonActive =
+    (suppressStaleMirrors && hasSyncedEnginePoisonDetail
+      ? false
+      : statuses.some(
+          (st: any) => st?.effect === "Poison" && st?.duration !== "expired"
+        )) || hasEnginePoison;
+  const directActive = suppressStaleMirrors ? false : seat.isPoisoned;
   return {
     permanent: details.some((d) => d.includes("永久中毒")),
     vigormortis: details.some((d) => d.includes("亡骨魔中毒")),
@@ -365,11 +470,8 @@ export const getPoisonSources = (seat: Seat) => {
     noDashiiMark: details.some((d) => d.includes("诺-达中毒")), // 这里的 noDashiiMark 指的是手动或遗留的标记
     cannibal: details.some((d) => d.includes("食人族中毒")),
     snakeCharmer: details.some((d) => d.includes("舞蛇人中毒")),
-    statusPoison:
-      statuses.some(
-        (st: any) => st?.effect === "Poison" && st?.duration !== "expired"
-      ) || hasEnginePoison,
-    direct: seat.isPoisoned,
+    statusPoison: statusPoisonActive,
+    direct: directActive,
     anyMark: hasAnyPoisonMark,
   };
 };
@@ -440,7 +542,7 @@ export function isBaristaCleared(seat: any): boolean {
 export const computeIsPoisoned = (seat: Seat, allSeats?: Seat[]) => {
   // ☕ 咖啡师：「解除并免受醉酒和中毒影响，且会得知正确信息」
   if (isBaristaCleared(seat)) return false;
-  const src = getPoisonSources(seat);
+  const src = getPoisonSources(seat, allSeats);
   let poisoned =
     src.permanent ||
     src.vigormortis ||
@@ -468,6 +570,79 @@ export const computeIsPoisoned = (seat: Seat, allSeats?: Seat[]) => {
 
   return poisoned;
 };
+
+/**
+ * 清理因来源玩家死亡（或永久失去能力，如痢蛭×主谋）而终止的持续中毒标记。
+ * 保留仍由其他有效来源导致的中毒。
+ */
+export function cleanupDeadSourcePoisons<T extends Seat>(seats: T[]): T[] {
+  if (!Array.isArray(seats) || seats.length === 0) return seats;
+  const endedSourceIds = new Set(
+    seats
+      .filter((s) => s.isDead || (s as any).leechLostAbility)
+      .map((s) => s.id)
+  );
+  if (endedSourceIds.size === 0) return seats;
+
+  const hasDeadLinkedPoison = seats.some((s) => {
+    const effects = Array.isArray((s as any).statusEffects)
+      ? (s as any).statusEffects
+      : [];
+    return effects.some(
+      (e: any) =>
+        isSourceDependentPoisonEffect(e) &&
+        e.sourceSeatId != null &&
+        endedSourceIds.has(e.sourceSeatId)
+    );
+  });
+  if (!hasDeadLinkedPoison) return seats;
+
+  return seats.map((s) => {
+    const effects: any[] = Array.isArray((s as any).statusEffects)
+      ? (s as any).statusEffects
+      : [];
+    const nextEffects = effects.filter(
+      (e: any) =>
+        !(
+          isSourceDependentPoisonEffect(e) &&
+          e.sourceSeatId != null &&
+          endedSourceIds.has(e.sourceSeatId)
+        )
+    );
+    if (nextEffects.length === effects.length) return s;
+
+    // 必须在剥离 nextEffects 之前结合 endedSourceIds 语义计算是否仍有其他毒源
+    const stillPoisoned = computeIsPoisoned(s, seats);
+    if (stillPoisoned) {
+      return {
+        ...s,
+        statusEffects: nextEffects,
+        isPoisoned: true,
+      } as T;
+    }
+
+    const nextStatuses = Array.isArray(s.statuses)
+      ? s.statuses.filter((st: any) => st?.effect !== "Poison")
+      : s.statuses;
+    const nextDetails = Array.isArray(s.statusDetails)
+      ? s.statusDetails.filter(
+          (d: string) =>
+            !(
+              typeof d === "string" &&
+              (d.includes("新引擎中毒") || d.includes("痢蛭宿主（中毒）"))
+            )
+        )
+      : s.statusDetails;
+
+    return {
+      ...s,
+      statusEffects: nextEffects,
+      isPoisoned: false,
+      statuses: nextStatuses,
+      statusDetails: nextDetails,
+    } as T;
+  });
+}
 
 // 统一添加中毒标记（带清除时间）
 export const addPoisonMark = (

@@ -61,6 +61,7 @@ import { fang_gu } from "./demon/fang_gu";
 import { hadesia } from "./demon/hadesia";
 import { imp } from "./demon/imp";
 import { kazali } from "./demon/kazali";
+import { leech } from "./demon/leech";
 import { legion } from "./demon/legion";
 import { leviathan } from "./demon/leviathan";
 import { lil_monsta } from "./demon/lil_monsta";
@@ -107,6 +108,7 @@ import { wizard } from "./minion/wizard";
 import { wraith } from "./minion/wraith";
 import { xaan } from "./minion/xaan";
 // Outsider
+import { acrobat } from "./outsider/acrobat";
 import { barber } from "./outsider/barber";
 import { butler } from "./outsider/butler";
 import { damsel } from "./outsider/damsel";
@@ -124,6 +126,7 @@ import { ogre } from "./outsider/ogre";
 import { plague_doctor } from "./outsider/plague_doctor";
 import { politician } from "./outsider/politician";
 import { puzzlemaster } from "./outsider/puzzlemaster";
+import { qutler } from "./outsider/qutler";
 import { recluse } from "./outsider/recluse";
 import { saint } from "./outsider/saint";
 import { snitch } from "./outsider/snitch";
@@ -170,6 +173,7 @@ import { mathematician } from "./townsfolk/mathematician";
 import { mayor } from "./townsfolk/mayor";
 import { miner } from "./townsfolk/miner";
 import { minstrel } from "./townsfolk/minstrel";
+import { missionary } from "./townsfolk/missionary";
 import { monk } from "./townsfolk/monk";
 // import { monk_female } from "./townsfolk/monkFemale"; // 文件已删除
 import { night_watchman } from "./townsfolk/night_watchman";
@@ -244,6 +248,7 @@ export const roleRegistry: Map<string, RoleDefinition> = new Map([
   [mathematician.id, mathematician],
   [mayor.id, mayor],
   [minstrel.id, minstrel],
+  [missionary.id, missionary],
   [monk.id, monk],
   [night_watchman.id, night_watchman],
   [noble.id, noble],
@@ -280,6 +285,8 @@ export const roleRegistry: Map<string, RoleDefinition> = new Map([
   // [monk_female.id, monk_female], // 文件已删除
   [saint_townsfolk.id, saint_townsfolk],
   [barber.id, barber],
+  [acrobat.id, acrobat],
+  [qutler.id, qutler],
   [butler.id, butler],
   [damsel.id, damsel],
   [drunk.id, drunk],
@@ -347,6 +354,7 @@ export const roleRegistry: Map<string, RoleDefinition> = new Map([
   [riot.id, riot],
   [lord_of_typhon.id, lord_of_typhon],
   [kazali.id, kazali],
+  [leech.id, leech],
   [lloam.id, lloam],
   [titus.id, titus],
   [leviathan.id, leviathan],

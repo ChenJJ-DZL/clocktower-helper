@@ -1207,8 +1207,10 @@ export const roles: Role[] = [
     name: "炼金术士",
     type: "townsfolk",
 
-    ability: "【实验性角色】详见官方《黯月初升》扩展说明。",
-    fullDescription: "",
+    ability:
+      "你拥有一个爪牙角色的能力。当你使用能力时，说书人可能会要求你更换选择。",
+    fullDescription:
+      "你拥有一个爪牙角色的能力。当你使用能力时，说书人可能会要求你更换选择。",
     script: "黯月初升",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%82%BC%E9%87%91%E6%9C%AF%E5%A3%AB",
@@ -1218,8 +1220,8 @@ export const roles: Role[] = [
     name: "魔术师",
     type: "townsfolk",
 
-    ability: "【实验性角色】详见官方《黯月初升》扩展说明。",
-    fullDescription: "",
+    ability: "恶魔会以为你是爪牙。爪牙会以为你是恶魔。",
+    fullDescription: "恶魔会以为你是爪牙。爪牙会以为你是恶魔。",
     script: "黯月初升",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%AD%94%E6%9C%AF%E5%B8%88",
@@ -1228,8 +1230,9 @@ export const roles: Role[] = [
     id: "acrobat",
     name: "杂技演员",
     type: "outsider",
-    ability: "【实验性角色】详见官方《黯月初升》扩展说明。",
-    fullDescription: "",
+    ability: "每个夜晚*，你要选择一名玩家：如果当晚他醉酒或中毒，你死亡。",
+    fullDescription:
+      "每个夜晚*，你要选择一名玩家：如果当晚他醉酒或中毒，你死亡。",
     script: "黯月初升",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9D%82%E6%8A%80%E6%BC%94%E5%91%98",
@@ -1239,8 +1242,10 @@ export const roles: Role[] = [
     name: "寡妇",
     type: "minion",
 
-    ability: "【实验性角色】详见官方《黯月初升》扩展说明。",
-    fullDescription: "",
+    ability:
+      "在你的首个夜晚，你能查看魔典并选择一名玩家：他中毒。随后，始终会有一名善良玩家知道寡妇在场。",
+    fullDescription:
+      "在你的首个夜晚，你能查看魔典并选择一名玩家：他中毒。随后，始终会有一名善良玩家知道寡妇在场。",
     script: "黯月初升",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AF%A1%E5%A6%87",
@@ -1309,8 +1314,10 @@ export const roles: Role[] = [
     name: "痢蛭",
     type: "demon",
 
-    ability: "【实验性角色】详见官方《黯月初升》扩展说明。",
-    fullDescription: "",
+    ability:
+      "每个夜晚*，你要选择一名玩家：他死亡。在你的首个夜晚，你要选择一名存活的玩家：他中毒，只有当他处于死亡状态时你才会立即死亡。",
+    fullDescription:
+      "每个夜晚*，你要选择一名玩家：他死亡。在你的首个夜晚，你要选择一名存活的玩家：他中毒，只有当他处于死亡状态时你才会立即死亡。",
     script: "黯月初升",
     docRef:
       "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%97%A2%E8%9B%AD",
@@ -1650,8 +1657,9 @@ export const roles: Role[] = [
     id: "wraith",
     name: "亡魂",
     type: "minion",
-    ability: "夜晚可旁观，获取当夜部分信息（占位，需说书人裁定）。",
-    fullDescription: "夜晚可旁观，获取当夜部分信息（占位，需说书人裁定）。",
+    ability: "你可以在夜晚睁眼。当其他邪恶玩家被唤醒时，你也会被唤醒。",
+    fullDescription:
+      "你可以在夜晚睁眼。当其他邪恶玩家被唤醒时，你也会被唤醒。",
 
     script: "实验性",
     docRef: "blood_clocktower_所有爪牙.json#亡魂",
@@ -1660,8 +1668,10 @@ export const roles: Role[] = [
     id: "vizier",
     name: "维齐尔",
     type: "minion",
-    ability: "公开存在的爪牙，可能影响提名/投票（占位，待实现）。",
-    fullDescription: "公开存在的爪牙，可能影响提名/投票（占位，待实现）。",
+    ability:
+      "所有玩家都知道你是维齐尔。你在白天时不会死亡。如果一次提名中有善良玩家投票，你可以让被提名者立即被处决。",
+    fullDescription:
+      "所有玩家都知道你是维齐尔。你在白天时不会死亡。如果一次提名中有善良玩家投票，你可以让被提名者立即被处决。",
 
     script: "实验性",
     docRef: "blood_clocktower_所有爪牙.json#维齐尔",
@@ -1670,9 +1680,10 @@ export const roles: Role[] = [
     id: "boomdandy",
     name: "炸弹人",
     type: "minion",
-    ability: "若被处决，除三名玩家外其他人死亡，随后按指向再死一人（占位）。",
+    ability:
+      "如果你被处决，除三名玩家以外的其他所有玩家均会死亡。倒数十声后，被最多玩家手指指着的玩家死亡。",
     fullDescription:
-      "若被处决，除三名玩家外其他人死亡，随后按指向再死一人（占位）。",
+      "如果你被处决，除三名玩家以外的其他所有玩家均会死亡。倒数十声后，被最多玩家手指指着的玩家死亡。",
 
     script: "实验性",
     docRef: "blood_clocktower_所有爪牙.json#炸弹人",
@@ -1681,9 +1692,10 @@ export const roles: Role[] = [
     id: "summoner",
     name: "召唤师",
     type: "minion",
-    ability: "首夜得知3个伪装；第三夜可令一名玩家变成你指定的恶魔（占位）。",
+    ability:
+      "在首个夜晚，你会得知三个伪装。在第三个夜晚，你要选择一名玩家：他变成由你选择的邪恶恶魔。[无恶魔在场]",
     fullDescription:
-      "首夜得知3个伪装；第三夜可令一名玩家变成你指定的恶魔（占位）。",
+      "在首个夜晚，你会得知三个伪装。在第三个夜晚，你要选择一名玩家：他变成由你选择的邪恶恶魔。[无恶魔在场]",
 
     script: "实验性",
     docRef: "blood_clocktower_所有爪牙.json#召唤师",
@@ -1693,9 +1705,9 @@ export const roles: Role[] = [
     name: "鹰身女妖",
     type: "minion",
     ability:
-      "每晚选两人，首位需白天公开称次位为爪牙，否则你们之一会死（占位）。",
+      "每个夜晚，你要选择两名玩家：明天第一名玩家需要“疯狂”地证明第二名玩家是邪恶的，否则他们之中可能会有人死亡。",
     fullDescription:
-      "每晚选两人，首位需白天公开称次位为爪牙，否则你们之一会死（占位）。",
+      "每个夜晚，你要选择两名玩家：明天第一名玩家需要“疯狂”地证明第二名玩家是邪恶的，否则他们之中可能会有人死亡。",
 
     script: "实验性",
     docRef: "blood_clocktower_所有爪牙.json#鹰身女妖",

@@ -19,11 +19,17 @@ const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
 const calculate = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
+  const effective = ctx.meta.abilityEffective !== false;
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
-      abilityResult: { hatterDied: true, swapEnabled: true },
+      isCorrupted: !effective,
+      abilityResult: {
+        hatterDied: true,
+        swapEnabled: effective,
+        blockedByDrunkOrPoison: !effective,
+      },
     },
   };
 };
@@ -36,7 +42,7 @@ const stateUpdate = async (
     ...ctx,
     snapshot: {
       ...ctx.snapshot,
-      hatterDied: true,
+      ...(r?.swapEnabled ? { hatterDied: true } : {}),
       _abilityResults: {
         ...((ctx.snapshot as any)._abilityResults ?? {}),
         hatter: r,

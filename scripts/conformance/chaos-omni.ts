@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { roles as allAppRoles } from "../../app/data";
-import { checkGameEnd } from "../../app/gameLogic";
+import { checkGameEnd, isPlayerDemon } from "../../app/gameLogic";
 import { slayerAbility } from "../../src/roles/new_engine/abilityRegistry";
 import { isButlerVoteLegal } from "../../src/roles/new_engine/butler.ability";
 import { isImmuneToDemonKill } from "../../src/utils/soldierImmunity";
@@ -653,7 +653,7 @@ export async function runSingleOmniGame(
   // 🏁 终局不变量在线审查 (I-CH8)
   // ══════════════════════════════════════════════════════════════════════
   const aliveDemons = seats.filter(
-    (s) => s.role?.type === "demon" && isSeatAlive(s)
+    (s) => isPlayerDemon(s, seats) && isSeatAlive(s)
   );
   const aliveNonTravelers = seats.filter(
     (s) => isSeatAlive(s) && s.role?.type !== "traveler"

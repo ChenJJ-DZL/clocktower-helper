@@ -56,6 +56,9 @@ export function availableRolesForRoleSelection<
   if (roleId === "summoner") {
     return list.filter((r) => r.type === "demon");
   }
+  if (roleId === "zhen") {
+    return list.filter((r) => r.type === "townsfolk");
+  }
   if (!isGoodOnlyRoleSelection(roleId)) return list;
   return list.filter((r) => isTownsfolkOrOutsiderRole(r as any));
 }
