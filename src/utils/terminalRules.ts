@@ -16,6 +16,13 @@ export interface TerminalSeatLike {
   role?: { id?: string | null; type?: string | null } | null;
   /** 扁平表示（部分快照只有 roleType） */
   roleType?: string | null;
+  /** 僵怖假死与醉毒（假死不算真死；醉毒则失去假死能力） */
+  isZombuulTrulyDead?: boolean | null;
+  isDrunk?: boolean | null;
+  isPoisoned?: boolean | null;
+  /** 异端分子 / 哲学家获得等来源 */
+  philosopherGainedRole?: string | null;
+  grantedRoleId?: string | null;
 }
 
 export interface TerminalCheckInput {
@@ -57,6 +64,12 @@ const SPECIAL_WIN_PATTERNS: RegExp[] = [
   /和平获胜/, // 镇长 3 人平安日
   /仅剩三名玩家/, // 镇长三人存活且无人被处决（mayorRule 的胜因字面量）
   /猎手/, // 猎手击杀恶魔
+  /主谋/, // 主谋额外一夜一昼
+  /全为邪恶/, // 存活玩家全为邪恶（ONLY_EVIL_ALIVE）
+  /异端分子/, // 异端分子胜负对调
+  /异教领袖/, // 异教领袖入教一致
+  /戏法师/, // 戏法师猜中全部邪恶
+  /祖母/, // 祖母与利维坦剧本特殊判据
 ];
 
 const typeOf = (s: TerminalSeatLike): string | null =>
@@ -72,33 +85,59 @@ export function verifyTerminalOutcome(
   input: TerminalCheckInput
 ): TerminalCheckResult {
   const seats = input.seats ?? [];
-  const alive = seats.filter((s) => s.isDead !== true);
+  // 僵怖假死：isDead=true 但未真正死亡且未醉/毒时仍占存活名额与恶魔存活
+  const isZombuulFakeAlive = (s: TerminalSeatLike) =>
+    s.role?.id === "zombuul" &&
+    s.isDead === true &&
+    s.isZombuulTrulyDead !== true &&
+    s.isDrunk !== true &&
+    s.isPoisoned !== true;
+  const alive = seats.filter((s) => s.isDead !== true || isZombuulFakeAlive(s));
   const aliveCountable = alive.filter(countsForThreshold);
-  const demonAlive = alive.some((s) => typeOf(s) === "demon");
+  const demonAlive = alive.some(
+    (s) => typeOf(s) === "demon" || s.role?.id === "legion"
+  );
+
+  // 异端分子：胜负对调（只要在场即有效，含哲学家/能力获得者）
+  const hereticActive = seats.some(
+    (s) =>
+      s.role?.id === "heretic" ||
+      s.philosopherGainedRole === "heretic" ||
+      s.grantedRoleId === "heretic"
+  );
 
   const goodWouldWin = !demonAlive;
   const evilWouldWin = aliveCountable.length <= 2;
 
+  const why = (input.winReason ?? "").trim();
+  const specialHit = SPECIAL_WIN_PATTERNS.find((re) => re.test(why));
+  /**
+   * 专属胜利**优先于**通用四条：例如「善良双子被处决」触发邪恶胜时，
+   * 恶魔可能已死且存活恰好 2 人（通用四条会推出善良胜）——专属规则仍应压过通用四条。
+   * （X05 seed=94012 实测：镜像双子处决善良双子，旧实现只在 expected===null 时才看专属胜因，误报「胜方判反」。）
+   */
+  if (specialHit && input.winner !== null) {
+    return {
+      ok: true,
+      expected: null,
+      special: true,
+      demonAlive,
+      aliveCount: aliveCountable.length,
+      reason: `由专属规则结算（胜因：${why}）`,
+    };
+  }
+
   // ③ 双方同时达成 ⇒ 善良优先
-  const expected: "good" | "evil" | null = goodWouldWin
+  let expected: "good" | "evil" | null = goodWouldWin
     ? "good"
     : evilWouldWin
       ? "evil"
       : null;
+  if (expected && hereticActive) {
+    expected = expected === "good" ? "evil" : "good";
+  }
 
   if (expected === null) {
-    const why = (input.winReason ?? "").trim();
-    const specialHit = SPECIAL_WIN_PATTERNS.find((re) => re.test(why));
-    if (specialHit && input.winner !== null) {
-      return {
-        ok: true,
-        expected: null,
-        special: true,
-        demonAlive,
-        aliveCount: aliveCountable.length,
-        reason: `由专属规则结算（胜因：${why}）`,
-      };
-    }
     return {
       ok: false,
       expected: null,

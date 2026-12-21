@@ -82,6 +82,10 @@ export interface NightActionConfirmData {
   roleSelectionTitle?: string;
   /** 剧本或可选角色列表 */
   availableRoles?: Role[];
+  /** 🗣️ 造谣者：上一个白天记录的声明文本（夜间现场裁定真假） */
+  gossipStatement?: string;
+  /** 🗣️ 造谣者：白天暂选真假（仅作夜间默认值；夜间说书人可改判） */
+  gossipDefaultTrue?: boolean;
   /** 剧本配置 */
   selectedScript?: Script | null;
   /** 初始已选中的角色ID */
@@ -95,7 +99,7 @@ export interface NightActionConfirmData {
   /** 确认回调，接收选中的目标ID列表与选中的角色对象/ID */
   onConfirm: (
     selectedTargetIds?: number[],
-    chosenRole?: Role | string
+    chosenRole?: Role | string | { gossipTrue: boolean }
   ) => void | Promise<void>;
   /** 取消回调 */
   onCancel: () => void;
@@ -106,7 +110,10 @@ interface NightActionConfirmModalProps {
   seats?: Seat[];
   availableRoles?: Role[];
   selectedScript?: Script | null;
-  onConfirm: (selectedTargetIds?: number[], chosenRole?: Role | string) => void;
+  onConfirm: (
+    selectedTargetIds?: number[],
+    chosenRole?: Role | string | { gossipTrue: boolean }
+  ) => void;
   onCancel: () => void;
 }
 
@@ -146,6 +153,9 @@ export function NightActionConfirmModal({
   const [selectedTargets, setSelectedTargets] = useState<number[]>([]);
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [gossipTrue, setGossipTrue] = useState<boolean>(
+    data?.gossipDefaultTrue ?? false
+  );
 
   /**
    * 🔴🔴 2026-10-22 修复（麻脸巫婆「选完角色确认按钮消失」的真因）
@@ -169,6 +179,8 @@ export function NightActionConfirmModal({
     // roleName 形如「11号-麻脸巫婆」⇒ 天然带座位号，能区分「同一角色不同座位」
     data?.roleName ?? "",
     String(data?.requiresRoleSelection ?? ""),
+    // 造谣者：同座位不同夜晚的声明不同 ⇒ 纳入身份，切换声明时重置默认真假
+    data?.gossipStatement ?? "",
   ].join("|");
 
   useEffect(() => {
@@ -183,6 +195,7 @@ export function NightActionConfirmModal({
     } else {
       setSelectedRoleId(null);
     }
+    setGossipTrue(data?.gossipDefaultTrue ?? false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalIdentity]);
 
@@ -346,7 +359,12 @@ export function NightActionConfirmModal({
     if (isSubmitting || isConfirmDisabled) return;
     setIsSubmitting(true);
     try {
-      if (isRoleSelectorActive) {
+      if (data?.roleId === "gossip") {
+        await onConfirm(
+          needsTargetSelection ? selectedTargets : undefined,
+          { gossipTrue }
+        );
+      } else if (isRoleSelectorActive) {
         await onConfirm(
           needsTargetSelection ? selectedTargets : undefined,
           chosenRoleObj || selectedRoleId || undefined
@@ -424,6 +442,47 @@ export function NightActionConfirmModal({
         )
       }
     >
+      {data?.roleId === "gossip" ? (
+        <div
+          data-testid="gossip-judge-panel"
+          className="mb-3 rounded-2xl border border-cyan-500/40 bg-cyan-950/30 p-4 text-white space-y-2"
+        >
+          <div className="text-sm font-bold text-cyan-200">
+            🗣️ 造谣者夜间裁定 · 上个白天记录声明
+          </div>
+          <div className="text-base sm:text-lg font-semibold text-white break-words">
+            「{data.gossipStatement || "（本白天未记录声明）"}」
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              type="button"
+              data-testid="gossip-verdict-true"
+              aria-pressed={gossipTrue === true}
+              onClick={() => setGossipTrue(true)}
+              className={`px-4 py-2 rounded-xl font-bold border text-sm cursor-pointer transition ${
+                gossipTrue === true
+                  ? "bg-emerald-600 border-emerald-400 text-white"
+                  : "bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              声明为真（选 0–1 名玩家死亡）
+            </button>
+            <button
+              type="button"
+              data-testid="gossip-verdict-false"
+              aria-pressed={gossipTrue === false}
+              onClick={() => setGossipTrue(false)}
+              className={`px-4 py-2 rounded-xl font-bold border text-sm cursor-pointer transition ${
+                gossipTrue === false
+                  ? "bg-rose-600 border-rose-400 text-white"
+                  : "bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700"
+              }`}
+            >
+              声明为假（无事发生）
+            </button>
+          </div>
+        </div>
+      ) : null}
       {data?.cerenovusNotice ? (
         /* 🧠 被洗脑玩家当夜另有自身技能时的告知卡（合并显示，信息不丢）。
            纯玩家面：只有"疯狂证明的对象角色"，零行动者信息。 */

@@ -183,6 +183,20 @@ export interface GameState {
   seatNotes: Record<number, string>;
   hadesiaChoiceEnabled: boolean;
   poppyGrowerDead: boolean;
+  /** 罂粟种植者死亡触发的那次邪恶互认已消费（P0-3：防止死后每夜重复互认） */
+  poppyGrowerRecognized: boolean;
+  /** 🐋 利维坦：被处决并死亡的善良玩家人数（P1-5 接线） */
+  goodExecutionsCount: number;
+  /** 👁️ 恐惧之灵：最新选定目标 */
+  fearmongerTargetId: number | null;
+  /** 👁️ 恐惧之灵：选定目标已被提名 */
+  fearmongerNominated: boolean;
+  /** 🛐 无神论者：说书人（77号位）被处决 */
+  storytellerExecuted: boolean;
+  /** 教父 setup 修正：外来者 -1/0/+1（说书人可选，默认 0） */
+  godfatherAdjustment: -1 | 0 | 1;
+  /** 气球驾驶员 setup 修正：外来者 0/+1（说书人可选，默认 0） */
+  balloonistAdjustment: 0 | 1;
   klutzChoiceTarget: number | null;
 
   lastExecutedPlayerId: number | null;
@@ -1818,6 +1832,13 @@ export function getInitialState(): GameState {
     nightQueuePreviewTitle: "",
     firstNightOrder: [],
     poppyGrowerDead: false,
+    poppyGrowerRecognized: false,
+    goodExecutionsCount: 0,
+    fearmongerTargetId: null,
+    fearmongerNominated: false,
+    storytellerExecuted: false,
+    godfatherAdjustment: 0,
+    balloonistAdjustment: 0,
     klutzChoiceTarget: null,
 
     lastExecutedPlayerId: null,

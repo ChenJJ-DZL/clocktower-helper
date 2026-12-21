@@ -8,10 +8,25 @@ import {
 import type { GamePhase, Seat } from "@/app/data";
 import type { GameAction } from "@/app/gameLogic";
 import { processGameEvent } from "@/app/gameLogic";
+import { isPlayerEvil } from "../../app/gameLogic";
 import { applyActorVictoryFlip } from "../utils/actorVictory";
-import { isSeatDead } from "../utils/seatAlive";
-import { computeIsPoisoned } from "../utils/gameRules";
+import { FABLED_SEAT_ID } from "../utils/fabledLock";
+import {
+  computeIsPoisoned,
+  hasExecutionProof,
+  hasTeaLadyProtection,
+  isBaristaCleared,
+} from "../utils/gameRules";
 import { getScriptSpecialRules } from "../utils/scriptSpecialRules";
+import { isSeatDead } from "../utils/seatAlive";
+import { isSeatDisabled } from "../utils/seatDisabled";
+
+export interface SpecialWinRuntime {
+  goodExecutionsCount: number;
+  fearmongerTargetId: number | null;
+  fearmongerNominated: boolean;
+  storytellerExecuted: boolean;
+}
 
 export function useLogicDispatcher(
   seats: Seat[],
@@ -65,6 +80,12 @@ export function useLogicDispatcher(
    */
   mastermindFinalDayRef?: { current: { active: boolean; triggeredAtNight?: number } | null },
   /**
+   * 🐋👁️🛐 P1-5 特殊判胜状态（利维坦 / 恐惧之灵 / 无神论者）：
+   *   ref 保证同一 tick 内的写入能立刻被判胜读取；patch 负责同步落库到 GameState。
+   */
+  specialWinRef?: { current: SpecialWinRuntime },
+  patchSpecialWin?: (patch: Partial<SpecialWinRuntime>) => void,
+  /**
    * 🔴 2026-10-21：**共享座位镜像**（可选）。
    *
    * 为什么需要（真实缺陷，贞洁者 E2E 实测抓到）：
@@ -85,6 +106,34 @@ export function useLogicDispatcher(
     null
   );
   const executedTodayRef = useRef<number | null>(null);
+
+  /** 组装所有判胜入口共用的外部上下文（P1-5） */
+  const buildSpecialWinContext = (
+    seatsForCheck: Seat[],
+    nightCountForCheck: number
+  ) => {
+    const runtime = specialWinRef?.current ?? {
+      goodExecutionsCount: 0,
+      fearmongerTargetId: null,
+      fearmongerNominated: false,
+      storytellerExecuted: false,
+    };
+    // 利维坦：第 N 个白天**结束并进入第 N+1 夜**后才完成第 N 天（nightCount - 1）。
+    // 白天/黄昏进行中（如第 5 天仍处于 day/dusk 且 nightCount=5）尚未结束当天，不得提前判负。
+    const leviathanDay = Math.max(0, nightCountForCheck - 1);
+    return {
+      isVortoxWorld,
+      evilTwinPair,
+      scriptSpecialRules: getScriptSpecialRules(selectedScript),
+      nightCount: nightCountForCheck,
+      leviathanDay,
+      goodExecutionsCount: runtime.goodExecutionsCount,
+      fearmongerTargetId: runtime.fearmongerTargetId,
+      fearmongerNominated: runtime.fearmongerNominated,
+      storytellerExecuted: runtime.storytellerExecuted,
+      atheistPresent: seatsForCheck.some((s) => s.role?.id === "atheist"),
+    };
+  };
 
   useEffect(() => {
     if (gamePhase === "day" || gamePhase === "firstNight") {
@@ -134,7 +183,73 @@ export function useLogicDispatcher(
       }
 
       // ⚠️ 不在 updater 里做任何副作用（见 seatsRef 注释）
-      const snapshot = processGameEvent(seatsRef.current, gamePhase, action);
+      const preSeats = seatsRef.current;
+      // P1-5：处决路径的判胜上下文（EXECUTE_PLAYER 分支此前完全没有 externalContext）
+      const preCtx = buildSpecialWinContext(preSeats, nightCount ?? 0);
+      let pendingWinPatch: Partial<SpecialWinRuntime> | null = null;
+      if (action.type === "EXECUTE_PLAYER") {
+        const target = preSeats.find((s) => s.id === action.targetId);
+        // 🐋 利维坦：已死玩家（M-02 再次处决）不重复计数；利维坦自身醉毒时不计数。
+        const leviathanSeat = preSeats.find((s) => s.role?.id === "leviathan");
+        const leviathanSober =
+          !leviathanSeat ||
+          (!leviathanSeat.isDead &&
+            (isBaristaCleared(leviathanSeat) ||
+              !isSeatDisabled(leviathanSeat, preSeats)));
+        if (
+          leviathanSober &&
+          target &&
+          target.isDead !== true &&
+          !isPlayerEvil(target) &&
+          !hasExecutionProof(target) &&
+          !hasTeaLadyProtection(target, preSeats)
+        ) {
+          preCtx.goodExecutionsCount += 1;
+          pendingWinPatch = {
+            goodExecutionsCount: preCtx.goodExecutionsCount,
+          };
+        }
+        // 👁️ 恐惧之灵：fearmongerNominated 必须仅在「恐惧之灵本人提名了其恐惧目标」时由提名阶段置位，
+        // 不得在任意玩家处决时无条件写 true（避免善良提名目标时误判邪恶胜）。
+      }
+      const externalContext = {
+        ...preCtx,
+        ...(action.type === "EXECUTE_PLAYER"
+          ? { todayHasExecution: true }
+          : {}),
+      };
+      const snapshot = processGameEvent(
+        preSeats,
+        gamePhase,
+        action,
+        externalContext
+      );
+      // 同步特殊计数的落库（ref 已在 build 阶段用新值；patch 更新 state）
+      if (pendingWinPatch) {
+        patchSpecialWin?.(pendingWinPatch);
+        if (specialWinRef) {
+          specialWinRef.current = {
+            ...specialWinRef.current,
+            ...pendingWinPatch,
+          };
+        }
+      }
+      if (action.type === "EXECUTE_PLAYER") {
+        const target = preSeats.find((s) => s.id === action.targetId);
+        // 说书人（77 号位）被处决：记录用于无神论者判胜
+        if (
+          action.targetId === FABLED_SEAT_ID &&
+          !specialWinRef?.current?.storytellerExecuted
+        ) {
+          patchSpecialWin?.({ storytellerExecuted: true });
+          if (specialWinRef) {
+            specialWinRef.current = {
+              ...specialWinRef.current,
+              storytellerExecuted: true,
+            };
+          }
+        }
+      }
       commitSeats(snapshot.seats);
 
       if (snapshot.logs.length > 0) {
@@ -284,7 +399,8 @@ export function useLogicDispatcher(
           (s) =>
             s.role?.id === "mastermind" &&
             !s.isDead &&
-            !computeIsPoisoned(s, seatsForCheck)
+            // P1-4（M-16）：覆盖醉酒主谋 —— 用统一失能判据（中毒或醉酒），咖啡师免疫除外
+            (isBaristaCleared(s) || !isSeatDisabled(s, seatsForCheck))
         );
         const isMastermindActive = !!mastermind;
 
@@ -300,6 +416,10 @@ export function useLogicDispatcher(
           executedId: isExecution ? executedPlayerId : undefined,
           lastAction: isExecution ? "execution" : "check_phase",
           context: {
+            ...buildSpecialWinContext(
+              seatsForCheck,
+              nightCountOverride ?? nightCount ?? 0
+            ),
             damselGuessed,
             klutzGuessedEvil,
             isVortoxWorld,
@@ -307,7 +427,6 @@ export function useLogicDispatcher(
             evilTwinPair,
             // ⭐ 剧本级特殊规则（判据在 utils/scriptSpecialRules，本处只透传）
             scriptSpecialRules: getScriptSpecialRules(selectedScript),
-            nightCount: nightCountOverride ?? nightCount ?? 0,
             todayHasExecution,
           },
         };
@@ -402,7 +521,10 @@ export function useLogicDispatcher(
     if (gamePhase !== "night") return;
     if (victoryRef.current) return;
     const rules = getScriptSpecialRules(selectedScript);
-    if (!rules.evilAutoWinOnEnteringNight) return;
+    const hasLeviathanDay5 =
+      (nightCount ?? 0) >= 6 &&
+      seats.some((s) => s.role?.id === "leviathan" && !s.isDead);
+    if (!rules.evilAutoWinOnEnteringNight && !hasLeviathanDay5) return;
     if (scriptRuleFiredRef.current === nightCount) return;
     scriptRuleFiredRef.current = nightCount ?? -1;
     checkGameOver(seats, null, false, false, false, nightCount);

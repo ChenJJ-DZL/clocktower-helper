@@ -1,12 +1,11 @@
 /**
  * 无神论者（Atheist）新引擎技能实现（实验角色）
  *
- * 【角色能力】"如果善良阵营获胜，邪恶阵营获胜；如果邪恶阵营获胜，善良阵营获胜。
- *   只要无神论者可能在场，说书人可以做任何事，即使这违反了其他规则。"
+ * 【角色能力】"不能有邪恶角色在场。只要无神论者在场，说书人可以打破游戏规则；
+ *   如果说书人被处决，善良阵营获胜，即使你已死亡。"
  *
- * PASSIVE 触发：游戏结束时触发，反转胜利条件。
- * 注意：无神论者的存在意味着说书人可以在游戏中做任何事，
- * 这使得该角色的实现需要引擎层面支持胜利条件反转。
+ * PASSIVE 触发：黄昏阶段允许玩家通过中央说书人/传奇按钮提名说书人（77号位），
+ * 处决说书人时由终局判据触发 ATHEIST_STORYTELLER_EXECUTED（善良阵营获胜）。
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
@@ -31,7 +30,8 @@ const calculate = async (
       ...ctx.meta,
       abilityResult: {
         atheistInPlay: true,
-        invertWinCondition: true,
+        canBreakRules: true,
+        winOnStorytellerExecuted: true,
       },
     },
   };
@@ -58,14 +58,14 @@ const stateUpdate = async (
 const postProcess = async (
   ctx: MiddlewareContext
 ): Promise<MiddlewareContext> => {
-  const log = "[Atheist] 无神论者在场，胜利条件反转";
+  const log = "[Atheist] 无神论者在场，说书人可被提名并处于可执行任意规则状态";
   console.log(log);
   return {
     ...ctx,
     meta: {
       ...ctx.meta,
       abilityLog: log,
-      prompt: "无神论者在场，游戏胜利条件反转。请引擎处理反转胜利条件。",
+      prompt: "无神论者在场：场上无邪恶角色，若说书人被处决则善良阵营获胜。",
     },
   };
 };

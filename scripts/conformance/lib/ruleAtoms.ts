@@ -385,7 +385,7 @@ export const ROLE_WIN_CODES = {
   goblin: ["GOBLIN_EXECUTED"],
   leviathan: ["LEVIATHAN_EXECUTIONS", "LEVIATHAN_DAY5"],
   vortox: ["VORTOX_NO_EXECUTION"],
-  fearmonger: ["FEARMONGER_TARGET_EXECUTED"],
+  fearmonger: ["FEARMONGER_TARGET_EXECUTED", "FEARMONGER_EVIL_TARGET_EXECUTED"],
   legion: ["LEGION_THRESHOLD", "LEGION_ALL_DEAD"],
   grandmother: ["GRANDMOTHER_GRANDCHILD_EXECUTED"],
   // ── 已知/已收口胜负能力映射 ──

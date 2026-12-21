@@ -1208,3 +1208,17 @@ export const hasExecutionProof = (
   }
   return false;
 };
+
+/**
+ * 开局（配置 -> 核对 -> 首夜）的最低阵营闸门：
+ * 常规剧本要求至少一名恶魔或军团；当无神论者（atheist）在场时，官方允许零恶魔/零邪恶开局。
+ */
+export const hasOpeningDemonOrAtheist = (
+  seats: ReadonlyArray<{ role?: { id?: string; type?: string } | null }>
+): boolean =>
+  seats.some(
+    (s) =>
+      s.role?.type === "demon" ||
+      s.role?.id === "legion" ||
+      s.role?.id === "atheist"
+  );

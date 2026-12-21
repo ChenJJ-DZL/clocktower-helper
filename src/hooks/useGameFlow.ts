@@ -15,12 +15,17 @@ import {
 } from "../utils/bountyHunterSetup";
 import { hasPendingCerenovusCheck as hasPendingCerenovusGate } from "../utils/cerenovusGate";
 import { applyCharadePermanentDrunk } from "../utils/charadeSetup";
-import { getRandom, isGoodAlignment } from "../utils/gameRules";
+import {
+  getRandom,
+  hasOpeningDemonOrAtheist,
+  isGoodAlignment,
+} from "../utils/gameRules";
 import { buildLunaticFakeInfo } from "../utils/lunaticFakeInfo";
 import { hasPendingMutantMadnessCheck as hasPendingMutantGate } from "../utils/mutantGate";
 import { showAlert } from "../utils/nativeDialogShim";
 import { isSeatMinionOrDemon, isSeatTraveler } from "../utils/seatAlignment";
 import { isSeatAlive } from "../utils/seatAlive";
+import { isDuskExpiringEffect } from "../utils/statusExpiry";
 import { hasTwilightPhase } from "../utils/travelerDusk";
 import { unifiedEventBus } from "../utils/unifiedEventBus";
 import { applyXaanDoomPoison } from "../utils/xaanRule";
@@ -335,6 +340,7 @@ export function useGameFlow(): UseGameFlowResult {
         gossipStatementToday: "",
         gossipTrueTonight: false,
         gossipSourceSeatId: null,
+        fearmongerNominated: false,
         yaggababbleSpokenCountToday: 0,
         cerenovusTarget: nextCerenovusTarget,
       })
@@ -479,11 +485,9 @@ export function useGameFlow(): UseGameFlowResult {
    */
   const clearExpiredNightEffects = useCallback((seat: Seat): Seat => {
     const effects: any[] = seat.statusEffects ?? [];
-    const hasExpiry = (e: any) =>
-      e.expiresAtNight !== undefined ||
-      e.expiresAtDusk === true ||
-      typeof e.duration === "number" ||
-      typeof e.drunkUntilNight === "number";
+    // P0-2：统一过期协议（含 "黄昏" / "until_dusk" / "下个黄昏" 等字面量），
+    // 判据唯一来源 utils/statusExpiry，禁止各能力各写一套清理。
+    const hasExpiry = (e: any) => isDuskExpiringEffect(e);
     const expiring = effects.filter(hasExpiry);
     if (expiring.length === 0) return seat;
 
@@ -553,7 +557,11 @@ export function useGameFlow(): UseGameFlowResult {
       })
     );
     dispatch(
-      gameActions.updateState({ nominationMap: {}, votedThisRound: [] })
+      gameActions.updateState({
+        nominationMap: {},
+        votedThisRound: [],
+        fearmongerNominated: false,
+      })
     );
     dispatch(gameActions.setModal(null));
     dispatch(
@@ -612,6 +620,8 @@ export function useGameFlow(): UseGameFlowResult {
           cleanseTempStatuses(s, clearExpiredNightEffects)
         );
         dispatch(gameActions.setSeats(expiredCleared));
+        // P0-4：跳过黄昏直接入夜时清除残留模态框，避免阻塞夜间推进按钮
+        dispatch(gameActions.setModal(null));
         startNight(false); // 进入夜晚（非首夜）
       } else {
         // 今日尚无处决，进入黄昏（可以进行提名和投票）
@@ -670,6 +680,12 @@ export function useGameFlow(): UseGameFlowResult {
         outsiderDiedToday: false,
         poppyGrowerDead: false,
         poppyGrowerRecognized: false,
+        goodExecutionsCount: 0,
+        fearmongerTargetId: null,
+        fearmongerNominated: false,
+        storytellerExecuted: false,
+        godfatherAdjustment: 0,
+        balloonistAdjustment: 0,
         fangGuConverted: false,
         goonDrunkedThisNight: false,
         poChargeState: {},
@@ -734,10 +750,8 @@ export function useGameFlow(): UseGameFlowResult {
         );
         return;
       }
-      const hasDemon = active.some(
-        (s) => s.role?.type === "demon" || s.role?.id === "legion"
-      );
-      if (!hasDemon) {
+      const hasDemonOrAtheist = hasOpeningDemonOrAtheist(active);
+      if (!hasDemonOrAtheist) {
         showAlert(
           "当前阵容尚未分配恶魔（或军团）角色，无法开始游戏。请至少分配一名恶魔。"
         );
@@ -1149,11 +1163,14 @@ export function useGameFlow(): UseGameFlowResult {
         return;
       }
 
-      // 🛡️ 校验必须包含恶魔
-      const hasDemon = seats.some(
-        (s) => s.role?.type === "demon" || s.role?.id === "legion"
+      // 🛡️ 校验必须包含恶魔（无神论者在场时允许无恶魔开局）
+      const hasDemonOrAtheist = seats.some(
+        (s) =>
+          s.role?.type === "demon" ||
+          s.role?.id === "legion" ||
+          s.role?.id === "atheist"
       );
-      if (!hasDemon) {
+      if (!hasDemonOrAtheist) {
         showAlert(
           "当前阵容尚未分配恶魔（或军团）角色，无法开始首夜。请至少分配一名恶魔。"
         );
@@ -1188,6 +1205,15 @@ export function useGameFlow(): UseGameFlowResult {
           lilMonstaHolder: null,
           yaggababblePhrase: "",
           yaggababbleSpokenCountToday: 0,
+          // 新局清理特殊判胜计数/配比修正，避免上一局残留影响本局
+          poppyGrowerDead: false,
+          poppyGrowerRecognized: false,
+          goodExecutionsCount: 0,
+          fearmongerTargetId: null,
+          fearmongerNominated: false,
+          storytellerExecuted: false,
+          godfatherAdjustment: 0,
+          balloonistAdjustment: 0,
         })
       );
 

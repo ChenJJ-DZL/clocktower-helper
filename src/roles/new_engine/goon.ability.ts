@@ -13,6 +13,7 @@ import {
 
 import { isGoodSeat } from "../../utils/bmrMechanics";
 import { isDrunkOrPoisoned } from "../../utils/bmrMechanics";
+import { DUSK_EXPIRY_FIELDS } from "../../utils/statusExpiry";
 
 const preCheck = async (ctx: MiddlewareContext): Promise<MiddlewareContext> => {
   const seat = ctx.snapshot.seats.find(
@@ -100,7 +101,7 @@ const stateUpdate = async (
           type: "drunk",
           source: "goon",
           sourceSeatId: ctx.actionNode.seatId,
-          duration: "黄昏",
+          ...DUSK_EXPIRY_FIELDS,
         });
       }
       return {

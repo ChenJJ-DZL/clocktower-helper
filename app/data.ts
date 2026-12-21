@@ -159,7 +159,8 @@ export interface ReminderToken {
 export const REMINDER_PRESETS: Omit<ReminderToken, "id" | "createdAt">[] = [
   { icon: "🛡️", label: "受保护", color: "green", expiresAt: "dawn" },
   { icon: "☠️", label: "中毒", color: "red", expiresAt: "dusk" },
-  { icon: "🍺", label: "醉酒", color: "yellow", expiresAt: "dusk" },
+  { icon: "🍺", label: "醉酒（临时·至下个黄昏）", color: "yellow", expiresAt: "dusk" },
+  { icon: "🥴", label: "醉酒（永久·酒鬼/木偶）", color: "red", expiresAt: "permanent" },
   { icon: "💀", label: "死亡标记", color: "red", expiresAt: "permanent" },
   { icon: "🎭", label: "假身份", color: "blue" },
   { icon: "👁️", label: "是恶魔", color: "red" },

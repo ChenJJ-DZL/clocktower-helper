@@ -22,21 +22,30 @@ export function DayAbilityModal({ modal }: { modal: any }) {
   const submit = () => {
     props.saveHistory?.();
     if (roleId === "gossip") {
+      /**
+       * 🗣️ P0-4：白天**只记录**声明（可选），绝不因未填内容阻断入夜；
+       * 真假裁定正式发生在当晚夜序 gossip 步骤（otherNightPriority 73）由说书人现场选择。
+       * 白天这里选择的结果只作为夜间确认窗的默认值。
+       */
       const statement = (props.dayAbilityForm.info1 || "").trim();
       const verdict = props.dayAbilityForm.info2 || ""; // 'true' | 'false' | ''
       if (!statement) {
-        showAlert("请填写造谣内容（说书人记录）。");
+        // 未填内容 ⇒ 清空记录并直接放行（等同于本白天未发表声明）
+        props.setGossipStatementToday?.("");
+        props.setGossipSourceSeatId?.(null);
+        props.setGossipTrueTonight?.(false);
+        closeModal();
         return;
       }
       const isTrue = verdict === "true";
       const isFalse = verdict === "false";
       props.addLog(
-        `${seat.id + 1}号(造谣者) 造谣：${statement}` +
+        `${seat.id + 1}号(造谣者) 记录声明：${statement}` +
           (isTrue
-            ? "（说书人裁定：为真，今晚额外死亡）"
+            ? "（暂定：为真，夜间由说书人最终裁定）"
             : isFalse
-              ? "（说书人裁定：为假）"
-              : "（未裁定真假）")
+              ? "（暂定：为假，夜间由说书人最终裁定）"
+              : "（暂未裁定，夜间由说书人裁定）")
       );
       props.setDayAbilityLogs((prev: any[]) => [
         ...prev,

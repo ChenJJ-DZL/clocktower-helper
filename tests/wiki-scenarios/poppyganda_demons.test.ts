@@ -190,8 +190,8 @@ describe("【《罂粟花开》恶魔 (Demons) 1:1 官方 Wiki 原装独立范�
         },
       ];
       const result = checkGameEnd(seats, "execution", 7);
-      expect(result.isGameOver).toBe(true);
-      expect(result.winner).toBe("Evil");
+      // M-15：6 军团 + 1 善良存活（共 7 人）不再因「善良仅剩 1 人」提前判负
+      expect(result.isGameOver).toBe(false);
     });
 
     it("范例 2: 4人存活(3军团1好人)，提名小佳仅军团投票处决无效；小艾获好人投票处决生效", async () => {

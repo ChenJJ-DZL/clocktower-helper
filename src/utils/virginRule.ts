@@ -83,12 +83,14 @@ export function resolveVirginTrigger(
   const isBareDisguisedRole =
     nominatorSeat.role?.id === "drunk" ||
     nominatorSeat.role?.id === "marionette";
+  // P1-4：提名者是否镇民只看**本质角色**（排除酒鬼/提线木偶伪装），
+  //   不再因提名者醉酒/中毒而否定（醉毒的真镇民提名健康贞洁者仍应触发）。
   const nominatorIsTownsfolk =
     (!isBareDisguisedRole &&
       nominatorRole?.type === "townsfolk" &&
-      nominatorRole?.id !== "drunk" &&
-      !isNominatorDisabled(nominatorSeat, allSeats)) ||
-    (nominatorRole?.id === "spy" && (nominatorSeat as any).registerAsTownsfolk !== false);
+      nominatorRole?.id !== "drunk") ||
+    (nominatorRole?.id === "spy" &&
+      (nominatorSeat as any).registerAsTownsfolk !== false);
 
   /**
    * ⚠️ 即使贞洁者本人醉酒/中毒、或提名者不是镇民，也**要弹窗**：

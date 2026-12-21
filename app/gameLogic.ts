@@ -814,11 +814,8 @@ function checkGameEndRaw(
       };
     }
 
-    if (hasLegionInPlay) {
-      return makeWinResult("LEGION_ALL_DEAD", "所有军团已被彻底消灭", {
-        livingDemonCount: 0,
-      });
-    }
+    // M-15：LEGION_ALL_DEAD 不再提前 return —— 必须像其他恶魔全灭一样
+    // 先经过下方镜像双子阻挡检查与主谋逻辑，再在最终分支落 LEGION_ALL_DEAD。
 
     // 特例：主谋 (Mastermind) 触发用于在处决导致恶魔死亡时延续游戏
     if (lastAction === "execution") {
@@ -893,10 +890,14 @@ function checkGameEndRaw(
     }
 
     if (!goodWinBlockedByTwin) {
-      return makeWinResult("DEMON_ALL_DEAD", "恶魔已被彻底消灭", {
-        livingDemonCount: 0,
-        aliveCount,
-      });
+      return makeWinResult(
+        hasLegionInPlay ? "LEGION_ALL_DEAD" : "DEMON_ALL_DEAD",
+        hasLegionInPlay ? "所有军团已被彻底消灭" : "恶魔已被彻底消灭",
+        {
+          livingDemonCount: 0,
+          aliveCount,
+        }
+      );
     }
     // ⚠️ 被双子阻止 → 善良**无法**获胜，但**不代表**邪恶立刻获胜：
     //    官方 Evil Twin："Good can't win if you both live."
@@ -939,6 +940,7 @@ function checkGameEndRaw(
       }
       if (
         executedSeat.role?.id === "goblin" &&
+        executedSeat.isDead === true &&
         (executedSeat as any).goblinClaimedToday === true
       ) {
         return makeWinResult("GOBLIN_EXECUTED", "哥布林已公开宣称且被处决", {
@@ -957,7 +959,7 @@ function checkGameEndRaw(
       (s) =>
         s.role?.id === "evil_twin" && !s.isDead && !s.isPoisoned && !s.isDrunk
     );
-    if (executedSeat && livingEvilTwin) {
+    if (executedSeat && executedSeat.isDead === true && livingEvilTwin) {
       const twin = resolveEvilTwinPair(seats, evilTwinPair);
       if (
         twin.resolved &&
@@ -1063,8 +1065,10 @@ function checkGameEndRaw(
     // 军团在场专属规则：
     // 军团开局占全场多数，故豁免常规人数阈值判定
     // 邪恶获胜条件：存活善良人数 <= 1（无法达成全灭恶魔）或存活总人数 <= 2 且有军团存活
+    // M-15：移除「善良剩 1 人立即判邪恶胜」的非官方条件，只保留：
+    //   ① 存活者全为邪恶（aliveGood===0，没人能提名）；② 仅剩 2 人规则。
     if (
-      aliveGood.length <= 1 ||
+      aliveGood.length === 0 ||
       (aliveCount <= 2 && totalEffectiveDemons > 0)
     ) {
       return makeWinResult(
@@ -1179,13 +1183,16 @@ function checkGameEndRaw(
   }
 
   // --- 5. 【特殊角色胜利条件】利维坦、恐惧之灵、异端分子、无神论者、炸弹人等 ---
-  // 5.1 利维坦 (Leviathan) 胜利条件
-  const leviathanPresent = seats.some(
-    (s) => s.role?.id === "leviathan" && !s.isDead
-  );
+  // 5.1 利维坦 (Leviathan) 胜利条件（仅清醒健康存活的利维坦生效）
+  const leviathanSeat =
+    seats.find(
+      (s) =>
+        s.role?.id === "leviathan" &&
+        !s.isDead &&
+        (isBaristaCleared(s) || !isSeatDisabled(s, seats))
+    ) ?? null;
+  const leviathanPresent = Boolean(leviathanSeat);
   if (leviathanPresent) {
-    const leviathanSeat =
-      seats.find((s) => s.role?.id === "leviathan" && !s.isDead) ?? null;
     // 条件1: 多于一名善良玩家被处决
     if (goodExecutionsCount > 1) {
       return makeWinResult(
@@ -1213,13 +1220,30 @@ function checkGameEndRaw(
     lastAction === "execution" &&
     executedPlayerId === fearmongerTargetId
   ) {
-    const executedSeat = seats.find((s) => s.id === executedPlayerId);
-    if (executedSeat && !executedSeat.isPoisoned && !executedSeat.isDrunk) {
+    // M-04：恐惧之灵胜利看的是**恐惧之灵本人**是否清醒存活（不是被处决目标的毒醉状态）。
+    const fearmongerSeat = seats.find((s) => s.role?.id === "fearmonger");
+    if (
+      fearmongerSeat &&
+      !fearmongerSeat.isDead &&
+      (isBaristaCleared(fearmongerSeat) ||
+        !isSeatDisabled(fearmongerSeat, seats))
+    ) {
+      const targetSeat = seats.find((s) => s.id === executedPlayerId);
+      if (targetSeat && isPlayerEvil(targetSeat)) {
+        return makeWinResult(
+          "FEARMONGER_EVIL_TARGET_EXECUTED",
+          "恐惧之灵：选定并提名的邪恶目标被处决，善良阵营获胜",
+          {
+            executedSeatId: executedPlayerId,
+            fearmongerTargetId,
+          }
+        );
+      }
       return makeWinResult(
         "FEARMONGER_TARGET_EXECUTED",
         "恐惧之灵：选定的目标被处决",
         {
-          executedSeatId: executedSeat.id,
+          executedSeatId: executedPlayerId,
           fearmongerTargetId,
         }
       );

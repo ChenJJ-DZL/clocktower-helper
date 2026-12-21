@@ -25,7 +25,7 @@
  *   · 方古 fang_gu（外来者）        +1 外来者（镇民 -1）
  *   · 亡骨魔 vigormortis（爪牙）    -1 外来者（镇民 +1）
  *   · 教父 godfather（爪牙）        -1 / 0 / +1 外来者（说书人选择，默认 0）
- *   · 气球驾驶员 balloonist（恶魔）  0 / +1 外来者（说书人选择，默认 0）
+ *   · 气球驾驶员 balloonist（镇民）  0 / +1 外来者（说书人选择，默认 0）
  */
 
 /** 单人角色类别的数量 */
@@ -136,7 +136,7 @@ export function computeSetupComposition(
   if (baronDesired > 0) delta += baronDesired;
   // 教父（爪牙）：说书人自选 -1 / 0 / +1，默认 0（不选即不改配比）
   if (inPlay.has("godfather")) delta += input.godfatherAdjustment ?? 0;
-  // 气球驾驶员（恶魔）：说书人自选 0 / +1，默认 0
+  // 气球驾驶员（镇民）：说书人自选 0 / +1，默认 0
   if (inPlay.has("balloonist")) delta += input.balloonistAdjustment ?? 0;
 
   /**

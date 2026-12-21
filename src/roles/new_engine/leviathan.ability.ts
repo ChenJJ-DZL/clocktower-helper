@@ -1,10 +1,10 @@
 /**
  * 利维坦（Leviathan）新引擎技能实现
  *
- * 【角色能力】"游戏在第4天自动结束。"
+ * 【角色能力】"游戏在第5天结束时自动结束。"
  *
- * 游戏规则修改器：设置游戏最大天数限制为4天。
- * 第4天白天结束时，游戏自动结束，邪恶阵营获胜。
+ * 游戏规则修改器：设置游戏最大天数限制为5天。
+ * 第5天白天结束时，游戏自动结束，邪恶阵营获胜。
  * 不主动唤醒，被动限制游戏时长。
  */
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
@@ -13,7 +13,7 @@ import {
   createRoleAbility,
 } from "../core/roleAbility.types";
 
-const MAX_DAY = 4;
+const MAX_DAY = 5;
 
 const calculate = async (
   ctx: MiddlewareContext

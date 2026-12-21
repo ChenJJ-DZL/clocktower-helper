@@ -143,6 +143,39 @@ test.describe("无名之墓 · G1 S14 首夜", () => {
 // ═══════════════════════════════════════════════════════════════════
 // G2 · S14 第 2 夜：赌徒猜错自杀 / 沙巴洛斯双杀 / 刺客与造谣者 / 神谕者
 // ═══════════════════════════════════════════════════════════════════
+/** 打开造谣者日间表单并记录声明（verdict: "true" | "false"） */
+async function declareGossip(page: Page, text: string, verdict: "true" | "false") {
+  const btn = page.locator("button").filter({ hasText: /使用\s*造谣者/ }).first();
+  await btn.waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  if ((await btn.count()) === 0 || !(await btn.isVisible().catch(() => false))) return false;
+  await btn.click({ timeout: 10_000 });
+  const confirm = page
+    .locator('[role="dialog"] button')
+    .filter({ hasText: /^确认$/ })
+    .first();
+  await confirm.waitFor({ state: "visible", timeout: 8_000 }).catch(() => {});
+  if ((await confirm.count()) === 0 || !(await confirm.isVisible().catch(() => false))) return false;
+  await confirm.click({ timeout: 8_000 });
+  const ta = page.locator('[role="dialog"] textarea').first();
+  await ta.waitFor({ state: "visible", timeout: 5_000 }).catch(() => {});
+  if ((await ta.count()) === 0) return false;
+  await ta.fill(text);
+  await page.locator('[role="dialog"] select').first().selectOption(verdict);
+  await page
+    .locator('[role="dialog"] button')
+    .filter({ hasText: /^确认$/ })
+    .first()
+    .click({ timeout: 8_000 });
+  await page
+    .waitForFunction(
+      () => document.querySelector('[role="dialog"] select') === null,
+      null,
+      { timeout: 5_000 }
+    )
+    .catch(() => {});
+  return true;
+}
+
 test.describe("无名之墓 · G2 S14 第 2 夜", () => {
   test.setTimeout(6 * 60_000);
 
@@ -166,6 +199,14 @@ test.describe("无名之墓 · G2 S14 第 2 夜", () => {
     const shabTargets = [1, 2].filter((x) => x !== assassinTarget);
 
     expect((await driveNight(page, [])).status, "首夜应到白天").toBe("day");
+    // 造谣者（2026-12 新口径）：先在第 1 个白天记录一条声明（判假），
+    //   第 2 夜才会按夜序 73 被唤醒并由说书人现场裁定（不填则自由跳过）。
+    expect
+      .soft(
+        await declareGossip(page, "今天会有坏人被投出去", "false"),
+        "造谣者日间声明表单应能打开并记录"
+      )
+      .toBe(true);
     expect((await driveDusk(page, {})).status, "第 1 昼应能入夜").toBe("night");
 
     const n2 = await driveNight(page, [
@@ -174,6 +215,7 @@ test.describe("无名之墓 · G2 S14 第 2 夜", () => {
       { role: "gambler", targets: [1], note: "赌 1 号（猜错）" },
       { role: "shabaloth", targets: shabTargets, note: "沙巴洛斯双杀" },
       { role: "assassin", targets: [assassinTarget], note: "刺客暗杀" },
+      { role: "gossip", targets: [], note: "白天已声明为假 ⇒ 夜间按序裁定" },
     ]);
     expect.soft(n2.status, "第 2 夜应推进到白天").toBe("day");
 
@@ -204,9 +246,11 @@ test.describe("无名之墓 · G2 S14 第 2 夜", () => {
       expect.soft(seat(assassinTarget)?.isDead, `刺客目标 ${assassinTarget} 号应死亡`).toBe(true);
     }
 
-    // ── 造谣者：结果页必须给出「声明正确/错误」的判定 ──
+    // ── 造谣者：白天记录声明为假 ⇒ 夜间按序裁定并给出结果 ──
     const gossipDialog = resultStep(n2, "gossip")?.dialog ?? "";
-    expect.soft(gossipDialog, "造谣者应给出声明真假判定").toMatch(/声明(正确|错误)|真的|假的/);
+    expect
+      .soft(gossipDialog, "造谣者夜间应给出声明真假判定（判假 ⇒ 声明错误）")
+      .toMatch(/声明错误|声明(正确|错误)|真的|假的/);
 
     // ── 神谕者：给出「死亡玩家里有几名邪恶」──
     const oracleDialog = resultStep(n2, "oracle")?.dialog ?? "";

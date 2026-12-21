@@ -55,6 +55,11 @@ export function GlobalPrivacyShield({
       role="dialog"
       aria-modal="true"
       aria-label="全局防窥遮罩"
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 2147483647,
+      }}
       className="fixed inset-0 z-[2147483647] flex flex-col items-center justify-between bg-gradient-to-b from-slate-950/98 via-slate-900/95 to-slate-950/98 backdrop-blur-2xl text-white select-none transition-all duration-300 p-6 sm:p-10 animate-fadeIn"
     >
       {/* 顶部提示条 */}

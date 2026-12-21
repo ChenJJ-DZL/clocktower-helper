@@ -98,13 +98,12 @@ describe("军团 · 终局判定护栏（官方原文对齐）", () => {
     expect(r.winner, "官方：所有军团被消灭 → 善良胜").toBe("Good");
   });
 
-  it("L-2 存活善良仅 1 人且军团仍在 → 邪恶胜（官方点名）", () => {
+  it("L-2（M-15 修正）存活善良仅 1 人且军团仍在 → 不因此提前判负", () => {
     const r = checkGameEnd(
       legionGame({ legionAlive: 2, goodAlive: 1, goodDead: 2 }),
       "check_phase"
     );
-    expect(r.isGameOver).toBe(true);
-    expect(r.winner, "官方：只剩一名善良玩家存活 → 邪恶胜").toBe("Evil");
+    expect(r.isGameOver).toBe(false);
   });
 
   it("L-3 存活总数 ≤ 2 且仍有军团存活 → 邪恶胜", () => {

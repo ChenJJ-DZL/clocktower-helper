@@ -15,12 +15,12 @@ import { getAllRoleDefinitions, getRoleDefinition } from "../roles";
 import { LEGION_MUTUAL_RECOGNITION_ID } from "../roles/demon/demonFirstNightHelper";
 import type { GameRecord } from "../types/game";
 import { executeNightAbility } from "../utils/abilityExecutor";
+import { applyHereticVictoryFlip } from "../utils/actorVictory";
 import {
   canFoolSurvive,
   isProtectedByDevilsAdvocate,
 } from "../utils/bmrMechanics";
 import { buildDawnAnnouncementFromSeats } from "../utils/dawnAnnouncement";
-import { applyHereticVictoryFlip } from "../utils/actorVictory";
 import {
   generateDynamicNightQueue,
   isDeathTriggeredRole,
@@ -35,13 +35,13 @@ import {
   getMisinformation,
   getRandom,
   getSeatPosition,
+  hasOpeningDemonOrAtheist,
   isActionAbility,
   isActorDisabledByPoisonOrDrunk,
   isBaristaCleared,
   isEvil,
   isGoodAlignment,
 } from "../utils/gameRules";
-import { isSeatDisabled } from "../utils/seatDisabled";
 import {
   isDemonKillSource,
   resolveGrandmotherChainDeaths,
@@ -60,8 +60,12 @@ import {
 } from "../utils/persistence";
 import { checkAndUpdatePixieAbility } from "../utils/pixieHelper";
 import { isSeatAlive } from "../utils/seatAlive";
+import { isSeatDisabled } from "../utils/seatDisabled";
 import { unifiedEventBus } from "../utils/unifiedEventBus";
-import { isVortoxDuskWinActive } from "../utils/vortoxWorld";
+import {
+  isVortoxDuskWinActive,
+  isVortoxWorldActive,
+} from "../utils/vortoxWorld";
 import {
   isZombuulNightImmune,
   markZombuulNightSaved,
@@ -158,6 +162,13 @@ export function useGameController() {
     lastDuskExecution,
     setLastDuskExecution,
     poppyGrowerDead,
+    poppyGrowerRecognized,
+    goodExecutionsCount,
+    fearmongerTargetId,
+    fearmongerNominated,
+    storytellerExecuted,
+    godfatherAdjustment,
+    balloonistAdjustment,
     setPoppyGrowerDead,
     spyDisguiseMode,
     spyDisguiseProbability,
@@ -325,6 +336,77 @@ export function useGameController() {
   //   时实时感知"（修复投毒者→洗衣妇时序 P0 的系统性方案，覆盖所有角色）。
   const seatsRef = useRef<Seat[]>(seats);
   seatsRef.current = seats; // 渲染期同步（React commit 后 state 已更新）
+  const nightCountRef = useRef<number>(nightCount);
+  nightCountRef.current = nightCount;
+
+  /**
+   * 🐋👁️🛐 P1-5 特殊判胜计数（利维坦 / 恐惧之灵 / 无神论者）。
+   * 与 seatsRef 同套路：ref 供同一 tick 内的判胜读取，patch 同步落库到 GameState。
+   */
+  const specialWinRef = useRef<{
+    goodExecutionsCount: number;
+    fearmongerTargetId: number | null;
+    fearmongerNominated: boolean;
+    storytellerExecuted: boolean;
+  }>({
+    goodExecutionsCount: 0,
+    fearmongerTargetId: null,
+    fearmongerNominated: false,
+    storytellerExecuted: false,
+  });
+  specialWinRef.current = {
+    goodExecutionsCount: goodExecutionsCount ?? 0,
+    fearmongerTargetId: fearmongerTargetId ?? null,
+    fearmongerNominated: fearmongerNominated ?? false,
+    storytellerExecuted: storytellerExecuted ?? false,
+  };
+  const patchSpecialWin = useCallback(
+    (patch: Partial<typeof specialWinRef.current>) => {
+      specialWinRef.current = { ...specialWinRef.current, ...patch };
+      baseDispatch(gameActions.updateState(patch as any));
+    },
+    [baseDispatch]
+  );
+  const setFearmongerTargetId = useCallback(
+    (id: number | null) => {
+      patchSpecialWin({
+        fearmongerTargetId: id,
+        fearmongerNominated: false,
+      });
+    },
+    [patchSpecialWin]
+  );
+  const setStorytellerExecuted = useCallback(
+    (v: boolean) => patchSpecialWin({ storytellerExecuted: v }),
+    [patchSpecialWin]
+  );
+  const handleNominationRecorded = useCallback(
+    (nomineeId: number, nominatorId: number) => {
+      const fearmongerSeat = seatsRef.current.find(
+        (s) => s.role?.id === "fearmonger" && !s.isDead
+      );
+      if (
+        fearmongerSeat &&
+        nomineeId === specialWinRef.current.fearmongerTargetId
+      ) {
+        patchSpecialWin({
+          fearmongerNominated: nominatorId === fearmongerSeat.id,
+        });
+      }
+    },
+    [patchSpecialWin]
+  );
+  const handleNominationCancelled = useCallback(
+    (nomineeId?: number | null) => {
+      if (
+        nomineeId == null ||
+        nomineeId === specialWinRef.current.fearmongerTargetId
+      ) {
+        patchSpecialWin({ fearmongerNominated: false });
+      }
+    },
+    [patchSpecialWin]
+  );
 
   /**
    * 🧠 2026-10-22：主谋「额外一夜一昼」状态的读取镜像（与上面 `seatsRef` 同一套路）。
@@ -432,7 +514,8 @@ export function useGameController() {
   const setupManager = useSetupManager(
     seats,
     commitSeats,
-    availableOutsiderPool
+    availableOutsiderPool,
+    { godfatherAdjustment, balloonistAdjustment }
   );
 
   const setGameRecordsProp = useCallback(
@@ -1295,6 +1378,9 @@ export function useGameController() {
       commitMastermindFinalDay,
       // 🧠 主谋状态读取镜像：active 期间常规判胜必须停火（见 useLogicDispatcher 参数注释）
       mastermindFinalDayRef,
+      // 🐋👁️🛐 P1-5 特殊判胜计数（ref + 落库 patch）
+      specialWinRef,
+      patchSpecialWin,
       // 🔴 共享座位镜像：杜绝「控制器 ref 已更新、dispatcher ref 仍是上一帧」
       //   导致的 checkGameOver 旧数组写回（贞洁者处决被抹掉的根因）
       //   ⚠️ 必须是**最后一个实参**（status_details_contract 棘轮）
@@ -1324,6 +1410,7 @@ export function useGameController() {
     lastDuskExecution,
     isEvil,
     poppyGrowerDead,
+    poppyGrowerRecognized,
     spyDisguiseMode,
     spyDisguiseProbability,
     deadThisNight,
@@ -1523,6 +1610,10 @@ export function useGameController() {
     outsiderDiedToday,
     nightInfo,
     nightQueuePreviewTitle: gameState.nightQueuePreviewTitle,
+    poppyGrowerDead,
+    poppyGrowerRecognized,
+    gossipStatementToday,
+    gossipTrueTonight,
   });
 
   const getRoleTargetCount = useCallback(
@@ -1575,6 +1666,7 @@ export function useGameController() {
     setGamePhase,
     // 🧠 同一 setter 出口：清标记时也要同步清 ref，否则守卫会永久停火
     setMastermindFinalDay: commitMastermindFinalDay,
+    setStorytellerExecuted,
     setVoteInputValue,
     setShowVoteErrorToast,
     setWitchCursedId,
@@ -1744,6 +1836,8 @@ export function useGameController() {
     dispatch: logicDispatch,
     victoryRef,
     setVictorySnapshot,
+    onNominationRecorded: handleNominationRecorded,
+    onNominationCancelled: handleNominationCancelled,
   });
   const {
     executeNomination,
@@ -1783,6 +1877,7 @@ export function useGameController() {
           gamePhase,
           nightCount,
           roles: roles || [],
+          selectedScript,
           activeFabled,
           vortoxWorld: isVortoxWorld,
           // 🔧 送葬者修复：能力管道需要 todayExecutedId 定位被处决者
@@ -1803,6 +1898,7 @@ export function useGameController() {
           // 🔧 女巫诅咒桥接：新引擎快照 witchCurse → legacy witchCursedId（useDayActions 消费端）。
           setWitchCursedId,
           setWitchActive,
+          setFearmongerTargetId,
           // 🗣️ 造谣者：白天声明与真假裁定必须进管道（否则夜间恒判「声明错误」）
           gossipStatementToday,
           gossipTrueTonight,
@@ -1952,14 +2048,8 @@ export function useGameController() {
   );
 
   useEffect(() => {
-    setIsVortoxWorld(
-      seats.some(
-        (s) =>
-          !s.isDead &&
-          (s.role?.id === "vortox" ||
-            (s.isDemonSuccessor && s.role?.id === "vortox"))
-      )
-    );
+    // P1-3：统一走 SST（不再内联 role.id 判定）
+    setIsVortoxWorld(isVortoxWorldActive(seats as any));
   }, [seats, setIsVortoxWorld]);
   useEffect(() => {
     if (gamePhase === "scriptSelection")
@@ -2000,52 +2090,13 @@ export function useGameController() {
         return; // 等待说书人选择目标后再进入黎明报告
       }
 
-      if (
-        selectedScript?.id === "bad_moon_rising" &&
-        gossipTrueTonight &&
-        gossipSourceSeatId !== null
-      ) {
-        if (currentModal?.type !== "STORYTELLER_SELECT") {
-          setCurrentModal({
-            type: "STORYTELLER_SELECT",
-            data: {
-              sourceId: gossipSourceSeatId,
-              roleId: "gossip",
-              roleName: "造谣者",
-              description: "说书人：造谣为真，请选择 1 名玩家死亡。",
-              // 🔧 修复：此前缺失 onConfirm，导致选完目标后无人死亡、无法进入黎明报告
-              onConfirm: (targetIds: number[]) => {
-                const targetId = targetIds[0];
-                setCurrentModal(null);
-                if (targetId !== undefined) {
-                  killPlayer(targetId, {
-                    source: "gossip",
-                    recordNightDeath: true,
-                  });
-                  addLog(`🗣 造谣应验：${targetId + 1}号玩家在夜晚死亡`);
-                } else {
-                  addLog("🗣 造谣为真，但说书人未选择目标（无事发生）");
-                }
-                // 消费造谣状态，避免重复触发
-                setGossipTrueTonight?.(false);
-                setGossipSourceSeatId?.(null);
-                // 随后进入黎明报告
-                setGamePhase("dawnReport");
-                // 🌅 唯一格式化入口（官方：先宣布死亡，再宣布复活；不说明原因）
-                const msg = buildDawnAnnouncementFromSeats(
-                  seatsRef.current,
-                  nightCount,
-                  deadThisNight
-                );
-                setCurrentModal({
-                  type: "NIGHT_DEATH_REPORT",
-                  data: { message: msg },
-                });
-              },
-            },
-          } as any);
-        }
-      } else if (currentModal?.type !== "NIGHT_DEATH_REPORT") {
+      /**
+       * 🗣️ 造谣者（P0-4）：此前这里有一段硬编码 `selectedScript?.id === "bad_moon_rising"`
+       *   的「队列结束后突然弹 STORYTELLER_SELECT 杀人」旁路，且只在黯月初升生效
+       *   ⇒ 与同夜 `gossip.ability`（otherNightPriority 73）标准管道双杀/分叉。
+       *   现已删除旁路：真假裁定与死亡统一由夜间队列的 gossip 步骤走标准管道落盘。
+       */
+      if (currentModal?.type !== "NIGHT_DEATH_REPORT") {
         // 夜晚结束，进入黎明报告阶段
         // 🌅 唯一格式化入口（同上；此前这里也漏了复活段）
         const msg = buildDawnAnnouncementFromSeats(
@@ -2177,16 +2228,14 @@ export function useGameController() {
           engineState
         );
         const seatedSeats = seats.filter((s) => !!s.role);
-        const hasDemon = seats.some(
-          (s) => s.role?.type === "demon" || s.role?.id === "legion"
-        );
+        const hasDemonOrAtheist = hasOpeningDemonOrAtheist(seats);
         if (seatedSeats.length < 5) {
           showAlert(
             `当前仅有 ${seatedSeats.length} 名玩家落座，无法开始首夜。请先在圆桌上为玩家分配角色。`
           );
           return;
         }
-        if (!hasDemon) {
+        if (!hasDemonOrAtheist) {
           showAlert(
             "当前阵容缺少恶魔角色，无法开始游戏。请至少分配一名恶魔或军团。"
           );
@@ -2305,6 +2354,32 @@ export function useGameController() {
         todayExecutedId != null ||
         seatsRef.current.some((s: any) => s.executedToday === true);
 
+      // ⭐ P1-2 官方优先规则：镇长和平胜与涡流平安日同时成立时，善良优先 ⇒ 镇长先结算。
+      if (!victoryRef.current) {
+        const mayorWin = resolveMayorDuskWin(
+          seatsRef.current,
+          hasExecutionToday
+        );
+        if (mayorWin) {
+          const finalWinner =
+            applyHereticVictoryFlip(mayorWin.winner, seatsRef.current) ??
+            mayorWin.winner;
+          const finalReason =
+            finalWinner !== mayorWin.winner
+              ? `${mayorWin.reason}（异端分子在场，胜负对调）`
+              : mayorWin.reason;
+          addLog(
+            `☠️ ${finalReason}：${
+              finalWinner === "good" ? "善良" : "邪恶"
+            }阵营获胜！`
+          );
+          setWinResult(finalWinner);
+          setWinReason(finalReason);
+          setGamePhase("gameOver");
+          setCurrentModal({ type: "GAME_OVER", data: null });
+          return;
+        }
+      }
       if (
         !victoryRef.current &&
         isVortoxDuskWinActive(seatsRef.current, hasExecutionToday)
@@ -2345,30 +2420,21 @@ export function useGameController() {
        *
        * 幂等：`victoryRef.current` 已由涡流或其它路径置位时不再覆盖。
        */
-      if (!victoryRef.current) {
-        const mayorWin = resolveMayorDuskWin(
+      // 🐋 P1-5 利维坦：第 5 个白天结束进入第 6 夜前，若未发生其他终局且利维坦存活，触发第 5 天终局判定
+      if (
+        !victoryRef.current &&
+        (nightCountRef.current ?? 1) >= 5 &&
+        seatsRef.current.some((s) => s.role?.id === "leviathan" && !s.isDead)
+      ) {
+        checkGameOver(
           seatsRef.current,
-          hasExecutionToday
+          null,
+          false,
+          false,
+          false,
+          (nightCountRef.current ?? 1) + 1
         );
-        if (mayorWin) {
-          const finalWinner =
-            applyHereticVictoryFlip(mayorWin.winner, seatsRef.current) ??
-            mayorWin.winner;
-          const finalReason =
-            finalWinner !== mayorWin.winner
-              ? `${mayorWin.reason}（异端分子在场，胜负对调）`
-              : mayorWin.reason;
-          addLog(
-            `☠️ ${finalReason}：${
-              finalWinner === "good" ? "善良" : "邪恶"
-            }阵营获胜！`
-          );
-          setWinResult(finalWinner);
-          setWinReason(finalReason);
-          setGamePhase("gameOver");
-          setCurrentModal({ type: "GAME_OVER", data: null });
-          return;
-        }
+        if (victoryRef.current) return;
       }
       // 🌙 新的一夜：清空「本夜已唤醒」，否则上一夜的唤醒记录会污染侍女统计
       wokenThisNightRef.current = new Set();
@@ -2383,7 +2449,13 @@ export function useGameController() {
     };
     // todayExecutedId 必须进依赖：否则闭包读到白天开始时的旧值（= null），
     // 处决过的一天也会被误判成「今日无人被处决」
-  }, [startSubsequentNight, todayExecutedId, hasExecutedThisDay]);
+  }, [
+    startSubsequentNight,
+    todayExecutedId,
+    hasExecutedThisDay,
+    checkGameOver,
+    victoryRef,
+  ]);
 
   // 初始化/刷新夜晚步骤信息
   const lastNightRefreshIdxRef = useRef<number | null>(null);
@@ -2597,6 +2669,10 @@ export function useGameController() {
       gamePhase: isFirstNight ? ("firstNight" as const) : ("night" as const),
       deadThisNight: [...(gameState.deadThisNight || [])],
       todayExecutedId: gameState.todayExecutedId ?? null,
+      poppyGrowerDead: gameState.poppyGrowerDead ?? false,
+      poppyGrowerRecognized: gameState.poppyGrowerRecognized ?? false,
+      gossipStatementToday: gameState.gossipStatementToday ?? "",
+      gossipTrueTonight: gameState.gossipTrueTonight ?? false,
     };
 
     const queue = generateDynamicNightQueue(
@@ -2618,6 +2694,9 @@ export function useGameController() {
     gameState.deadThisNight,
     gameState.todayExecutedId,
     gameState.poppyGrowerDead,
+    gameState.poppyGrowerRecognized,
+    gameState.gossipStatementToday,
+    gameState.gossipTrueTonight,
   ]);
 
   return useMemo(

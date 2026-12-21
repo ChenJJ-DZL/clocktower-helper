@@ -1,9 +1,14 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 
+import { isVortoxWorldActive } from "../src/utils/vortoxWorld";
+
 import { motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
-import { ensureMarionetteAdjacency } from "@/src/utils/quickStartGenerator";
+import {
+  ensureMarionetteAdjacency,
+  generateAndSortQuickStartLineup,
+} from "@/src/utils/quickStartGenerator";
 import { ErrorBoundary } from "../src/components/common/ErrorBoundary";
 import { GameStage } from "../src/components/game/GameStage";
 import { ScaleLayout } from "../src/components/layout/ScaleLayout";
@@ -155,7 +160,7 @@ export default function Home() {
     [dispatch]
   );
 
-  // 快速测试：自动随机分配15人标准阵容
+  // 快速测试：委托统一发牌器（按剧本 min/max 与全部 setup 配比修正）
   const handleQuickTest = useCallback(() => {
     if (
       !selectedScript ||
@@ -164,145 +169,115 @@ export default function Home() {
     )
       return;
 
-    const allRoles = [
-      ...new Map(
-        roles
-          .filter((r) => selectedScript.roleIds!.includes(r.id))
-          .map((r) => [r.id, r])
-      ).values(),
-    ];
-    const groups = {
-      townsfolk: allRoles.filter((r) => r.type === "townsfolk"),
-      outsider: allRoles.filter((r) => r.type === "outsider"),
-      minion: allRoles.filter((r) => r.type === "minion"),
-      demon: allRoles.filter((r) => r.type === "demon"),
-    };
-
-    const shuffle = <T,>(arr: T[]) => {
-      const a = [...arr];
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
+    const min = Math.max(5, selectedScript.minPlayers ?? 5);
+    const max = Math.min(15, selectedScript.maxPlayers ?? 15);
+    // 默认尽量取 15 人标准局；小剧本（无上愉悦 5-8 / 窃窃私语 7-10）自动落在上限
+    const targetCount = Math.min(max, Math.max(min, 15));
+    const result = generateAndSortQuickStartLineup(
+      selectedScript,
+      roles,
+      targetCount,
+      {
+        godfatherAdjustment: (controller as any).godfatherAdjustment ?? 0,
+        balloonistAdjustment: (controller as any).balloonistAdjustment ?? 0,
       }
-      return a;
-    };
+    );
+    const selected = result.sortedRoles as any[];
 
-    const pick = <T,>(pool: T[], n: number) =>
-      shuffle(pool).slice(0, Math.min(n, pool.length));
-
-    // 先随机选爪牙，检查是否有男爵
-    const pickedMinions = pick(groups.minion, 3);
-    const hasBaron = pickedMinions.some((r: any) => r.id === "baron");
-
-    // 15人标准：9村民 / 2外来者 / 3爪牙 / 1恶魔
-    // 有男爵时：7村民 / 4外来者 / 3爪牙 / 1恶魔
-    const townsfolkCount = hasBaron ? 7 : 9;
-    const outsiderCount = hasBaron ? 4 : 2;
-
-    const selected: Array<{ id: string; name: string; type: string }> = [
-      ...pick(groups.townsfolk, townsfolkCount),
-      ...pick(groups.outsider, outsiderCount),
-      ...pickedMinions,
-      ...pick(groups.demon, 1),
-    ];
-
-    const totalCount = selected.length;
-
-    const newSeats = seats.map((s, i) => {
-      const roleData = selected[i] || null;
+    const newSeats: Seat[] = Array.from({ length: selected.length }, (_, i) => {
+      const roleData = selected[i];
+      const baseSeat =
+        (seats[i] as any) ||
+        ({
+          id: i,
+          playerName: `玩家 ${i + 1}`,
+          role: null,
+          charadeRole: null,
+          isDead: false,
+          isDrunk: false,
+          isPoisoned: false,
+          isProtected: false,
+          protectedBy: null,
+          isRedHerring: false,
+          isFortuneTellerRedHerring: false,
+          isSentenced: false,
+          masterId: null,
+          hasUsedSlayerAbility: false,
+          hasUsedVirginAbility: false,
+          isDemonSuccessor: false,
+          hasAbilityEvenDead: false,
+          statusDetails: [],
+          statuses: [],
+          voteCount: 0,
+          isCandidate: false,
+        } as any);
       return {
-        ...s,
+        ...baseSeat,
+        id: i,
         role: roleData
           ? { id: roleData.id, name: roleData.name, type: roleData.type }
           : null,
-        charadeRole: null,
-        displayRole: null,
+        charadeRole: roleData?.charadeRole ?? null,
+        displayRole: roleData?.displayRole ?? null,
+        apparentDemonRole: roleData?.apparentDemonRole ?? null,
         isDead: false,
         isDrunk: false,
         isPoisoned: false,
-      };
-    }) as any;
+      } as Seat;
+    });
 
-    // 🔧 自动为酒鬼指派伪装身份（避免进入check阶段时被阻塞）
+    // 酒鬼 / 疯子伪装身份补全（与正式发牌规则一致）
+    const allRoles = selected as Role[];
+    const groups = {
+      townsfolk: allRoles.filter((r: any) => r.type === "townsfolk"),
+      demon: allRoles.filter((r: any) => r.type === "demon"),
+    };
     const drunkSeat = newSeats.find((s: any) => s.role?.id === "drunk");
-    if (drunkSeat) {
-      // 收集所有已被分配的村民角色ID，酒鬼只能伪装成不在场的村民
-      const inPlayRoleIds = new Set(
-        newSeats.filter((s: any) => s.role).map((s: any) => s.role.id)
+    if (drunkSeat && !(drunkSeat as any).charadeRole) {
+      const inPlayIds = new Set(newSeats.map((s: any) => s.role?.id));
+      const pool = groups.townsfolk.filter(
+        (r: any) => r.id !== "drunk" && !inPlayIds.has(r.id)
       );
-      const availableCharadesFiltered = groups.townsfolk.filter(
-        (r) => r.id !== "drunk" && !inPlayRoleIds.has(r.id)
-      );
-      // 🔧 修复：所有镇民均已在场时回退为全部镇民（官方规则允许伪装任意镇民，可含在场同名）
-      const availableCharades =
-        availableCharadesFiltered.length > 0
-          ? availableCharadesFiltered
-          : groups.townsfolk.filter((r) => r.id !== "drunk");
-      if (availableCharades.length > 0) {
-        const charade =
-          availableCharades[
-            Math.floor(Math.random() * availableCharades.length)
-          ];
-        drunkSeat.charadeRole = {
-          id: charade.id,
-          name: charade.name,
-          type: charade.type,
-        };
-        drunkSeat.displayRole = {
-          id: charade.id,
-          name: charade.name,
-          type: charade.type,
-        };
-        console.log(
-          `[handleQuickTest] 自动为酒鬼 (${drunkSeat.id + 1}号) 指派伪装身份: ${charade.name}（不在场的村民）`
-        );
+      const fallback = groups.townsfolk.filter((r) => r.id !== "drunk");
+      const bag = pool.length > 0 ? pool : fallback;
+      if (bag.length > 0) {
+        const c = bag[Math.floor(Math.random() * bag.length)];
+        (drunkSeat as any).charadeRole = { id: c.id, name: c.name, type: c.type };
+        (drunkSeat as any).displayRole = { id: c.id, name: c.name, type: c.type };
       }
     }
-
-    // 🔧 自动为疯子指派假恶魔身份（疯子以为自己是某种恶魔）
     const lunaticSeat = newSeats.find((s: any) => s.role?.id === "lunatic");
-    if (lunaticSeat) {
-      const demonsInPlay = new Set(
+    if (lunaticSeat && !(lunaticSeat as any).apparentDemonRole) {
+      const inPlayDemons = new Set(
         newSeats
           .filter((s: any) => s.role?.type === "demon")
-          .map((s: any) => s.role.id)
+          .map((s: any) => s.role?.id)
       );
-      // 优先选择不在场的恶魔作为假象，若全在场则回退到全部恶魔池
-      const allDemonRoles = groups.demon || [];
-      const availableDemons = allDemonRoles.filter(
-        (r: any) => r.id !== "lunatic" && !demonsInPlay.has(r.id)
+      const pool = groups.demon.filter(
+        (r: any) => r.id !== "lunatic" && !inPlayDemons.has(r.id)
       );
-      const demonPool =
-        availableDemons.length > 0
-          ? availableDemons
-          : allDemonRoles.filter((r: any) => r.id !== "lunatic");
-      if (demonPool.length > 0) {
-        const fakeDemon =
-          demonPool[Math.floor(Math.random() * demonPool.length)];
-        lunaticSeat.apparentDemonRole = {
-          id: fakeDemon.id,
-          name: fakeDemon.name,
-          type: fakeDemon.type,
+      const bag =
+        pool.length > 0
+          ? pool
+          : groups.demon.filter((r: any) => r.id !== "lunatic");
+      if (bag.length > 0) {
+        const d = bag[Math.floor(Math.random() * bag.length)];
+        (lunaticSeat as any).apparentDemonRole = {
+          id: d.id,
+          name: d.name,
+          type: d.type,
         };
-        lunaticSeat.displayRole = {
-          id: fakeDemon.id,
-          name: fakeDemon.name,
+        (lunaticSeat as any).displayRole = {
+          id: d.id,
+          name: d.name,
           type: "demon",
         };
-        console.log(
-          `[handleQuickTest] 自动为疯子 (${lunaticSeat.id + 1}号) 指派假恶魔身份: ${fakeDemon.name}`
-        );
       }
     }
 
-    if (hasBaron) {
-      addLogWithDeduplication?.(
-        `🏚️ 检测到男爵，已自动调整阵容：${townsfolkCount}村民 / ${outsiderCount}外来者`
-      );
-    }
-    const testSeatDetails = (newSeats as Seat[])
+    const details = newSeats
       .filter((s) => s.role)
-      .map((s) => {
+      .map((s: any) => {
         let roleName = s.role?.name || "未知";
         if (s.role?.id === "drunk" && s.charadeRole?.name) {
           roleName = `酒鬼(伪:${s.charadeRole.name})`;
@@ -312,13 +287,17 @@ export default function Home() {
         return `${s.id + 1}号${roleName}`;
       })
       .join("、");
-
     addLogWithDeduplication?.(
-      `⚡ 快速测试（${totalCount}人落座）：${testSeatDetails}`
+      `⚡ 快速测试（${newSeats.length}人落座）：${details}`
     );
-    // 直接进入核对阶段，跳过阵容校验
     proceedToCheckPhase(newSeats);
-  }, [selectedScript, seats, addLogWithDeduplication, proceedToCheckPhase]);
+  }, [
+    selectedScript,
+    seats,
+    controller,
+    addLogWithDeduplication,
+    proceedToCheckPhase,
+  ]);
 
   // ⚡ 快速开始：根据所选人数与按行动顺序排定的角色列表进行落座
   const handleQuickStart = useCallback(
@@ -521,13 +500,8 @@ export default function Home() {
 
   // 自动识别当前是否处于涡流恶魔环境镇民信息应为假
   useEffect(() => {
-    const aliveVortox = seats.some(
-      (s) =>
-        !s.isDead &&
-        (s.role?.id === "vortox" ||
-          (s.isDemonSuccessor && s.role?.id === "vortox"))
-    );
-    setIsVortoxWorld(aliveVortox);
+    // P1-3：统一走 SST（不再内联 role.id 判定）
+    setIsVortoxWorld(isVortoxWorldActive(seats as any));
   }, [seats, setIsVortoxWorld]);
 
   // 预留的一次配对状态后续在梦陨春宵角色逻辑中使

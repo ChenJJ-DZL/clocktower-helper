@@ -62,7 +62,7 @@ describe("罂粟花开 · 白天/终局胜负规则", () => {
     expect(res.reason).toContain("军团");
   });
 
-  it("军团(3) 军团存活且邪恶人数 ≥ 善良人数 → 邪恶获胜", () => {
+  it("军团(3) 4 人存活且仍有 1 名善良 → 不因旧『善良≤1 判负』提前结束", () => {
     const seats = [
       seat(0, "legion"),
       seat(1, "legion"),
@@ -71,8 +71,7 @@ describe("罂粟花开 · 白天/终局胜负规则", () => {
       dead(seat(4, "farmer")),
     ];
     const res = checkGameEnd(seats, "check_phase");
-    expect(res.isGameOver).toBe(true);
-    expect(res.winner).toBe("Evil");
+    expect(res.isGameOver).toBe(false);
   });
 
   it("军团(4) 存活仅剩 2 人且军团存活 → 邪恶获胜", () => {
@@ -102,6 +101,7 @@ describe("罂粟花开 · 白天/终局胜负规则", () => {
       seat(3, "legion"),
       seat(4, "farmer"),
     ];
+    seats[1].isDead = true;
     const res = checkGameEnd(seats, "execution", 1, {
       evilTwinPair: { evilId: 0, goodId: 1 },
     });

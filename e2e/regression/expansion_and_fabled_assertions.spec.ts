@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { driveNight, stepsOf } from "../helpers/scenario";
 import {
   enterScriptConfig,
@@ -675,5 +675,114 @@ test.describe("扩充与实验角色全量实机对局与状态断言", () => {
 
     const after = await snapNow(page);
     expect((after?.seats ?? []).map((x: any) => x.role?.id)).toContain("liz");
+  });
+
+  test("P0-1：全局防窥遮罩在真实浏览器中必须 fixed 满屏覆压底层座位", async ({
+    page,
+  }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await enterScriptConfig(page, "暗流涌动", 5);
+    await resolveCharades(page);
+
+    await page.getByText("分发&核对身份").first().click({ timeout: 15_000 });
+    await page
+      .locator("button")
+      .filter({ hasText: /确认无误[\s\S]*入夜/ })
+      .first()
+      .click({ timeout: 15_000 });
+    const n1 = await driveNight(page, []);
+    expect(n1.status).toBe("day");
+
+    const shieldBtn = page.locator("button").filter({ hasText: /遮罩（关）/ }).first();
+    await expect(shieldBtn).toBeVisible({ timeout: 10_000 });
+    await shieldBtn.click({ timeout: 10_000 });
+
+    const dialog = page.locator('[role="dialog"][aria-label="全局防窥遮罩"]').first();
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    const box = await dialog.boundingBox();
+    const metrics = await dialog.evaluate((el) => {
+      const st = window.getComputedStyle(el);
+      return {
+        position: st.position,
+        zIndex: st.zIndex,
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+      };
+    });
+    expect(metrics.position).toBe("fixed");
+    expect(Number(metrics.zIndex)).toBeGreaterThanOrEqual(2147483647);
+    expect(box).toBeTruthy();
+    expect(box!.x).toBeLessThanOrEqual(1);
+    expect(box!.y).toBeLessThanOrEqual(1);
+    expect(box!.width).toBeGreaterThanOrEqual(metrics.vw - 2);
+    expect(box!.height).toBeGreaterThanOrEqual(metrics.vh - 2);
+  });
+
+  test("P1-5：无神论者零恶魔开局 + 无传奇角色时黄昏点中央按钮提名并处决说书人获胜", async ({
+    page,
+  }) => {
+    const comp = ["atheist", "washerwoman", "librarian", "chef", "empath"];
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.evaluate(() => {
+      try {
+        window.localStorage.clear();
+      } catch {}
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /自建剧本/ }).last().click({ timeout: 15_000 });
+    const experimentalToggle = page.getByLabel("显示实验性扩展角色").first();
+    if (await experimentalToggle.isVisible().catch(() => false)) {
+      if (!(await experimentalToggle.isChecked().catch(() => false))) {
+        await experimentalToggle.check();
+      }
+    }
+    for (const rid of comp) {
+      const btn = page.locator(`button[data-role-id="${rid}"]`).first();
+      await btn.scrollIntoViewIfNeeded({ timeout: 10_000 }).catch(() => undefined);
+      await btn.click({ timeout: 10_000 });
+    }
+    await page.getByText("保存并立即开局").first().click({ timeout: 15_000 });
+    for (let i = 0; i < comp.length; i++) {
+      await page.locator(`button[data-role-id="${comp[i]}"]`).first().click({ timeout: 15_000 });
+      await page.getByTitle(`${i + 1}号座位`).first().click({ timeout: 15_000 });
+    }
+    await resolveCharades(page);
+    await page.locator("button").filter({ hasText: /分发&核对身份/ }).first().click({ timeout: 15_000 });
+    const forceBtn = page.locator("button").filter({ hasText: /仍然分发&核对身份/ }).first();
+    const enterNightBtn = page.locator("button").filter({ hasText: /确认无误[\s\S]*入夜/ }).first();
+    if ((await waitForEither(forceBtn, enterNightBtn, 15_000)) === "a") {
+      await forceBtn.click({ timeout: 10_000 });
+    }
+    await enterNightBtn.click({ timeout: 15_000 });
+
+    const n1 = await driveNight(page, []);
+    expect(n1.status).toBe("day");
+
+    // 进入黄昏
+    await page.locator("button").filter({ hasText: /进入黄昏|处决阶段/ }).first().click({ timeout: 15_000 });
+    const atheistBtn = page.locator("button").filter({ hasText: /提名说书人/ }).first();
+    await expect(atheistBtn, "无传奇角色时也应可点击提名说书人").toBeVisible({ timeout: 15_000 });
+    await expect(atheistBtn).toBeEnabled();
+    await atheistBtn.click({ timeout: 10_000 });
+
+    const picker = page.locator(MODAL).last();
+    await expect(picker).toBeVisible({ timeout: 10_000 });
+    await picker.locator("button").filter({ hasText: /^1号/ }).first().click({ timeout: 10_000 });
+    await picker.locator("button").filter({ hasText: /确认提名者并发起投票/ }).first().click({ timeout: 10_000 });
+
+    const voteDlg = page.locator(MODAL).last();
+    await expect(voteDlg).toContainText("说书人（77号位）");
+    for (const no of [1, 2, 3]) {
+      await voteDlg.locator("button").filter({ hasText: new RegExp(`^${no}号`) }).first().click({ timeout: 10_000 });
+    }
+    await voteDlg.locator("button").filter({ hasText: /确认/ }).first().click({ timeout: 10_000 });
+
+    const finalSnap = await waitForSnapshot(
+      page,
+      (s: any) => s?.gamePhase === "gameOver" && s?.winResult === "good",
+      15_000
+    );
+    expect(finalSnap?.winResult).toBe("good");
+    expect(finalSnap?.winReason).toContain("无神论者");
   });
 });

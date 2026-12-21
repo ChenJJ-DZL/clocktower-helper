@@ -43,13 +43,13 @@ describe("🚰 isVortoxWorldActive（唯一事实来源）", () => {
     ).toBe(false);
   });
 
-  it("伪装成涡流（charadeRole）且存活 → true", () => {
+  it("伪装成涡流（charadeRole）且存活 → false（P1-3：伪装涡流不再污染全场）", () => {
     expect(
       isVortoxWorldActive([seat(0, "drunk", { charadeRole: "vortox" })])
-    ).toBe(true);
+    ).toBe(false);
   });
 
-  it("伪装成涡流但已死亡 → false（存活约束同样适用）", () => {
+  it("伪装成涡流但已死亡 → false（不再认伪装涡流）", () => {
     expect(
       isVortoxWorldActive([
         seat(0, "drunk", { charadeRole: "vortox", isDead: true }),

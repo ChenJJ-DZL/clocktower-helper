@@ -496,7 +496,7 @@ export async function driveNight(
         // ③ 无弹窗：主推进按钮
         const next = btnsIn(document).find(
           (b: any) =>
-            /确认&下一步|下一步|天亮了|展开对局记录|我已查看完毕/.test(norm(b)) &&
+            /确认&下一步|下一步|天亮了|展开对局记录|展示间谍魔典|我已查看完毕/.test(norm(b)) &&
             !b.disabled
         );
         if (next) {

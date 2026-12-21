@@ -91,6 +91,8 @@ import { isVortoxWorldActive } from "../utils/vortoxWorld";
 
 export interface NightActionHandlerContext {
   nightInfo: NightInfoResult | null;
+  /** 当前剧本（用于限制假信息池只取剧本内角色） */
+  selectedScript?: any;
   /** 传奇角色在场名单（fabled 不占 seats） */
   activeFabled?: any[] | null;
   seats: Seat[];
@@ -126,6 +128,8 @@ export interface NightActionHandlerContext {
   //   无此桥接时女巫诅咒写入快照后永不落地，被诅咒者发起提名不死亡（引擎 P0）。
   setWitchCursedId?: (id: number | null) => void;
   setWitchActive?: (v: boolean) => void;
+  /** 👁️ 恐惧之灵：把 nightly 目标同步到全局特殊判胜状态 */
+  setFearmongerTargetId?: (id: number | null) => void;
   /**
    * 🗣️ 造谣者白天声明的两项状态（必须透传进管道快照）。
    *
@@ -430,6 +434,16 @@ export async function executeViaNewEngine(
   context: NightActionHandlerContext,
   roleId: string
 ): Promise<boolean> {
+  // 🗣️ 造谣者（P0-4）：上个白天未记录有效声明 ⇒ 直接自由放行跳过，不弹窗不卡夜序
+  if (
+    roleId === "gossip" &&
+    !String((context as any).gossipStatementToday ?? "").trim() &&
+    !String(context.actionData?.statement ?? "").trim()
+  ) {
+    context.continueToNextAction();
+    return true;
+  }
+
   const ability = getAbilityForRole(roleId);
 
   if (!ability) {
@@ -514,6 +528,10 @@ export async function executeViaNewEngine(
     //   （utils/revolutionaryDisguise + middlewarePipeline）。不透传则效果空转。
     fabledState: (context as any).fabledState ?? null,
     activeFabled: (context as any).activeFabled ?? null,
+    // 🚫 P1-1：当前剧本角色 id 集合（假信息池只能从这里取，绝不混入剧外角色）
+    scriptRoleIds: Array.isArray((context as any).selectedScript?.roleIds)
+      ? [...(context as any).selectedScript.roleIds]
+      : [...(context.roles ?? []).map((r: any) => r.id)],
   };
 
   // 🎭 能力继承路由（SST：utils/grantedAbilityHelper）
@@ -1329,6 +1347,17 @@ export async function executeViaNewEngine(
           data: {
             roleName: playerFacingRoleLabel,
             roleId,
+            ...(roleId === "gossip"
+              ? {
+                  gossipStatement: String(
+                    (context as any).gossipStatementToday ?? ""
+                  ),
+                  gossipDefaultTrue: Boolean(
+                    (context as any).gossipTrueTonight ??
+                      (context as any).snapshot?.gossipTrueTonight
+                  ),
+                }
+              : {}),
             actionDescription: yaggaPreviewDesc,
             targetDescriptions,
             targetLimit: { min: effectiveMinTargets, max: maxTargets },
@@ -1552,6 +1581,30 @@ export async function executeViaNewEngine(
                *   他变成该角色」。选中的角色必须喂给能力侧的 `calculate`
                *   （它读 `storytellerInput.chosenRoleId / newRoleId`）。
                */
+              // 🗣️ 造谣者（P0-4）：夜间现场裁定真假 ⇒ 写入 actionData 走标准管道
+              if (roleId === "gossip") {
+                const gossipTrue =
+                  typeof chosenRoleIdOrRole === "object" &&
+                  chosenRoleIdOrRole !== null &&
+                  "gossipTrue" in (chosenRoleIdOrRole as any)
+                    ? Boolean((chosenRoleIdOrRole as any).gossipTrue)
+                    : Boolean((context as any).gossipTrueTonight);
+                const realContext: NightActionHandlerContext = {
+                  ...context,
+                  preview: false,
+                  selectedTargets: finalTargets,
+                  actionData: {
+                    ...(context.actionData || {}),
+                    statement: String(
+                      (context as any).gossipStatementToday ?? ""
+                    ),
+                    isStatementTrue: gossipTrue,
+                  },
+                };
+                await executeViaNewEngine(realContext, roleId);
+                return;
+              }
+
               if (roleId === "pit_hag") {
                 const chosenRoleId =
                   typeof chosenRoleIdOrRole === "string"
@@ -2068,6 +2121,23 @@ export async function executeViaNewEngine(
         }
         return s;
       });
+    }
+
+    // 👁️ P1-5：恐惧之灵目标落地（中毒/醉酒/失效时不覆盖）
+    if (roleId === "fearmonger") {
+      const fearApplied =
+        (resultContext.meta as any)?.abilityEffective !== false &&
+        (resultContext.meta as any)?.isCorrupted !== true;
+      const fearTarget =
+        (resultContext.snapshot as any)?.fearTarget ??
+        (resultContext.meta as any)?.abilityResult?.targetId ??
+        context.selectedTargets?.[0] ??
+        null;
+      if (fearApplied && typeof fearTarget === "number") {
+        context.setFearmongerTargetId?.(fearTarget);
+      } else if (!fearApplied) {
+        context.setFearmongerTargetId?.(null);
+      }
     }
 
     if (syncedSeats.length > 0) {

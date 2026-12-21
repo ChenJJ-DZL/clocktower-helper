@@ -34,6 +34,11 @@ export interface GameStateSnapshot {
   nominationRecords: { nominators: Set<number>; nominees: Set<number> }; // 完整的提名记录
   deadThisNight: number[]; // 本夜死亡的玩家ID列表
   hasUsedGhostVotePlayers: Set<number>; // 已使用幽灵票的死亡玩家
+  /** 🌺 罂粟种植者状态（供夜间引擎队列生成读取） */
+  poppyGrowerDead?: boolean;
+  poppyGrowerRecognized?: boolean;
+  gossipStatementToday?: string;
+  gossipTrueTonight?: boolean;
 }
 
 /**
@@ -251,6 +256,10 @@ interface NightLogicGameStateInput {
   outsiderDiedToday: boolean;
   nightInfo: NightInfoResult | null;
   nightQueuePreviewTitle: string;
+  poppyGrowerDead?: boolean;
+  poppyGrowerRecognized?: boolean;
+  gossipStatementToday?: string;
+  gossipTrueTonight?: boolean;
 }
 
 export function createSnapshotFromGameState(
@@ -296,5 +305,9 @@ export function createSnapshotFromGameState(
     },
     deadThisNight: [...(gameState.deadThisNight || [])],
     hasUsedGhostVotePlayers: new Set(),
+    poppyGrowerDead: gameState.poppyGrowerDead ?? false,
+    poppyGrowerRecognized: gameState.poppyGrowerRecognized ?? false,
+    gossipStatementToday: gameState.gossipStatementToday ?? "",
+    gossipTrueTonight: gameState.gossipTrueTonight ?? false,
   };
 }

@@ -102,14 +102,23 @@ describe("镇长三人生存胜利", () => {
     expect(win?.winner).toBe("evil");
   });
 
-  it("旅行者不计入存活数（3 名非旅行者 + 1 旅行者仍触发）", () => {
+  it("旅行者计入存活数：2 非旅行者 + 1 旅行者 = 3 人仍触发（官方 Travellers count as players）", () => {
+    const seats = [
+      mayor(),
+      seat({ id: 1, role: { id: "imp", type: "demon" } }),
+      seat({ id: 3, role: { id: "scapegoat", type: "traveler" } }),
+    ];
+    expect(resolveMayorDuskWin(seats, false)?.winner).toBe("good");
+  });
+
+  it("旅行者计入存活数：3 非旅行者 + 1 旅行者 = 4 人不触发", () => {
     const seats = [
       mayor(),
       seat({ id: 1, role: { id: "imp", type: "demon" } }),
       seat({ id: 2, role: { id: "poisoner", type: "minion" } }),
       seat({ id: 3, role: { id: "scapegoat", type: "traveler" } }),
     ];
-    expect(resolveMayorDuskWin(seats, false)?.winner).toBe("good");
+    expect(resolveMayorDuskWin(seats, false)).toBeNull();
   });
 
   it("镇长不在场 ⇒ 不触发", () => {

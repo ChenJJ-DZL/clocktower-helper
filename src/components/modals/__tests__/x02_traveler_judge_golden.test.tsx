@@ -413,7 +413,8 @@ describe("X02 · 旅行者裁定/提醒标记/终局弹窗 golden 基线", () =>
       "🛡️受保护✕",
       "🛡️受保护",
       "☠️中毒",
-      "🍺醉酒",
+      "🍺醉酒（临时·至下个黄昏）",
+      "🥴醉酒（永久·酒鬼/木偶）",
       "💀死亡标记",
       "🎭假身份",
       "👁️是恶魔",
@@ -426,7 +427,7 @@ describe("X02 · 旅行者裁定/提醒标记/终局弹窗 golden 基线", () =>
 
     // ⑤ 回调可用：
     //    点预设「🍺醉酒」⇒ onAdd ⇒ dispatch(gameActions.updateState(...))
-    fireEvent.click(findButton("🍺醉酒"));
+    fireEvent.click(findButton("🍺醉酒（临时·至下个黄昏）"));
     expect(mocks.dispatchMock).toHaveBeenCalled();
 
     //    点已放置的标记 chip ⇒ onRemove ⇒ 再次 dispatch

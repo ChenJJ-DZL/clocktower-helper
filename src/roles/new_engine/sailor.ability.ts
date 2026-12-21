@@ -100,6 +100,8 @@ const stateUpdate = async (
       type: "drunk",
       source: "sailor",
       sourceSeatId: context.actionNode.seatId,
+      expiresAtDusk: true,
+      duration: "until_dusk",
     });
   }
   const nextSeats = [...seats];

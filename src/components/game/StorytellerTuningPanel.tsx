@@ -561,6 +561,34 @@ export function StorytellerTuningPanel({
           🌪️ 涡流世界 · 镇民信息将反相（说书人提示，玩家不可见）
         </div>
       )}
+
+      {/* P2：无任何可微调项时给出明确空态引导，避免展开成空白盒子 */}
+      {(() => {
+        const hasLunatic = seats.some(
+          (s: any) => s.role?.id === "lunatic" && !s.isDead
+        );
+        const hasAnySection =
+          hasLunatic ||
+          isInfoRole ||
+          roleId === "empath" ||
+          Boolean(fortuneTellerDetection) ||
+          roleId === "evil_twin" ||
+          roleId === "bounty_hunter" ||
+          Boolean(demonTargetProtection) ||
+          isImpAttackingMayor ||
+          isImpSuicide ||
+          vortoxActive;
+        if (hasAnySection) return null;
+        return (
+          <div
+            data-testid="storyteller-tuning-empty"
+            className="rounded-xl border border-slate-600/50 bg-slate-900/60 p-4 text-sm text-slate-300 leading-relaxed"
+          >
+            ✨ 当前阶段/角色无需微调：调优控件仅在特定信息或交互节点出现
+            （如洗衣妇/图书管理员/调查员/共情者/占卜师/赏金猎人/恶魔行动等）。
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -184,7 +184,7 @@ describe("用户实测反馈四大核心机制综合测试", () => {
     it("处决善良双子且镜像双子存活 → 邪恶阵营直接获胜", () => {
       const seats = [
         makeSeat(0, "evil_twin", "minion"),
-        makeSeat(1, "oracle", "townsfolk", { isGoodTwin: true }),
+        makeSeat(1, "oracle", "townsfolk", { isGoodTwin: true, isDead: true }),
         makeSeat(2, "imp", "demon"),
         makeSeat(3, "monk", "townsfolk"),
       ];

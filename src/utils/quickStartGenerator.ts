@@ -131,7 +131,11 @@ function readForcedLineup(
 export function generateAndSortQuickStartLineup(
   script: Script,
   allRoles: Role[],
-  playerCount: number
+  playerCount: number,
+  setupAdjustments?: {
+    godfatherAdjustment?: -1 | 0 | 1;
+    balloonistAdjustment?: 0 | 1;
+  }
 ): {
   sortedRoles: Array<
     Role & {
@@ -196,6 +200,7 @@ export function generateAndSortQuickStartLineup(
         //   否则 setup 修正角色（方古 / 亡骨魔 / 教父 / 气球驾驶员）会被漏算，
         //   配比期望值偏掉 ⇒ 误判「配比非法」抛错（E2E 卡死）。
         inPlayRoleIds: forcedRoles.map((r) => r.id),
+        ...(setupAdjustments ?? {}),
       });
       const exp = expected.counts;
       const mismatch: string[] = [];
@@ -270,9 +275,12 @@ export function generateAndSortQuickStartLineup(
         baronInPlay: hasBaron,
         availableOutsiderPool: groups.outsider.length,
         inPlayRoleIds: [
+          // P1-5：此前漏传 pickedTownsfolk（角色自带的 setup 修正可能由镇民携带）
+          ...pickedTownsfolk.map((r) => r.id),
           ...pickedMinions.map((r) => r.id),
           ...pickedDemon.map((r) => r.id),
         ],
+        ...(setupAdjustments ?? {}),
       });
       const outsiderCount = composition.counts.outsider;
       const townsfolkCount = composition.counts.townsfolk;

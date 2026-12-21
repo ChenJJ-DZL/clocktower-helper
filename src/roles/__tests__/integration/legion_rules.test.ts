@@ -109,7 +109,7 @@ describe("军团（Legion）官方 9 大核心规则与状态机集成测试", (
       expect(res.reason).toContain("所有军团已被彻底消灭");
     });
 
-    it("范例 3 (邪恶胜利 - 存活善良仅剩1人)：善良阵营仅剩 1 人存活，无法通过处决翻盘，邪恶获胜", () => {
+    it("范例 3（M-15 修正）：4 人存活且仍有 1 名善良 ⇒ 不提前判负", () => {
       const seats: Seat[] = [
         makeSeat(0, { id: "legion", name: "军团", type: "demon" }),
         makeSeat(1, { id: "legion", name: "军团", type: "demon" }),
@@ -123,9 +123,8 @@ describe("军团（Legion）官方 9 大核心规则与状态机集成测试", (
       ];
 
       const res = checkGameEnd(seats, "night_death");
-      expect(res.isGameOver).toBe(true);
-      expect(res.winner).toBe("Evil");
-      expect(res.reason).toContain("善良阵营存活人数不足以战胜军团");
+      expect(res.isGameOver).toBe(false);
+      expect(res.winner).toBeNull();
     });
 
     it("范例 4 (邪恶胜利 - 最终2人局)：存活总人数仅剩 2 人且军团存活，邪恶获胜", () => {

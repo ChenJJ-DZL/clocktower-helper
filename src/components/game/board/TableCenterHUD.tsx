@@ -2,9 +2,10 @@
 
 import type React from "react";
 import { useCallback, useState } from "react";
-import type { GamePhase, Role } from "../../../../app/data";
+import type { GamePhase, Role, Seat } from "../../../../app/data";
 import { FABLED_ROLES, TRAVELER_ROLES } from "../../../../app/data";
 import { gameActions, useGameContext } from "../../../contexts/GameContext";
+import { useOptionalGameActions } from "../../../contexts/GameActionsContext";
 import { inferWinnerFromReason } from "../../../utils/winReasonInference";
 import {
   canEditFabled,
@@ -79,6 +80,7 @@ export function TableCenterHUD({
 
   // ===== 说书人（传奇角色）座位 + 旅行者座位行（不占玩家 15 座） =====
   const { state, dispatch } = useGameContext();
+  const controllerActions = (useOptionalGameActions() ?? {}) as any;
   const activeFabled = state.activeFabled ?? [];
   const travelers = state.travelers ?? [];
   const seats = state.seats ?? [];
@@ -148,10 +150,45 @@ export function TableCenterHUD({
     [matronPick, dispatch]
   );
 
+  const atheistInPlay = seats.some((s: any) => s.role?.id === "atheist");
+  const atheistDuskNominatable =
+    atheistInPlay && gamePhase === "dusk" && !gameEnded;
+
   const handleFabledSeatClick = useCallback(() => {
+    // 🛐 P1-5 无神论者：只要场上有无神论者，进入黄昏后无论是否配置传奇角色，
+    //   该按钮均可点击 → 选择一名存活玩家作为提名者 → 向说书人（77号位）发起提名投票。
+    if (atheistDuskNominatable) {
+      dispatch(
+        gameActions.setModal({
+          type: "STORYTELLER_SELECT",
+          data: {
+            sourceId: FABLED_SEAT_ID,
+            roleId: "atheist",
+            roleName: "无神论者 · 提名说书人",
+            title: "🛐 提名说书人（无神论者）",
+            description:
+              "请选择一名存活的玩家作为提名者，向【说书人（77号位）】发起提名；随后在投票窗中计票，过半即处决说书人。",
+            targetCount: 1,
+            filterCandidates: (s: Seat) => !s.isDead && !!s.role,
+            confirmLabel: "确认提名者并发起投票",
+            onConfirm: (ids: number[]) => {
+              const nominatorId = ids[0];
+              dispatch(gameActions.setModal(null));
+              controllerActions.executeNomination?.(
+                nominatorId,
+                FABLED_SEAT_ID,
+                { openVoteModal: true }
+              );
+            },
+            onCancel: () => dispatch(gameActions.setModal(null)),
+          },
+        } as any)
+      );
+      return;
+    }
     if (!canEditFabled(gamePhase)) return;
     setShowFabledPicker(true);
-  }, [gamePhase]);
+  }, [gamePhase, atheistDuskNominatable, dispatch, controllerActions]);
 
   const handlePickFabled = useCallback(
     (role: Role) => {
@@ -333,18 +370,22 @@ export function TableCenterHUD({
         <div className="flex items-center justify-center gap-2 flex-wrap max-w-[540px]">
           <button
             onClick={handleFabledSeatClick}
-            disabled={!fabledEditable}
+            disabled={!fabledEditable && !atheistDuskNominatable}
             title={
-              fabledEditable
-                ? "选择传奇角色（落座确认后锁定）"
-                : "落座确认后已锁定，新开一局可修改"
+              atheistDuskNominatable
+                ? "🛐 无神论者在场：点击提名说书人（选择一名存活玩家作为提名者）"
+                : fabledEditable
+                  ? "选择传奇角色（落座确认后锁定）"
+                  : "落座确认后已锁定，新开一局可修改"
             }
             className={`flex items-center gap-2 px-4 py-2 min-h-[68px] rounded-2xl border-2 transition-colors ${
-              selectedFabled
-                ? "border-amber-400/80 bg-amber-500/20 text-amber-200"
-                : "border-white/15 bg-slate-800/60 text-slate-300"
+              atheistDuskNominatable
+                ? "border-rose-400/90 bg-rose-500/25 text-rose-100 ring-2 ring-rose-300/60 shadow-lg shadow-rose-900/40"
+                : selectedFabled
+                  ? "border-amber-400/80 bg-amber-500/20 text-amber-200"
+                  : "border-white/15 bg-slate-800/60 text-slate-300"
             } ${
-              fabledEditable
+              fabledEditable || atheistDuskNominatable
                 ? "cursor-pointer hover:bg-slate-700/60"
                 : "cursor-not-allowed opacity-70"
             }`}
@@ -354,13 +395,21 @@ export function TableCenterHUD({
               {/* 2026-10-19：去掉「77号位(传奇)」注记（约 72px）——三按钮同行时它是
                   把面板撑宽、逼出换行的主因；虚拟座位号仍在操作日志与 title 里保留。 */}
               <span className="text-xs text-slate-400">
-                说书人 · 传奇角色 {selectedFabled ? 1 : 0}/{FABLED_MAX}
+                {atheistDuskNominatable
+                  ? "说书人 · 无神论者提名"
+                  : `说书人 · 传奇角色 ${selectedFabled ? 1 : 0}/${FABLED_MAX}`}
               </span>
               <span className="text-xl font-bold">
-                {selectedFabled ? selectedFabled.name : "未选择"}
+                {atheistDuskNominatable
+                  ? "🛐 提名说书人"
+                  : selectedFabled
+                    ? selectedFabled.name
+                    : "未选择"}
               </span>
             </span>
-            {!fabledEditable && <span className="text-xs">🔒</span>}
+            {!fabledEditable && !atheistDuskNominatable && (
+              <span className="text-xs">🔒</span>
+            )}
           </button>
 
           {/* 🎴 传奇角色操作入口（仅已选传奇角色时显示） */}
@@ -461,12 +510,18 @@ export function TableCenterHUD({
             className={`flex items-center justify-center px-4 py-2 min-h-[68px] rounded-2xl border-2 transition-colors cursor-pointer ${
               showTravelerRow
                 ? "border-sky-400/80 bg-sky-500/20 text-sky-200"
-                : "border-white/15 bg-slate-800/60 text-slate-300 hover:bg-slate-700/60"
+                : travelerCount > 0
+                  ? "border-sky-400/60 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20"
+                  : "border-sky-400/30 bg-slate-800/70 text-sky-200/90 hover:bg-slate-700/70"
             }`}
-            title="显示/隐藏旅行者座位行（与传奇角色不同：旅行者游戏中可随时加入/离开，落座确认后不锁定）"
+            title="显示/隐藏旅行者座位行；点击可添加旅行者（最多 4 名，不占玩家座位；落座后也可加入/离开）"
           >
-            <span className="text-xl font-bold">
-              🧳 旅行者 {travelerCount}/{TRAVELER_MAX}
+            <span className="flex flex-col items-start leading-tight">
+              <span className="text-xs text-sky-200/80">旅行者座位 · 点击展开</span>
+              <span className="text-xl font-bold">
+                🧳 旅行者 {travelerCount}/{TRAVELER_MAX}
+                {showTravelerRow ? " ▾" : " ▸"}
+              </span>
             </span>
           </button>
         </div>

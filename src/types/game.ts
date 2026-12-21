@@ -177,6 +177,14 @@ export interface GameSnapshot {
   spyDisguiseMode: string;
   spyDisguiseProbability: number;
   poppyGrowerDead: boolean;
+  /** 罂粟死亡互认已消费（P0-3） */
+  poppyGrowerRecognized?: boolean;
+  goodExecutionsCount?: number;
+  fearmongerTargetId?: number | null;
+  fearmongerNominated?: boolean;
+  storytellerExecuted?: boolean;
+  godfatherAdjustment?: -1 | 0 | 1;
+  balloonistAdjustment?: 0 | 1;
   pukkaPoisonQueue: any[];
   poChargeState: any;
   usedOnceAbilities: Record<string, number>;

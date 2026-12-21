@@ -8,19 +8,26 @@ import { useAudio } from "../../hooks/useAudio";
 import { useGameState } from "../../hooks/useGameState";
 import { setAntagonismGlobalOverride } from "../../utils/antagonism";
 import { hasPendingCerenovusCheck as hasPendingCerenovusGate } from "../../utils/cerenovusGate";
+import { isDeathTriggeredRole } from "../../utils/dynamicQueueGenerator";
+import { isStorytellerNominatorId, STORYTELLER_NOMINATOR_ID } from "../../utils/fabledLock";
+import { hasOpeningDemonOrAtheist } from "../../utils/gameRules";
+import { isInformationRole } from "../../utils/informationRoles";
 import { hasPendingMutantMadnessCheck as hasPendingMutantGate } from "../../utils/mutantGate";
+import { showAlert, showConfirm } from "../../utils/nativeDialogShim";
 import {
   canBeNominated,
   canNominate,
   clearVoteSettled,
   consumeVoteSettled,
 } from "../../utils/nominationEligibility";
+import { nextNominationModal } from "../../utils/nominationFlow";
 import { isSeatDead } from "../../utils/seatAlive";
-import { isInformationRole } from "../../utils/informationRoles";
-import { isDeathTriggeredRole } from "../../utils/dynamicQueueGenerator";
-import { showAlert, showConfirm } from "../../utils/nativeDialogShim";
 import { formatSeatLabel } from "../../utils/seatLabel";
 import { getStorytellerTips } from "../../utils/storytellerTips";
+import {
+  hasTravelerRole,
+  listAliveTravelerSlots,
+} from "../../utils/travelerHooks";
 import { isVortoxWorldActive } from "../../utils/vortoxWorld";
 import { RoundTable } from "./board/RoundTable";
 import { GameConsole } from "./console/GameConsole";
@@ -28,15 +35,9 @@ import { GameLayout } from "./GameLayout";
 import { GameModals } from "./GameModals";
 import { GlobalNavBar } from "./GlobalNavBar";
 import { GlobalPrivacyShield } from "./GlobalPrivacyShield";
-import { TwilightPanel } from "./TwilightPanel";
-import { StorytellerTuningProvider } from "./StorytellerTuningContext";
 import { NightActionPage } from "./NightActionPage";
-import {
-  hasTravelerRole,
-  listAliveTravelerSlots,
-} from "../../utils/travelerHooks";
-import { nextNominationModal } from "../../utils/nominationFlow";
-import { isStorytellerNominatorId, STORYTELLER_NOMINATOR_ID } from "../../utils/fabledLock";
+import { StorytellerTuningProvider } from "./StorytellerTuningContext";
+import { TwilightPanel } from "./TwilightPanel";
 
 // 全量重写的 GameStage 组件
 export const GameStage = () => {
@@ -213,15 +214,18 @@ export const GameStage = () => {
   const [isNominationLocked, setIsNominationLocked] = useState<boolean>(false);
   // 说书人话术/规则指南默认收起：控制台字号放大后，它是纯参考内容，不应挤占操作区
   const [showJudgeGuide, setShowJudgeGuide] = useState<boolean>(false);
-  const aliveCoreCount = useMemo(
-    () =>
-      seats.filter(
-        (s: Seat) => !s.isDead && s.role && s.role.type !== "traveler"
-      ).length,
-    [seats]
-  );
+  const aliveCoreCount = useMemo(() => {
+    const core = seats.filter(
+      (s: Seat) => !s.isDead && s.role && s.role.type !== "traveler"
+    ).length;
+    // M-16：过半门槛计入存活旅行者（仅终局 2 人阈值排除旅行者）
+    const aliveTravelers = (((gameState as any).travelers ?? []) as any[]).filter(
+      Boolean
+    ).length;
+    return core + aliveTravelers;
+  }, [seats, (gameState as any).travelers]);
   const voteThreshold = useMemo(
-    () => Math.ceil(aliveCoreCount / 2),
+    () => Math.max(1, Math.ceil(aliveCoreCount / 2)),
     [aliveCoreCount]
   );
 
@@ -366,9 +370,16 @@ export const GameStage = () => {
         }
         const nominatorSeat = seats.find((s) => s.id === nominatorId);
         const nomineeSeat = seats.find((s) => s.id === nomineeId);
-        // 🎯 官方规则：已死亡玩家既不能发起提名，也不能被提名
-      if (isSeatDead(nominatorSeat) || isSeatDead(nomineeSeat)) {
-          showAlert("已死亡玩家不能发起或接受提名，请重新选择。");
+        // 🎯 官方规则（M-02）：已死亡玩家**不能发起**提名，但**可以被提名**
+        //   （假死僵怖必须能被再次提名处决）。仅拦死亡提名者。
+        if (isSeatDead(nominatorSeat)) {
+          showAlert("已死亡玩家不能发起提名，请重新选择。");
+          setNominator(null);
+          setNominee(null);
+          return;
+        }
+        if (!nomineeSeat) {
+          showAlert("未找到被提名者，请重新选择。");
           setNominator(null);
           setNominee(null);
           return;
@@ -478,10 +489,6 @@ export const GameStage = () => {
   const handleDuskSeatClick = useCallback(
     (seatId: number) => {
       const clickedSeat = seats.find((s) => s.id === seatId);
-      if (isSeatDead(clickedSeat)) {
-        showAlert(`${seatId + 1}号玩家已死亡，不能发起或接受提名。`);
-        return;
-      }
       if (pendingVoteFor !== null) {
         showAlert("请先完成当前的投票流程。");
         return;
@@ -510,6 +517,11 @@ export const GameStage = () => {
               handlePerformNomination(STORYTELLER_NOMINATOR_ID, seatId);
             },
           });
+          return;
+        }
+        // M-02：死亡玩家不能作为提名者；但允许在已选定提名者后被选为被提名者（见下方步骤 3）
+        if (isSeatDead(clickedSeat)) {
+          showAlert(`${seatId + 1}号玩家已死亡，不能发起提名。`);
           return;
         }
         if (hasPlayerNominated(seatId)) {
@@ -608,6 +620,7 @@ export const GameStage = () => {
       nightCount,
       deadThisNight,
       isGoodAlignment,
+      currentRoleId: nightInfo?.effectiveRole?.id ?? null,
     });
     const merged: string[] = [];
     const seen = new Set<string>();
@@ -1576,11 +1589,11 @@ export const GameStage = () => {
                       };
                     }
 
-                    // 间谍环节：显示"展开对局记录"，点击后弹窗关闭时自动推进
+                    // 间谍环节：显示"👁️ 展示间谍魔典"，点击后弹窗关闭时自动推进
                     const isSpyTurn = nightInfo?.effectiveRole?.id === "spy";
                     if (isSpyTurn && !controller.currentModal) {
                       return {
-                        label: "展开对局记录",
+                        label: "👁️ 展示间谍魔典",
                         onClick: handleConfirmAction,
                         disabled: isConfirmDisabled,
                         variant: "primary" as const,
@@ -1657,10 +1670,7 @@ export const GameStage = () => {
                       const seatedCount = seats.filter(
                         (s: any) => !!s.role
                       ).length;
-                      const hasDemon = seats.some(
-                        (s: any) =>
-                          s.role?.type === "demon" || s.role?.id === "legion"
-                      );
+                      const hasDemon = hasOpeningDemonOrAtheist(seats);
                       return {
                         label:
                           seatedCount < 5
@@ -1864,6 +1874,7 @@ export function GameStageWithModals() {
       nightInfo={nightInfo}
       seats={seats}
       selectedTargets={selectedActionTargets}
+      scriptRoleIds={(controller as any).selectedScript?.roleIds ?? []}
     >
       <GameStage />
       <GameModals />
@@ -1924,12 +1935,7 @@ export function GameStageWithModals() {
           }
         />
       )}
-      {/* 全局防窥遮罩组件 */}
-      <GlobalPrivacyShield
-        isActive={isPrivacyShieldActive}
-        onDismiss={() => setIsPrivacyShieldActive(false)}
-        isNightPhase={isNightPhase}
-      />
+      {/* 全局防窥遮罩由最外层 GameStage 统一挂载，此处不再重复渲染（避免双遮罩 / 双 Portal） */}
     </StorytellerTuningProvider>
   );
 }

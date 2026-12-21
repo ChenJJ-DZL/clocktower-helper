@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { isVortoxWorldActive } from "../../../utils/vortoxWorld";
 import type { GamePhase, Seat } from "../../../../app/data";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { getRoleDefinition } from "../../../roles";
@@ -379,12 +380,7 @@ export const GameConsole = React.memo(function GameConsole({
         </div>
 
         {/* 🌀 涡流全局假信息提醒 */}
-        {seats.some(
-          (s) =>
-            !s.isDead &&
-            (s.role?.id === "vortox" ||
-              (s.isDemonSuccessor && s.role?.id === "vortox"))
-        ) && (
+        {isVortoxWorldActive(seats as any) && (
           <div className="rounded-xl border border-rose-500/60 bg-rose-950/40 p-3 shadow-lg flex items-center gap-2 text-rose-200 text-xs font-bold">
             <span className="text-base">🌀</span>
             <span>【涡流全局扭曲中】：所有存活镇民获取的信息必须为假！</span>

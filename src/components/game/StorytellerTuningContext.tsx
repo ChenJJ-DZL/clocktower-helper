@@ -34,6 +34,8 @@ import {
   isSeatEvil,
   isSeatTownsfolkOrOutsider,
 } from "../../utils/seatAlignment";
+import { getScriptRolesForType } from "../../utils/scriptRolePool";
+import { isVortoxWorldActive } from "../../utils/vortoxWorld";
 
 export interface StorytellerTuningState {
   showOverride: boolean;
@@ -112,6 +114,8 @@ export interface StorytellerTuningProviderProps {
   nightInfo: NightInfoResult | null | undefined;
   seats: Seat[];
   selectedTargets?: number[];
+  /** P1-1：当前剧本角色 id 集合（微调下拉只允许剧本内角色） */
+  scriptRoleIds?: string[];
   children: ReactNode;
 }
 
@@ -119,6 +123,7 @@ export function StorytellerTuningProvider({
   nightInfo,
   seats,
   selectedTargets = [],
+  scriptRoleIds,
   children,
 }: StorytellerTuningProviderProps) {
   const [state, setState] = useState<StorytellerTuningState>(INITIAL);
@@ -163,25 +168,21 @@ export function StorytellerTuningProvider({
   ]);
 
   const vortoxActive = useMemo(() => {
-    return seats.some(
-      (s) =>
-        s.role?.id === "vortox" &&
-        !s.isDead &&
-        (isBaristaCleared(s) || !isSeatDisabled(s, seats))
-    );
+    // P1-3：统一走 SST（isVortoxWorldActive 已含存活判定，且不认伪装涡流）
+    return isVortoxWorldActive(seats as any);
   }, [seats]);
 
   const allTownsfolkRoles = useMemo(
-    () => roles.filter((r) => r.type === "townsfolk"),
-    []
+    () => getScriptRolesForType(scriptRoleIds, "townsfolk") as typeof roles,
+    [scriptRoleIds]
   );
   const allOutsiderRoles = useMemo(
-    () => roles.filter((r) => r.type === "outsider"),
-    []
+    () => getScriptRolesForType(scriptRoleIds, "outsider") as typeof roles,
+    [scriptRoleIds]
   );
   const allMinionRoles = useMemo(
-    () => roles.filter((r) => r.type === "minion"),
-    []
+    () => getScriptRolesForType(scriptRoleIds, "minion") as typeof roles,
+    [scriptRoleIds]
   );
 
   // ─── 自动推荐计算（洗衣妇 / 图书管理员 / 调查员 / 厨师 / 赏金猎人）─────────

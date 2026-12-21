@@ -17,21 +17,24 @@ import {
   executeDayAbilityViaNewEngine,
   getNewEngineDayAbility,
 } from "../utils/dayAbilityBridge";
-import { isStorytellerNominatorId } from "../utils/fabledLock";
+import {
+  FABLED_SEAT_ID,
+  isStorytellerNominatorId,
+} from "../utils/fabledLock";
 import { computeIsPoisoned, isBaristaCleared } from "../utils/gameRules";
-import { isSeatDisabled } from "../utils/seatDisabled";
 import { showAlert } from "../utils/nativeDialogShim";
 import {
   checkNominationPair,
   revokeNominationOnVoteCancelled,
 } from "../utils/nominationEligibility";
+import { executePlagueDoctorMinionAbility } from "../utils/plagueDoctorMinion";
 import {
   isSeatDemon,
   isSeatMinion,
   isSeatTraveler,
 } from "../utils/seatAlignment";
-import { executePlagueDoctorMinionAbility } from "../utils/plagueDoctorMinion";
 import { isSeatDead } from "../utils/seatAlive";
+import { isSeatDisabled } from "../utils/seatDisabled";
 import { hasTravelerRole } from "../utils/travelerHooks";
 
 /**
@@ -132,6 +135,9 @@ export interface DayActionsDeps {
   victoryRef?: React.MutableRefObject<{ winner: string; reason: string } | null>;
   /** 终局时冻结复盘快照（GameContext 写入；不能经 logicDispatch，终局后会被守卫忽略） */
   setVictorySnapshot?: (snapshot: Seat[]) => void;
+  /** 👁️ P1-5 恐惧之灵：记录提名关系与取消提名回调，用于精确识别是否由恐惧之灵本人提名 */
+  onNominationRecorded?: (nomineeId: number, nominatorId: number) => void;
+  onNominationCancelled?: (nomineeId?: number | null) => void;
 }
 
 /**
@@ -189,6 +195,8 @@ export function useDayActions(deps: DayActionsDeps) {
     dispatch,
     victoryRef,
     setVictorySnapshot,
+    onNominationRecorded,
+    onNominationCancelled,
   } = deps;
 
   const executeNomination = useCallback(
@@ -231,10 +239,72 @@ export function useDayActions(deps: DayActionsDeps) {
         return false;
       }
 
-      // 🎯 官方规则：只能提名存活玩家，已死亡的玩家不能被提名
+      // 🛐 P1-5 无神论者：可提名「说书人」（FABLED_SEAT_ID = 77，虚拟座位，不在 seats）
+      if (id === FABLED_SEAT_ID) {
+        if (!seats.some((s) => s.role?.id === "atheist")) {
+          addLog("🛐 只有无神论者在场时才能提名说书人");
+          return false;
+        }
+        const nominatorsSet0 =
+          nominationRecords?.nominators instanceof Set
+            ? nominationRecords.nominators
+            : new Set(
+                Array.isArray(nominationRecords?.nominators)
+                  ? nominationRecords.nominators
+                  : []
+              );
+        const nomineesSet0 =
+          nominationRecords?.nominees instanceof Set
+            ? nominationRecords.nominees
+            : new Set(
+                Array.isArray(nominationRecords?.nominees)
+                  ? nominationRecords.nominees
+                  : []
+              );
+        const pairCheck0 = checkNominationPair(
+          { nominators: nominatorsSet0, nominees: nomineesSet0 },
+          sourceId,
+          id
+        );
+        if (!pairCheck0.ok) {
+          addLog(pairCheck0.reason!);
+          return false;
+        }
+        saveHistory();
+        setNominationMap((prev) => ({ ...(prev || {}), [id]: sourceId }));
+      onNominationRecorded?.(id, sourceId);
+        setNominationRecords(
+          (prev: { nominators: Set<number>; nominees: Set<number> }) => ({
+            nominators: new Set(
+              prev?.nominators instanceof Set
+                ? prev.nominators
+                : Array.isArray(prev?.nominators)
+                  ? prev.nominators
+                  : []
+            ).add(sourceId),
+            nominees: new Set(
+              prev?.nominees instanceof Set
+                ? prev.nominees
+                : Array.isArray(prev?.nominees)
+                  ? prev.nominees
+                  : []
+            ).add(id),
+          })
+        );
+        addLog(`🛐 ${sourceId + 1}号提名了【说书人（${FABLED_SEAT_ID}号位）】`);
+        setVoteInputValue("");
+        setShowVoteErrorToast(false);
+        if (options?.openVoteModal !== false) {
+          setCurrentModal({ type: "VOTE_INPUT", data: { voterId: id } });
+        }
+        return { success: true, virginHandled: false };
+      }
+
+      // 🎯 官方规则（M-02）：已死亡玩家可以被提名（假死僵怖必须可被再次提名处决），
+      //   仅禁止死亡玩家发起提名（上方已拦）。
       const nomineeSeat = seats.find((s) => s.id === id);
-      if (!nomineeSeat || isSeatDead(nomineeSeat)) {
-        addLog(`${id + 1}号玩家已死亡，不能被提名`);
+      if (!nomineeSeat) {
+        addLog(`未找到 ${id + 1}号玩家，无法提名`);
         return false;
       }
 
@@ -318,6 +388,7 @@ export function useDayActions(deps: DayActionsDeps) {
       //    同一黄昏内可能已存在他人提名的条目；覆盖会让先前条目的 UI 高亮消失。
       //    （对"每人每黄昏各限 1 次"无直接影响——那条由 nominationRecords 保证。）
       setNominationMap((prev) => ({ ...(prev || {}), [id]: sourceId }));
+      onNominationRecorded?.(id, sourceId);
 
       // 爪牙提名判定（城镇公告员）：
       // 陌客默认注册为邪恶爪牙（造成干扰），间谍默认注册为善良（不主动算爪牙）
@@ -631,6 +702,7 @@ export function useDayActions(deps: DayActionsDeps) {
       markAbilityUsed,
       checkGameOver,
       saveHistory,
+      onNominationRecorded,
     ]
   );
 
@@ -656,6 +728,7 @@ export function useDayActions(deps: DayActionsDeps) {
         }
         return next;
       });
+      onNominationCancelled?.(nomineeId ?? null);
       const nominatorText =
         nominatorId !== undefined && nominatorId !== null
           ? `${nominatorId + 1}号`
@@ -670,7 +743,7 @@ export function useDayActions(deps: DayActionsDeps) {
           : "";
       addLog(`ℹ️ 取消了提名${pairText}，已恢复提名与被提名资格`);
     },
-    [setNominationRecords, setNominationMap, addLog]
+    [setNominationRecords, setNominationMap, addLog, onNominationCancelled]
   );
 
   const handleVirginGuideConfirm = useCallback(() => {

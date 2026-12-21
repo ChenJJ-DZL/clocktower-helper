@@ -83,6 +83,7 @@ export type WinReasonCode =
   | "LEVIATHAN_EXECUTIONS"
   | "LEVIATHAN_DAY5"
   | "FEARMONGER_TARGET_EXECUTED"
+  | "FEARMONGER_EVIL_TARGET_EXECUTED"
   | "ATHEIST_STORYTELLER_EXECUTED"
   | "GRANDMOTHER_GRANDCHILD_EXECUTED"
   | "CULT_LEADER_GOOD_WIN"
@@ -201,7 +202,12 @@ export const WIN_REASON_META = {
   },
   FEARMONGER_TARGET_EXECUTED: {
     side: "Evil",
-    rule: "恐惧之灵：其选定的目标被处决时邪恶获胜。",
+    rule: "恐惧之灵：其选定并提名的善良玩家被处决时，目标阵营（善良）落败 ⇒ 邪恶获胜。",
+    requiredEvidence: ["executedSeatId", "fearmongerTargetId"],
+  },
+  FEARMONGER_EVIL_TARGET_EXECUTED: {
+    side: "Good",
+    rule: "恐惧之灵：其选定并提名的邪恶玩家被处决时，目标阵营（邪恶）落败 ⇒ 善良获胜。",
     requiredEvidence: ["executedSeatId", "fearmongerTargetId"],
   },
   ATHEIST_STORYTELLER_EXECUTED: {

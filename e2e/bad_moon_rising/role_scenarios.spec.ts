@@ -413,14 +413,15 @@ test.describe("黯月初升 · G1b 祖母 / 侍臣 / 造谣者", () => {
       .toBe(true);
     expect.soft(courtierSeat, "侍臣应在场").toBeGreaterThanOrEqual(0);
 
-    // 造谣者：「每个白天可以发表声明，若为真当晚一名玩家死亡」——白天没声明 ⇒ 夜间应判「声明错误」
+    // 造谣者（2026-12 新口径）：白天没填声明 ⇒ 夜间**自由跳过放行**，绝不唤醒/卡夜序；
+    //   有声明时才会在第 2 夜按夜序 73 由说书人裁定真假（另见 whispering_secrets G10）。
     expect((await driveDusk(page, {})).status, "第 1 昼应能直接入夜").toBe("night");
     const n2 = await driveNight(page, []);
-    const gStep = resultStep(n2, "gossip", /声明/);
-    expect(gStep, "造谣者第 2 夜必须被唤醒结算").toBeTruthy();
+    expect.soft(n2.status, "造谣者未声明时不应卡住第 2 夜").toBe("day");
+    const gSteps = stepsOf(n2, "gossip");
     expect
-      .soft(gStep!.dialog, "白天没有声明 ⇒ 夜间必须判「声明错误」且不产生死亡")
-      .toContain("声明错误");
+      .soft(gSteps.length, "白天无造谣声明 ⇒ 夜间应自由跳过，不得弹造谣结算窗")
+      .toBe(0);
     expect.soft(gossipSeat, "造谣者应在场").toBeGreaterThanOrEqual(0);
   });
 });

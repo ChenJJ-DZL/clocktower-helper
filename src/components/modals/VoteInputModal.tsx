@@ -6,6 +6,8 @@ import { isSeatDisabled } from "../../utils/seatDisabled";
 import { displayPlayerName, formatSeatLabel } from "../../utils/seatLabel";
 import { isVoteInvalidSeat, pruneInvalidVoters } from "../../utils/voteEligibility";
 import { computeVoteGrid } from "../../utils/voteGrid";
+import { shouldZeroLegionVote } from "../../utils/legionVoteRule";
+import { FABLED_SEAT_ID } from "../../utils/fabledLock";
 import {
   isTravelerSlotId,
   listAliveTravelerSlots,
@@ -82,6 +84,8 @@ export function VoteInputModalContent(props: {
    */
   voudonActive?: boolean;
   voudonSlotId?: number | null;
+  /** 旅行者阵营映射（军团全邪恶票判定需要） */
+  travelerAlignments?: { [slot: number]: "good" | "evil" };
   registerVotes?: (seatIds: number[]) => void;
   submitVotes: (count: number, voters?: number[]) => void;
   setCurrentModal: (modal: any) => void;
@@ -109,10 +113,13 @@ export function VoteInputModalContent(props: {
     const roleType = (s.role as any)?.type;
     return !s.isDead && roleType !== "traveler";
   });
-  // 门槛：常规 = 存活核心半数向上取整；巫毒师在场 ⇒ 官方「忽略过半要求」= 1
+  // M-16：过半门槛计入存活的在场旅行者（官方：旅行者也举手计票）；
+  // 仅「邪恶 2 人终局阈值」才排除旅行者（那在 gameLogic，与此处无关）。
+  const aliveVoterCount = aliveCore.length + travelerSlots.length;
+  // 门槛：常规 = 存活可投票人数半数向上取整；巫毒师在场 ⇒ 官方「忽略过半要求」= 1
   const threshold = voudonThreshold(
     voudonActive,
-    Math.max(1, Math.ceil(aliveCore.length / 2))
+    Math.max(1, Math.ceil(aliveVoterCount / 2))
   );
 
   const toggleVoter = (id: number) => {
@@ -168,12 +175,14 @@ export function VoteInputModalContent(props: {
   const excludedButlers = butlerInfos.filter((b) => !b.masterVoting);
 
   // 军团规则：若场上有军团在场，且所有投票者均为邪恶玩家（无善良玩家举手），则该项提名的投票计为 0 票，处决无效
-  const hasLegionInPlay = seats.some((s) => s.role?.id === "legion");
-  const votingSeats = seats.filter((s) => effectiveVoters.includes(s.id));
-  const isAllEvilLegionVoters =
-    hasLegionInPlay &&
-    votingSeats.length > 0 &&
-    votingSeats.every((s) => isPlayerEvil(s));
+  // M-03：军团全邪恶票判定与后端共用同一纯函数（含旅行者负数插槽）
+  const isAllEvilLegionVoters = shouldZeroLegionVote(
+    seats as any,
+    effectiveVoters,
+    (s: any) => isPlayerEvil(s),
+    travelers,
+    props.travelerAlignments ?? null
+  );
 
   const displayVoteCount = isAllEvilLegionVoters ? 0 : effectiveCount;
   const isReachThreshold = displayVoteCount >= threshold;
@@ -232,9 +241,11 @@ export function VoteInputModalContent(props: {
         <div className="shrink-0 mb-1 text-center">
           <div className="text-4xl font-black text-amber-300">
             当前被提名者：
-            {candidate
-              ? formatSeatLabel(candidate.id, candidate.playerName)
-              : "未知"}
+            {props.voterId === FABLED_SEAT_ID
+              ? "说书人（77号位）"
+              : candidate
+                ? formatSeatLabel(candidate.id, candidate.playerName)
+                : "未知"}
           </div>
           <div className="text-lg text-gray-400 mt-1.5">
             请勾选本轮举手表决的玩家（存活玩家可自由举手，死亡玩家消耗 1

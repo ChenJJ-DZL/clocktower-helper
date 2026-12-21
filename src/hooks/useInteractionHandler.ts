@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import type { Seat } from "../../app/data";
 import { roles } from "../../app/data";
 import { gameActions, useGameContext } from "../contexts/GameContext";
+import { showConfirm } from "../utils/nativeDialogShim";
 import type { NightInfoResult } from "../types/game";
 import { canOpenDamselGuess } from "../utils/damselRule";
 import { canOpenShamanConvert } from "../utils/shamanRule";
@@ -194,26 +195,36 @@ export function useInteractionHandler(deps: {
       if (gamePhase === "setup" || gamePhase === "scriptSelection") {
         const targetSeat = seats.find((s) => s.id === id);
 
-        // 如果座位上已经有角色，直接取消落座并将座位空出来
+        // 如果座位上已经有角色：二次确认后才取消落座（P2 M-07：防误触直接清空）
         if (targetSeat?.role) {
           const removedRoleName = targetSeat.role.name;
-          dispatch(
-            gameActions.updateSeat(id, {
-              role: null,
-              displayRole: null,
-              charadeRole: null,
-            })
-          );
-          dispatch(gameActions.setSelectedRole(null));
-          if (gamePhase === "setup") {
-            dispatch(
-              gameActions.addLog({
-                day: 0,
-                phase: "setup",
-                message: `取消落座：${id + 1}号 - ${removedRoleName}`,
-              })
-            );
-          }
+          const seatId = id;
+          const seatNo = id + 1;
+          showConfirm({
+            title: "⚠️ 取消该座位的角色？",
+            message: `${seatNo}号当前是【${removedRoleName}】。\n确定要清空该座位并重新选择角色吗？`,
+            confirmLabel: "清空座位",
+            cancelLabel: "保留",
+            onConfirm: () => {
+              dispatch(
+                gameActions.updateSeat(seatId, {
+                  role: null,
+                  displayRole: null,
+                  charadeRole: null,
+                })
+              );
+              dispatch(gameActions.setSelectedRole(null));
+              if (gamePhase === "setup") {
+                dispatch(
+                  gameActions.addLog({
+                    day: 0,
+                    phase: "setup",
+                    message: `取消落座：${seatNo}号 - ${removedRoleName}`,
+                  })
+                );
+              }
+            },
+          });
           return;
         }
 

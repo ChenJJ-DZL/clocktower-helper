@@ -176,6 +176,8 @@ describe("镜像双子 (Evil Twin) 说书人自定义指定与同步切换测试
     expect(snap1.winner).toBeNull();
 
     // 处决 2号（洗衣妇，被指定的对立双子）：邪恶阵营直接获胜
+    // P1-4：判胜要求被处决双子**真的死亡**（isDead=true）
+    seats[2].isDead = true;
     const snap2 = processGameEvent(seats, "dusk", {
       type: "CHECK_GAME_OVER",
       executedId: 2,

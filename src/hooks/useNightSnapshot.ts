@@ -34,6 +34,7 @@ export function useNightSnapshot(
   lastDuskExecution: number | null,
   isEvilWithJudgment: (s: Seat) => boolean,
   poppyGrowerDead: boolean,
+  poppyGrowerRecognized: boolean,
   spyDisguiseMode: "off" | "default" | "on",
   spyDisguiseProbability: number,
   deadThisNight: number[],
@@ -127,7 +128,8 @@ export function useNightSnapshot(
           todayExecutedId,
           hasUsedAbility,
           votedThisRound,
-          outsiderDiedToday
+          outsiderDiedToday,
+          poppyGrowerRecognized
         );
         setActiveNightStep(nextStepInfo);
         return nextStepInfo;
@@ -144,6 +146,7 @@ export function useNightSnapshot(
       nightCount,
       isEvilWithJudgment,
       poppyGrowerDead,
+      poppyGrowerRecognized,
       spyDisguiseMode,
       spyDisguiseProbability,
       deadThisNight,
@@ -209,7 +212,8 @@ export function useNightSnapshot(
           todayExecutedId,
           hasUsedAbility,
           votedThisRound,
-          outsiderDiedToday
+          outsiderDiedToday,
+          poppyGrowerRecognized
         );
         setActiveNightStep(nextStepInfo);
         return nextStepInfo;
@@ -226,6 +230,7 @@ export function useNightSnapshot(
       nightCount,
       isEvilWithJudgment,
       poppyGrowerDead,
+      poppyGrowerRecognized,
       spyDisguiseMode,
       spyDisguiseProbability,
       deadThisNight,

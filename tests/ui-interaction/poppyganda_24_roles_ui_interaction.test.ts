@@ -893,7 +893,7 @@ describe("《罂粟花开》(Poppyganda) 24 角色 UI 交互与状态机联动�
       legionActive: true,
       noExecutionToday: true,
     });
-    expect(gameEnd.isGameOver).toBe(true);
-    expect(gameEnd.winner).toBe("Evil");
+    // M-15：4 人存活（3 军团 + 1 善良）不再因「善良仅剩 1 人」提前判负
+    expect(gameEnd.isGameOver).toBe(false);
   });
 });

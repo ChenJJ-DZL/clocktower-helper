@@ -10,6 +10,8 @@
  * （hook 内部，无法单测）。抽出来后既可单测，也便于 UI 层复用同一判据。
  */
 
+import { isTravelerEvil, travelerIndexOfSlotId } from "./travelerHooks";
+
 /** 最小座位形状（避免与 app/data 的 Seat 强耦合，便于测试构造） */
 export interface LegionVoteSeat {
   id: number;
@@ -35,17 +37,41 @@ export interface LegionVoteSeat {
  * @param effectiveVoters 本次提名的**有效**投票者座位 id（已剔除幽灵票用尽/管家等无效票）
  * @param isEvil         判定阵营的函数（由调用方注入，避免本模块依赖 gameLogic）
  */
+export type LegionTravelerAlignments = { [slot: number]: "good" | "evil" };
+
+/**
+ * 单个投票者（座位 id 或负数旅行者插槽 id）在军团规则下是否算「邪恶票」。
+ * M-03：旅行者不占 seats，必须按负数插槽 id 查 travelers + travelerAlignments。
+ */
+export function isLegionVoterEvil<S extends LegionVoteSeat>(
+  seats: readonly S[],
+  voterId: number,
+  isEvil: (seat: S) => boolean,
+  travelers?: readonly (any | null)[] | null,
+  travelerAlignments?: LegionTravelerAlignments | null
+): boolean {
+  const travelerIndex = travelerIndexOfSlotId(voterId);
+  if (travelerIndex !== null) {
+    const role = Array.isArray(travelers) ? travelers[travelerIndex] : null;
+    if (!role) return false;
+    return isTravelerEvil(travelerAlignments ?? {}, travelerIndex);
+  }
+  const s = seats.find((seat) => seat.id === voterId);
+  return s ? isEvil(s) : false;
+}
+
 export function shouldZeroLegionVote<S extends LegionVoteSeat>(
   seats: readonly S[],
   effectiveVoters: readonly number[],
-  isEvil: (seat: S) => boolean
+  isEvil: (seat: S) => boolean,
+  travelers?: readonly (any | null)[] | null,
+  travelerAlignments?: LegionTravelerAlignments | null
 ): boolean {
   const hasLegionInPlay = seats.some((s) => s.role?.id === "legion");
   if (!hasLegionInPlay) return false;
   if (effectiveVoters.length === 0) return false;
 
-  return effectiveVoters.every((id) => {
-    const s = seats.find((seat) => seat.id === id);
-    return s ? isEvil(s) : false;
-  });
+  return effectiveVoters.every((id) =>
+    isLegionVoterEvil(seats, id, isEvil, travelers, travelerAlignments)
+  );
 }

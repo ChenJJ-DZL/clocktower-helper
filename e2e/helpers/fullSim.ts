@@ -580,8 +580,8 @@ export async function advanceNightRandom(
       if (gameEnded()) return { status: "gameover", journal, queue };
       if (isDay() && !dlg) return { status: "day", journal, queue };
       const sig = `${dlg ? norm(dlg).slice(0, 60) : ""}||${
-        btnsIn(document).find((b) => /下一步|天亮了|展开对局记录/.test(norm(b)))
-          ? norm(btnsIn(document).find((b) => /下一步|天亮了|展开对局记录/.test(norm(b))))
+        btnsIn(document).find((b) => /下一步|天亮了|展开对局记录|展示间谍魔典/.test(norm(b)))
+          ? norm(btnsIn(document).find((b) => /下一步|天亮了|展开对局记录|展示间谍魔典/.test(norm(b))))
           : ""
       }`;
       if (sig === lastSig) {
@@ -752,7 +752,7 @@ export async function advanceNightRandom(
        *   这不是产品缺陷 —— 按钮就在页面上（stuck.buttons 里可见），是驱动器覆盖不足。
        */
       const next = btnsIn(document).find(
-        (b) => /确认&下一步|下一步|天亮了|展开对局记录/.test(norm(b)) && !b.disabled
+        (b) => /确认&下一步|下一步|天亮了|展开对局记录|展示间谍魔典/.test(norm(b)) && !b.disabled
       );
       if (next) {
         /**
@@ -1138,10 +1138,34 @@ export async function driveDuskRandom(
     // ── 2：随机提名（1~2 次）──
     const rounds = 1 + Math.floor(rand() * 2);
     for (let r = 0; r < rounds; r++) {
+      const seatBtnsAll = allBtns().filter(
+        (b) => /^[1-9]\d*$/.test(norm(b)) && !b.disabled && b.offsetParent
+      );
+      /**
+       * 🔴 优先在存活座位中提名（官方允许提名已死玩家，但随机整局驱动若反复选到
+       *   已死座位 ⇒ 处决已死玩家不产生新死亡，双子局等需要真死人的局会 12 昼夜不终局
+       *   （X05 seed=94012 实测：反复处决已死的 1/2 号，善良双子始终没被处决）。
+       *   仅当存活按钮不足 2 个时回退全体；已死玩家仍可通过“被选为被提名者”被合法处决）。
+       */
+      let aliveIds: Set<number> | null = null;
+      try {
+        const raw = window.localStorage.getItem("clocktower_current_snapshot");
+        if (raw) {
+          const snap = JSON.parse(raw);
+          aliveIds = new Set<number>(
+            (snap?.seats ?? [])
+              .filter((x: any) => x.isDead !== true)
+              .map((x: any) => Number(x.id))
+          );
+        }
+      } catch {
+        aliveIds = null;
+      }
+      const seatBtnsAlive = aliveIds
+        ? seatBtnsAll.filter((b) => aliveIds!.has(Number(norm(b)) - 1))
+        : [];
       const seatBtns = shuffled(
-        allBtns().filter(
-          (b) => /^[1-9]\d*$/.test(norm(b)) && !b.disabled && b.offsetParent
-        )
+        seatBtnsAlive.length >= 2 ? seatBtnsAlive : seatBtnsAll
       );
       if (seatBtns.length < 2) break;
       // 提名者 + 被提名者（随机两个不同座位）
@@ -1315,7 +1339,14 @@ export function verifyDuskSemantics(
     SAVE_RE.test(executed.resultText ?? "") ||
     SAVE_ROLE_IDS.has(probedRoleId) ||
     savedByDevilsAdvocate;
-  if (newlyDead.length === 0 && !savedByRule) {
+  /**
+   * 官方允许「被处决者本来就已死亡」（M-02：死亡玩家可以被提名、也可以被处决，
+   * 只是不会再死一次）⇒ 处决前后死亡集合不变是合法的，I14 必须豁免。
+   * 注意坐标准确性：before/nominatedSeatId 都是 0 基，executedSeatId 已由 1 基换算为 0 基。
+   */
+  const executedSeatWasAlreadyDead =
+    executedSeatId >= 0 && beforeSet.has(executedSeatId);
+  if (newlyDead.length === 0 && !savedByRule && !executedSeatWasAlreadyDead) {
     out.push({
       invariant: "I14-execute",
       step: "dusk-semantic",
@@ -1465,6 +1496,14 @@ export function verifyNightSemantics(
    * 活人若跑到队列外，下面仍然照常报 I13。
    */
   const diedTonight = deadSeatsFromNightReport(journal);
+  // 🌙 补充：若本夜终局导致未产出「昨晚死亡」报告，则从各步骤 after 目标态补记
+  //    当夜死亡座位（如 X05/矩阵中月之子被珀杀死后立刻触发死亡诅咒，合法不在初始队列）。
+  for (const j of journal) {
+    const after = (j as any).after;
+    if (after && after.isDead === true && Array.isArray(j.targets)) {
+      for (const t of j.targets) diedTonight.add(t);
+    }
+  }
   // 队列为空（面板与执行侧都没读到）⇒ 无判据，不能把全部座位判成队列外
   for (const seat of qSeatSet.size > 0 ? seatSeq : []) {
     if (diedTonight.has(seat)) continue;

@@ -8,14 +8,14 @@ import { gameActions } from "../contexts/GameContext";
 import { LEGION_MUTUAL_RECOGNITION_ID } from "../roles/demon/demonFirstNightHelper";
 import type { NightInfoResult } from "../types/game";
 import type { ModalType } from "../types/modal";
-import { appendExecutedDeathTriggeredToQueue } from "../utils/dynamicQueueGenerator";
 import { applyHereticVictoryFlip } from "../utils/actorVictory";
+import { appendExecutedDeathTriggeredToQueue } from "../utils/dynamicQueueGenerator";
 import { resolveEvilTwinPair } from "../utils/evilTwinHelper";
+import { FABLED_SEAT_ID } from "../utils/fabledLock";
 import {
   hasTeaLadyProtection,
   isBaristaCleared,
 } from "../utils/gameRules";
-import { isSeatDisabled } from "../utils/seatDisabled";
 import { shouldZeroLegionVote } from "../utils/legionVoteRule";
 import { resolveMastermindExtraDay } from "../utils/mastermindRule";
 import {
@@ -26,9 +26,11 @@ import { showAlert } from "../utils/nativeDialogShim";
 import { markVoteSettled } from "../utils/nominationEligibility";
 import { checkPacifistSave } from "../utils/pacifistRule";
 import { isSeatDemon, isSeatTownsfolkOrOutsider } from "../utils/seatAlignment";
+import { isSeatDisabled } from "../utils/seatDisabled";
 import {
   formatVoterLabel,
   hasTravelerRole,
+  listAliveTravelerSlots,
   travelerExecutedId,
   travelerScapegoatCanSubstitute,
   travelerSlotId,
@@ -120,6 +122,8 @@ export interface ExecutionHandlersDeps {
   setMastermindFinalDay: (
     v: { active: boolean; triggeredAtNight?: number } | null
   ) => void;
+  /** 🛐 P1-5 无神论者：说书人被处决标记 */
+  setStorytellerExecuted?: (v: boolean) => void;
   setVoteInputValue: (val: string) => void;
   setShowVoteErrorToast: (val: boolean) => void;
   // 🔧 女巫诅咒桥接（可选）：透传给 handleNightAction → executeViaNewEngine，
@@ -232,6 +236,7 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     setNominationMap,
     setWinReason,
     setMastermindFinalDay,
+    setStorytellerExecuted,
     setVoteInputValue,
     setShowVoteErrorToast,
     setWitchCursedId,
@@ -289,6 +294,24 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       let seatsSnapshot = seats;
       const t = seatsSnapshot.find((s) => s.id === id);
       if (!t || !t.role) return;
+
+      /**
+       * 💀 M-02 配套：官方允许「提名并处决已死亡玩家」，但已死玩家不会再次死亡，
+       *   也绝不消耗弄臣首次免死 / 魔鬼代言人处决保护等「将被处决」能力。
+       *   ⚠️ 此前落入下方 legacy 分支时会调用 `killPlayer(id, {source:"execution"})`，
+       *   而 `canFoolSurvive(..., {ignoreAlive:true})` 会把已死弄臣写回 `isDead:false`
+       *   ⇒ 「处决死弄臣反而复活」（X05 seed=94035 实测 I2-resurrect）。
+       *   这里只登记“今日已处决”并走正常结果弹窗，不调 killPlayer / 能力保护链。
+       */
+      if (t.isDead === true) {
+        dispatch({ type: "EXECUTE_PLAYER", targetId: id });
+        setTodayExecutedId(id);
+        setHasExecutedThisDay?.(true);
+        addLog(
+          `⚖️ ${id + 1}号已死亡，本次处决不会使其再次死亡（无事发生）`
+        );
+        return false;
+      }
 
       // --- Modular onExecution Support ---
       const execResult = handleExecution({
@@ -814,8 +837,12 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         // 军团规则：若场上有军团在场，且所有投票者均为邪恶玩家（无善良玩家投票），则本次提名的表决记为 0 票，处决无效
         // （判据已抽为纯函数 `shouldZeroLegionVote`，可单测；见 src/utils/legionVoteRule.ts）
         if (
-          shouldZeroLegionVote(seats as any, effectiveVoters, (s) =>
-            isPlayerEvil(s as any)
+          shouldZeroLegionVote(
+            seats as any,
+            effectiveVoters,
+            (s) => isPlayerEvil(s as any),
+            travelers,
+            travelerAlignments ?? null
           )
         ) {
           addLog(
@@ -872,12 +899,44 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       const aliveCoreSeats = seats.filter(
         (s) => !s.isDead && s.role && s.role.type !== "traveler"
       );
-      const aliveCount = aliveCoreSeats.length;
+      // M-16：过半门槛计入存活旅行者（仅邪恶 2 人终局阈值才排除）
+      const aliveCount =
+        aliveCoreSeats.length + listAliveTravelerSlots(travelers ?? []).length;
       // 🧙 巫毒师：官方「忽略票数需要过半的要求」⇒ 门槛降为 1
       const threshold = voudonThreshold(
         voudonHere,
         Math.max(1, Math.ceil(aliveCount / 2))
       );
+
+      // 🛐 P1-5 无神论者：提名「说书人（77 号位）」的投票结算
+      if (voterId === FABLED_SEAT_ID) {
+        if (!voudonSkipsGhostVote(voudonHere) && voters?.length) {
+          setSeats((prev) =>
+            prev.map((s) =>
+              voters.includes(s.id) && s.isDead && s.hasGhostVote !== false
+                ? { ...s, hasGhostVote: false }
+                : s
+            )
+          );
+        }
+        if (voters) {
+          setVotedThisRound(voters);
+        }
+        setVoteInputValue("");
+        setShowVoteErrorToast(false);
+        setNominationMap({});
+        if (v < threshold) {
+          addLog(
+            `🛐 提名说书人未达门槛（${v}/${threshold} 票），说书人未被处决`
+          );
+          return;
+        }
+        setStorytellerExecuted?.(true);
+        addLog(`🛐 ${v} 名玩家投票处决说书人（门槛 ${threshold}）——说书人被处决！`);
+        setCurrentModal(null);
+        checkGameOver(seats, null, false);
+        return;
+      }
 
       setSeats((prev) =>
         prev.map((s) => {
@@ -1036,12 +1095,14 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     const aliveCoreSeats = seats.filter(
       (s) => !s.isDead && s.role && s.role.type !== "traveler"
     );
-    const aliveCount = aliveCoreSeats.length;
+    // M-16：过半门槛计入存活旅行者
+    const aliveCount =
+      aliveCoreSeats.length + listAliveTravelerSlots(travelers ?? []).length;
     // 正确规则：达到半数（≥50%）即可上处决台
     // 例如 6 人存活，Math.ceil(6/2) = 3，3 票即可
     const threshold = voudonThreshold(
       hasTravelerRole(travelers, "voudon"),
-      Math.ceil(aliveCount / 2)
+      Math.max(1, Math.ceil(aliveCount / 2))
     );
 
     const max = cands[0].voteCount || 0;
@@ -1730,7 +1791,9 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
     const aliveCoreSeats = seats.filter(
       (s) => !s.isDead && s.role && s.role.type !== "traveler"
     );
-    const aliveCount = aliveCoreSeats.length;
+    // M-16：过半门槛计入存活旅行者
+    const aliveCount =
+      aliveCoreSeats.length + listAliveTravelerSlots(travelers ?? []).length;
     const threshold = voudonThreshold(
       hasTravelerRole(travelers, "voudon"),
       Math.max(1, Math.ceil(aliveCount / 2))

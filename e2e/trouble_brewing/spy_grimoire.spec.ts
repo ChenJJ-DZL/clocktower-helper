@@ -50,7 +50,7 @@ test.describe("暗流涌动 · 间谍", () => {
           hasDialog: !!dlg,
           text,
           isGrimoire: /间谍椭圆魔典|魔典\(全知全景\)/.test(text),
-          hasGrimoireEntry: buttons.some((b) => !b.disabled && /展开对局记录/.test(norm(b))),
+          hasGrimoireEntry: buttons.some((b) => !b.disabled && /展示间谍魔典|展开对局记录/.test(norm(b))),
           needTargets: /请选择目标玩家/.test(text.replace(/\s+/g, "")),
         };
       });
@@ -85,7 +85,7 @@ test.describe("暗流涌动 · 间谍", () => {
         const norm = (el: any) => ((el?.textContent as string) || "").replace(/\s+/g, "");
         const all = Array.from(document.querySelectorAll("button")) as any[];
         const pick =
-          all.find((b) => !b.disabled && /我已查看完毕|展开对局记录/.test(norm(b))) ??
+          all.find((b) => !b.disabled && /我已查看完毕|展示间谍魔典|展开对局记录/.test(norm(b))) ??
           all.find(
             (b) =>
               !b.disabled &&

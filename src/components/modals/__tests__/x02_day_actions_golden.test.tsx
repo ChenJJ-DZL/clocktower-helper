@@ -387,7 +387,7 @@ describe("X02 · 白天行动弹窗 golden 基线（批 4）", () => {
     // ⑥ 确认 ⇒ 记日志 + 关闭弹窗
     fireEvent.click(findButton("确认"));
     expect(gameActionsMock.addLog).toHaveBeenCalledWith(
-      "2号(造谣者) 造谣：我是小恶魔（说书人裁定：为真，今晚额外死亡）"
+      "2号(造谣者) 记录声明：我是小恶魔（暂定：为真，夜间由说书人最终裁定）"
     );
     expect(gameActionsMock.setCurrentModal).toHaveBeenCalledWith(null);
 

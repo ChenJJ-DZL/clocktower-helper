@@ -13,6 +13,7 @@ import {
   STANDARD_COMPOSITIONS,
   shuffle,
 } from "../../utils/quickStartGenerator";
+import { useGameContext } from "../../contexts/GameContext";
 import { ModalWrapper } from "./ModalWrapper";
 
 export interface QuickStartModalProps {
@@ -37,14 +38,22 @@ export function QuickStartModal({
   selectedScript,
   onConfirm,
 }: QuickStartModalProps) {
-  // 可选人数范围 (默认 5 ~ 15 人)
+  const { state: gameState } = useGameContext();
+  // 可选人数范围：保持 5~15 全量可选（官方支持 5~15 人局；剧本的 min/max 只是推荐区间，
+  // 不能当硬门禁 —— E2E 终局矩阵对 9 剧本统一用 5 人，矩阵步对 9 剧本统一用 11 人）。
   const playerCounts = useMemo(
     () => [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     []
   );
 
-  // 当前选中的人数（默认 7 人，或剧本推荐中位数）
+  // 当前选中的人数（默认 7 人）
   const [selectedCount, setSelectedCount] = useState<number>(7);
+  useEffect(() => {
+    if (playerCounts.length === 0) return;
+    if (!playerCounts.includes(selectedCount)) {
+      setSelectedCount(playerCounts[Math.min(playerCounts.length - 1, 2)] ?? playerCounts[0]);
+    }
+  }, [playerCounts, selectedCount]);
 
   // 当前生成的阵容
   const [lineupData, setLineupData] = useState<{
@@ -71,11 +80,15 @@ export function QuickStartModal({
       const res = generateAndSortQuickStartLineup(
         selectedScript,
         allSystemRoles,
-        count
+        count,
+        {
+          godfatherAdjustment: gameState.godfatherAdjustment ?? 0,
+          balloonistAdjustment: gameState.balloonistAdjustment ?? 0,
+        }
       );
       setLineupData(res);
     },
-    [selectedScript]
+    [selectedScript, gameState.godfatherAdjustment, gameState.balloonistAdjustment]
   );
 
   // 初始化或切换人数时自动抽取
@@ -107,6 +120,8 @@ export function QuickStartModal({
   }, [lineupData]);
 
   if (!isOpen || !selectedScript) return null;
+
+  const isSmallGame = (selectedScript.minPlayers ?? 5) <= 6 || selectedCount <= 6;
 
   const getActionOrderTag = (roleId: string) => {
     const firstP = nightOrderParser.getRolePriority(roleId, true);
@@ -198,6 +213,14 @@ export function QuickStartModal({
             【{selectedScript.name}】
           </span>
         </div>
+        {isSmallGame && (
+          <span
+            title="5-6 人局属于官方小局（Teensyville）规则：部分角色会改为小局版本，角色数极少。"
+            className="text-xs font-bold text-emerald-200 bg-emerald-900/40 border border-emerald-500/40 px-2 py-1 rounded-lg"
+          >
+            小局模式（5–6 人规则）
+          </span>
+        )}
       </div>
 
       {/* 右侧：放大后的刷新/换一批按钮 */}

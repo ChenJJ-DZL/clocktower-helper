@@ -50,7 +50,7 @@
  * ============================================================
  */
 
-import { roles } from "../../../app/data";
+import { getScriptRoleNamesForType } from "../../utils/scriptRolePool";
 import {
   createDeterministicRandom,
   type DeterministicRandom,
@@ -200,26 +200,20 @@ function getOutsiderCandidates(
  * 获取外来者角色的名称列表（用于醉酒/中毒/涡流时生成合理的假角色）。
  * 优先从当前场上和当前剧本中获取，并以系统所有外来者作为兜底，确保永远非空。
  */
-function getScriptOutsiderRoles(seats: PlayerLookup[]): string[] {
-  const roleNames = new Set<string>();
+function getScriptOutsiderRoles(
+  seats: PlayerLookup[],
+  scriptRoleIds?: unknown
+): string[] {
+  const seatNames = new Set<string>();
   for (const seat of seats) {
     if (seat.role?.type === "outsider") {
-      roleNames.add(seat.role.name);
+      seatNames.add(seat.role.name);
     }
-    // ⚠️ 2026-10-20：**不再**把 spy 的名字塞进外来者名池 —— 间谍不是外来者，
-    //    把它当外来者角色名报出去等于泄露间谍身份（见 getOutsiderCandidates 注释）。
-    //    陌客本身 type === "outsider"，由上面第一条分支覆盖，无需单独处理。
   }
-
-  // 兜底：从系统全部外来者中提取（防止场上0外来者时候选集为空）
-  const fallbackOutsiders = roles
-    .filter((r) => r.type === "outsider")
-    .map((r) => r.name);
-  for (const name of fallbackOutsiders) {
-    roleNames.add(name);
-  }
-
-  return Array.from(roleNames);
+  // P1-1：兜底池仅限当前剧本；强制排除间谍（不是外来者）。
+  return getScriptRoleNamesForType(scriptRoleIds, "outsider", seatNames).filter(
+    (name) => name !== "间谍" && name !== "Spy"
+  );
 }
 
 /**
@@ -292,9 +286,10 @@ export function generateFakeInfo(
   seats: PlayerLookup[],
   selfSeatId: number,
   realInfo?: LibrarianInfo,
-  rng: DeterministicRandom = Math.random
+  rng: DeterministicRandom = Math.random,
+  scriptRoleIds?: unknown
 ): LibrarianInfo {
-  const outsiderRoles = getScriptOutsiderRoles(seats);
+  const outsiderRoles = getScriptOutsiderRoles(seats, scriptRoleIds);
   const others = seats.filter(
     (s: any) => s.id !== selfSeatId && isSeatAlive(s) && s.role
   );
@@ -380,7 +375,10 @@ const calculateResult = async (
   else if (meta.initialNightInfo?.librarianInfo) {
     const preset = meta.initialNightInfo.librarianInfo as LibrarianInfo;
     if (!abilityEffective) {
-      const allOutsiders = getScriptOutsiderRoles(snapshot.seats);
+      const allOutsiders = getScriptOutsiderRoles(
+        snapshot.seats,
+        (snapshot as any).scriptRoleIds
+      );
       const otherRoles = allOutsiders.filter((r) => r !== preset.roleName);
       info = {
         seat1: preset.seat1,
@@ -398,7 +396,13 @@ const calculateResult = async (
   else {
     info = abilityEffective
       ? generateRealInfo(snapshot.seats, selfSeatId, rng)
-      : generateFakeInfo(snapshot.seats, selfSeatId, undefined, rng);
+      : generateFakeInfo(
+        snapshot.seats,
+        selfSeatId,
+        undefined,
+        rng,
+        (snapshot as any).scriptRoleIds
+      );
   }
 
   return {

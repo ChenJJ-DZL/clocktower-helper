@@ -20,8 +20,9 @@
  *   这是典型「helper 齐全、零调用点」型缺陷（见 MEMORY 铁律）。
  *
  * 判据口径：
- *   · 存活计数**排除旅行者**（官方「玩家」通常不含旅行者；与红唇女郎的
- *     `aliveNonTravelerCount` 保持同一口径）；
+ *   · 存活计数**包含旅行者**（官方 Mayor 备注："Travellers count as players
+ *     for the Mayor's victory, so must be exiled first."）——P1-2 修正：旧实现
+ *     错误排除旅行者，与 app/gameLogic.ts 的 `aliveCount === 3` 口径分叉；
  *   · 镇长必须**存活**且**未中毒/醉酒**（官方规则细节明确）；
  *   · 胜方 = **镇长自己的阵营**（`isSeatEvil`，只认 `isEvilConverted`），
  *     不是固定的善良 —— 异端分子/政客等转换场景下镇长可能是邪恶。
@@ -29,7 +30,7 @@
 
 import { isSeatAlive } from "./seatAlive";
 import { isSeatDisabled } from "./seatDisabled";
-import { isSeatEvil, isSeatTraveler } from "./seatAlignment";
+import { isSeatEvil } from "./seatAlignment";
 
 /** 判据只需要这几个字段；用宽松类型避免与 Seat 的完整定义耦合 */
 export interface MayorRuleSeat {
@@ -75,10 +76,8 @@ export function resolveMayorDuskWin(
   // 官方：醉/毒的镇长特殊胜利不生效
   if (isSeatDisabled(mayor as never)) return null;
 
-  // 存活计数排除旅行者（国王/红唇女郎同款口径）
-  const aliveCount = list.filter(
-    (s) => isSeatAlive(s) && !isSeatTraveler(s as never)
-  ).length;
+  // 官方：旅行者计入镇长的「三人存活」胜利计数（与 app/gameLogic 同口径）
+  const aliveCount = list.filter((s) => isSeatAlive(s)).length;
   if (aliveCount !== 3) return null;
 
   const winner: "good" | "evil" = isSeatEvil(mayor as never) ? "evil" : "good";

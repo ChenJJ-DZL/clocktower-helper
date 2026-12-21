@@ -27,6 +27,7 @@
  */
 import type { MiddlewareContext } from "./middlewareTypes";
 import { isGoodSeat, isDrunkOrPoisoned } from "./bmrMechanics";
+import { DUSK_EXPIRY_FIELDS } from "./statusExpiry";
 
 /** 与 `goon.ability.ts` 的标记完全一致，保证两条写入路径可互相识别 */
 const GOON_DRUNK_SOURCE = "goon";
@@ -89,7 +90,7 @@ export function createGoonBroadcast(): (
           type: "drunk",
           source: GOON_DRUNK_SOURCE,
           sourceSeatId: id,
-          duration: "黄昏",
+          ...DUSK_EXPIRY_FIELDS,
         });
       }
       seats[actorIdx] = {

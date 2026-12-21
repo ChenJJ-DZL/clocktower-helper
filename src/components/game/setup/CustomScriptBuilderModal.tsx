@@ -15,7 +15,7 @@ interface CustomScriptBuilderModalProps {
   onClose: () => void;
   /**
    * ⭐ 2026-10-12 缺口补齐 G1：第三个参数 fabledIds 为此局生效的传奇角色。
-   *   修复前三个调用点（211/221/223 行）均未传 ⇒ 用户在寓言角色区勾选
+   *   修复前三个调用点（211/221/223 行）均未传 ⇒ 用户在传奇角色区勾选
    *   后静默丢失（UI 却宣称「作为全局规则生效」）。禁止再删此参数。
    */
   onSave: (
@@ -562,11 +562,11 @@ export function CustomScriptBuilderModal({
             );
           })}
 
-          {/* 寓言角色专区 */}
+          {/* 传奇角色专区 */}
           <div className="space-y-2.5">
             <div className="flex items-center gap-2 border-b border-amber-600/30 pb-1.5">
               <span className="text-xs md:text-sm font-bold px-2.5 py-0.5 rounded-lg border bg-amber-900/40 text-amber-300 border-amber-600/40">
-                ⭐ 寓言角色
+                ⭐ 传奇角色
               </span>
               <span className="text-xs text-slate-400 bg-slate-800/60 px-2 py-0.5 rounded-full border border-white/5">
                 {

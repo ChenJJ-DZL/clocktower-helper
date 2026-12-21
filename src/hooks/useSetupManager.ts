@@ -19,7 +19,11 @@ import {
 export function useSetupManager(
   seats: Seat[],
   setSeats: React.Dispatch<React.SetStateAction<Seat[]>>,
-  availableOutsiderPool?: number
+  availableOutsiderPool?: number,
+  setupAdjustments?: {
+    godfatherAdjustment?: -1 | 0 | 1;
+    balloonistAdjustment?: 0 | 1;
+  }
 ) {
   /** 基础配比（**不含**角色修正）；唯一事实源 = STANDARD_COMPOSITIONS */
   const getStandardComposition = useCallback((n: number) => {
@@ -62,6 +66,7 @@ export function useSetupManager(
         inPlayRoleIds: activeSeats
           .map((s) => s.role?.id)
           .filter((id): id is string => typeof id === "string"),
+        ...(setupAdjustments ?? {}),
       });
       const standard = { ...expected.counts, total: playerCount };
       const valid =
@@ -72,7 +77,7 @@ export function useSetupManager(
 
       return { valid, standard, actual, playerCount, hasBaron, hasLegion };
     },
-    [availableOutsiderPool]
+    [availableOutsiderPool, setupAdjustments?.godfatherAdjustment, setupAdjustments?.balloonistAdjustment]
   );
 
   const getBaronStatus = useCallback(
@@ -98,6 +103,7 @@ export function useSetupManager(
         inPlayRoleIds: activeSeats
           .map((s) => s.role?.id)
           .filter((id): id is string => typeof id === "string"),
+        ...(setupAdjustments ?? {}),
       });
       const recommended = { ...expected.counts, total: playerCount };
       const valid =
@@ -106,7 +112,7 @@ export function useSetupManager(
 
       return { valid, recommended, current: actual, playerCount };
     },
-    [availableOutsiderPool, getStandardComposition]
+    [availableOutsiderPool, getStandardComposition, setupAdjustments?.godfatherAdjustment, setupAdjustments?.balloonistAdjustment]
   );
 
   const validateCompositionSetup = useCallback(

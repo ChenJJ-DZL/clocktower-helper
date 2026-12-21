@@ -705,11 +705,11 @@ export const SeatNode: React.FC<SeatNodeProps> = (props) => {
             otherBadges.push(
               <div
                 key="badge-ghost-used"
-                className={`bg-slate-800 text-gray-300 ${
+                className={`bg-slate-900/90 text-slate-400 line-through decoration-2 decoration-slate-300 ${
                   isPortrait
                     ? "text-[14px] px-2.5 py-0.5"
                     : "text-[18px] px-2 py-0.5"
-                } rounded-full border border-gray-500 shadow-md font-bold whitespace-nowrap leading-none`}
+                } rounded-full border border-dashed border-slate-400 shadow-md font-bold whitespace-nowrap leading-none`}
                 title="幽灵票已用尽，本局不能再投票"
               >
                 👻 已用幽灵票
@@ -727,7 +727,6 @@ export const SeatNode: React.FC<SeatNodeProps> = (props) => {
             "badge-evil-converted",
             "badge-drunk-unmasked",
             "badge-candidate",
-            "badge-ghost-used",
           ]);
           const visibleBadges = otherBadges.filter(
             (b) => !HIDDEN_BADGE_KEYS.has(String((b as any)?.key ?? ""))

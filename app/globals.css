@@ -90,10 +90,16 @@ body::before {
   z-index: 0;
 }
 
-/* 确保内容在背景层之上 */
-body > * {
-  position: relative;
-  z-index: 1;
+/* 确保内容在背景层之上
+   ⚠️ 必须放进 @layer base：本文件其余规则是「无 layer 自定义 CSS」，
+   在 Tailwind v4 中无 layer 规则的优先级高于 utilities 层 ⇒ 曾把
+   Portal 挂到 body 下的 `.fixed` 防窥遮罩改回 position:relative 并裁掉（H-01）。
+   放进 base 层后 utilities（.fixed / z-[...]）可以正常覆盖本规则。 */
+@layer base {
+  body > * {
+    position: relative;
+    z-index: 1;
+  }
 }
 
 /* 玻璃面板样式 - 用于所有浮动面板 */

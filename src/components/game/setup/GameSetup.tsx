@@ -9,6 +9,7 @@ import {
 } from "../../../../app/data";
 import { gameActions, useGameContext } from "../../../contexts/GameContext";
 import { applyCharadePermanentDrunk, withCharadePermanentDrunk } from "../../../utils/charadeSetup";
+import { hasOpeningDemonOrAtheist } from "../../../utils/gameRules";
 import { CharadeConfigModal } from "../../modals/CharadeConfigModal";
 import { ModalWrapper } from "../../modals/ModalWrapper";
 import { PlayerCompositionModal } from "../../modals/PlayerCompositionModal";
@@ -141,7 +142,7 @@ export default function GameSetup({
   onQuickStart,
   onOpenCharadeModal,
 }: GameSetupProps) {
-  const { dispatch } = useGameContext();
+  const { state: setupState, dispatch } = useGameContext();
   const [showCompositionModal, setShowCompositionModal] = useState(false);
   const [showCompositionGuideModal, setShowCompositionGuideModal] =
     useState(false);
@@ -449,10 +450,8 @@ export default function GameSetup({
       return;
     }
 
-    const hasDemon = activeSeats.some(
-      (s) => s.role?.type === "demon" || s.role?.id === "legion"
-    );
-    if (!hasDemon) {
+    const hasDemonOrAtheist = hasOpeningDemonOrAtheist(activeSeats);
+    if (!hasDemonOrAtheist) {
       const compStatus = getCompositionStatus(activeSeats);
       setCompositionError({
         standard: (compStatus.standard || {
@@ -618,6 +617,70 @@ export default function GameSetup({
             )}
           </div>
         </div>
+
+        {/* 🔧 P1-5 setup 配比修正开关：教父（-1/0/+1）与气球驾驶员（0/+1） */}
+        {(seats.some((s) => s.role?.id === "godfather") ||
+          seats.some((s) => s.role?.id === "balloonist")) && (
+          <div className="space-y-2 rounded-xl border border-indigo-500/30 bg-indigo-950/30 p-3">
+            <div className="text-sm font-bold text-indigo-200">
+              🧩 角色 setup 配比修正（说书人可选）
+            </div>
+            {seats.some((s) => s.role?.id === "godfather") && (
+              <div className="flex items-center justify-between gap-2 text-sm text-slate-200">
+                <span>教父：外来者数量</span>
+                <div className="flex gap-1">
+                  {([-1, 0, 1] as const).map((v) => (
+                    <button
+                      key={`gf-${v}`}
+                      type="button"
+                      onClick={() =>
+                        dispatch(
+                          gameActions.updateState({
+                            godfatherAdjustment: v,
+                          })
+                        )
+                      }
+                      className={`px-3 py-1 rounded-lg border text-xs font-bold cursor-pointer ${
+                        (setupState.godfatherAdjustment ?? 0) === v
+                          ? "bg-indigo-600 border-indigo-300 text-white"
+                          : "bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700"
+                      }`}
+                    >
+                      {v > 0 ? `+${v}` : v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {seats.some((s) => s.role?.id === "balloonist") && (
+              <div className="flex items-center justify-between gap-2 text-sm text-slate-200">
+                <span>气球驾驶员：外来者数量</span>
+                <div className="flex gap-1">
+                  {([0, 1] as const).map((v) => (
+                    <button
+                      key={`bl-${v}`}
+                      type="button"
+                      onClick={() =>
+                        dispatch(
+                          gameActions.updateState({
+                            balloonistAdjustment: v,
+                          })
+                        )
+                      }
+                      className={`px-3 py-1 rounded-lg border text-xs font-bold cursor-pointer ${
+                        (setupState.balloonistAdjustment ?? 0) === v
+                          ? "bg-indigo-600 border-indigo-300 text-white"
+                          : "bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700"
+                      }`}
+                    >
+                      {v === 0 ? "0" : "+1"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 已移除简版座位视图，使用左侧的大圆桌进行落座操作 */}
         {/* {!hideSeatingChart && circularSeats} */}

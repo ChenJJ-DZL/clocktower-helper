@@ -49,7 +49,7 @@
  * ============================================================
  */
 
-import { roles } from "../../../app/data";
+import { getScriptRoleNamesForType } from "../../utils/scriptRolePool";
 import {
   createDeterministicRandom,
   type DeterministicRandom,
@@ -167,23 +167,18 @@ function getTownsfolkCandidates(
 /**
  * 获取场上所有镇民角色的名称列表（用于醉酒/中毒/涡流时生成合理的假角色）
  */
-function getScriptTownsfolkRoles(seats: PlayerLookup[]): string[] {
-  const roleNames = new Set<string>();
+function getScriptTownsfolkRoles(
+  seats: PlayerLookup[],
+  scriptRoleIds?: unknown
+): string[] {
+  const seatNames = new Set<string>();
   for (const seat of seats) {
     if (seat.role?.type === "townsfolk") {
-      roleNames.add(seat.role.name);
+      seatNames.add(seat.role.name);
     }
   }
-
-  // 兜底：从系统全部镇民中提取
-  const fallbackTownsfolk = roles
-    .filter((r) => r.type === "townsfolk")
-    .map((r) => r.name);
-  for (const name of fallbackTownsfolk) {
-    roleNames.add(name);
-  }
-
-  return Array.from(roleNames);
+  // P1-1：兜底池只允许当前剧本内的镇民角色
+  return getScriptRoleNamesForType(scriptRoleIds, "townsfolk", seatNames);
 }
 
 /**
@@ -264,9 +259,10 @@ export function generateFakeInfo(
   seats: PlayerLookup[],
   selfSeatId: number,
   realInfo?: WasherwomanInfo,
-  rng: DeterministicRandom = Math.random
+  rng: DeterministicRandom = Math.random,
+  scriptRoleIds?: unknown
 ): WasherwomanInfo {
-  const townsfolkRoles = getScriptTownsfolkRoles(seats);
+  const townsfolkRoles = getScriptTownsfolkRoles(seats, scriptRoleIds);
   const others = seats.filter(
     (s: any) => s.id !== selfSeatId && isSeatAlive(s) && s.role
   );
@@ -325,7 +321,10 @@ export function resolveWasherwomanInfo(
     const info = initialNightInfo.washerwomanInfo as WasherwomanInfo;
     if (!abilityEffective) {
       // 醉酒/中毒：保留玩家，换一个不同的镇民角色名
-      const allTownsfolk = getScriptTownsfolkRoles(snapshot.seats);
+      const allTownsfolk = getScriptTownsfolkRoles(
+        snapshot.seats,
+        (snapshot as any).scriptRoleIds
+      );
       const others = allTownsfolk.filter((r) => r !== info.roleName);
       return {
         seat1: info.seat1,
@@ -342,7 +341,13 @@ export function resolveWasherwomanInfo(
   // 优先级 4：动态生成
   return abilityEffective
     ? generateRealInfo(snapshot.seats, selfSeatId, rng)
-    : generateFakeInfo(snapshot.seats, selfSeatId, undefined, rng);
+    : generateFakeInfo(
+        snapshot.seats,
+        selfSeatId,
+        undefined,
+        rng,
+        (snapshot as any).scriptRoleIds
+      );
 }
 
 // ─── 计算中间件 ───────────────────────────────────────────────────────

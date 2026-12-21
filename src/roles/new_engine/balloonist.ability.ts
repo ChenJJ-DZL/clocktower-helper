@@ -9,6 +9,10 @@
  */
 
 import { getPlayerRoleType } from "../../utils/expansionMechanics";
+import {
+  createDeterministicRandom,
+  nightInfoSeed,
+} from "../core/deterministicRandom";
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import {
   AbilityTriggerTiming,
@@ -71,12 +75,17 @@ const calculateResult = async (
     candidateSeats = candidatePool;
   }
 
-  // 确定目标：优先支持 storytellerInput 指定，否则从 candidateSeats 中选
+  // 确定目标：优先支持 storytellerInput 指定；否则用确定性随机均匀选取
+  // （P2：旧实现恒取 candidateSeats[0] ⇒ 永远指向同一名玩家）
   let targetSeatId: number | null = null;
   if (storytellerInput?.selectedSeatId != null) {
     targetSeatId = storytellerInput.selectedSeatId;
   } else if (candidateSeats.length > 0) {
-    targetSeatId = candidateSeats[0].id;
+    const rng = createDeterministicRandom(
+      nightInfoSeed("balloonist", actionNode.seatId, snapshot.nightCount ?? 1)
+    );
+    targetSeatId =
+      candidateSeats[Math.floor(rng() * candidateSeats.length)].id;
   }
 
   const targetSeat = snapshot.seats.find((s: any) => s.id === targetSeatId);

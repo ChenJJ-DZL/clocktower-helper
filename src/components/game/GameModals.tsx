@@ -284,6 +284,7 @@ export function GameModals() {
           beggarDonations={beggarLedger.donations}
           voudonActive={voudonTraveler !== null}
           voudonSlotId={voudonTraveler?.slotId ?? null}
+          travelerAlignments={gameState.travelerAlignments ?? {}}
           onGiveBeggarToken={(donorSeatId) => {
             dispatch(gameActions.giveBeggarToken(donorSeatId));
             const donorSeat = seats.find((s) => s.id === donorSeatId);
@@ -991,7 +992,11 @@ export function GameModals() {
       {currentModal?.type === "IDENTITY_SHOWCASE" && (
         <IdentityShowcaseModal
           isOpen={true}
-          onClose={() => actions.setCurrentModal(null)}
+          onClose={() => {
+            actions.setCurrentModal(null);
+            // P2（M-06）：关闭告知牌回到魔典底板时立即拉起防窥遮罩，防止明文泄露
+            dispatch(gameActions.setPrivacyShieldActive(true));
+          }}
           onFinish={() => {
             actions.setCurrentModal(null);
             dispatch(gameActions.setPrivacyShieldActive(true));

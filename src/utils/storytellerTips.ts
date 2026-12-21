@@ -12,7 +12,29 @@ interface TipContext {
    * 传入控制器的 isGoodAlignment，若缺省则按角色类型推断善恶
    */
   isGoodAlignment?: (seat: Seat) => boolean;
+  /** P2（M-13）：当前唤醒角色 id，用于给出与该角色有关的针对性提示 */
+  currentRoleId?: string | null;
 }
+
+/** 角色针对性运作提示（仅按 roleId 匹配，避免写死角色中文名） */
+const ROLE_TIPS: Record<string, string> = {
+  imp: "小恶魔夜晚可选择一名玩家击杀；若选择自己，可由一名存活爪牙继承成为新的小恶魔。",
+  poisoner: "投毒者每晚选择一名玩家令其中毒至下个黄昏；可对自己使用以自证清醒。",
+  monk: "僧侣每晚保护一名玩家（不可连续两晚保护同一人），被保护者免受恶魔夜间杀害。",
+  fortune_teller: "占卜师每夜查验两名玩家；其中若有恶魔会得到「是」，但一名善良玩家会被当作天灾干扰源。",
+  washerwoman: "洗衣妇首夜得到两名玩家与一个镇民角色：两人之一是那个角色。",
+  librarian: "图书管理员首夜得到两名玩家与一个外来者角色：两人之一是那个角色。",
+  investigator: "调查员首夜得到两名玩家与一个爪牙角色：两人之一是那个角色。",
+  chef: "厨师首夜得知场上相邻邪恶玩家对的数量。",
+  empath: "共情者每夜得知左右存活邻居中有几名邪恶玩家。",
+  virgin: "贞洁者首次被镇民提名时，提名者立刻被处决。",
+  slayer: "杀手每局一次在白天公开选择一名玩家：若其是恶魔，恶魔死亡。",
+  saint: "圣徒若被处决，其阵营落败；需避免被处决。",
+  mayor: "镇长在仅剩三人存活且无人被处决时，其阵营获胜。",
+  gossip: "造谣者白天声明，若为真则当晚由说书人选择一名玩家死亡。",
+  sailor: "水手每晚选择一名玩家（可自己），其中一人醉酒至下个黄昏但不会死亡。",
+  innkeeper: "旅店老板每晚让两名玩家互知并免于夜杀，但其中一人醉酒至下个黄昏。",
+};
 
 interface TipDefinition {
   id: string;
@@ -197,6 +219,11 @@ export function getStorytellerTips(ctx: TipContext): string[] {
       result.push(tip);
     }
   };
+
+  // 角色针对性提示（P2 M-13：与当前唤醒角色绑定）
+  if (ctx.currentRoleId && ROLE_TIPS[ctx.currentRoleId]) {
+    pushTip(ROLE_TIPS[ctx.currentRoleId]);
+  }
 
   // 动态胜负提醒：全员邪恶
   if (aliveCore.length > 0 && aliveGood.length === 0 && aliveEvil.length > 0) {

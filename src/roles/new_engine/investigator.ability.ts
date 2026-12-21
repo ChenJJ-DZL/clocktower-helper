@@ -49,6 +49,7 @@
  */
 
 import { roles } from "../../../app/data";
+import { getScriptRoleNamesForType } from "../../utils/scriptRolePool";
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import { applyInfoSeatMark } from "../../utils/seatMarks";
 import {
@@ -186,23 +187,15 @@ function getMinionCandidates(
 /**
  * 获取场上所有爪牙角色的名称列表（用于醉酒/中毒/涡流时生成合理的假角色）
  */
-function getScriptMinionRoles(seats: PlayerLookup[]): string[] {
-  const roleNames = new Set<string>();
+function getScriptMinionRoles(seats: PlayerLookup[], scriptRoleIds?: unknown): string[] {
+  const seatNames = new Set<string>();
   for (const seat of seats) {
     if (seat.role?.type === "minion") {
-      roleNames.add(seat.role.name);
+      seatNames.add(seat.role.name);
     }
   }
-
-  // 兜底：从系统全部爪牙中提取（防止场上0爪牙时候选集为空）
-  const fallbackMinions = roles
-    .filter((r) => r.type === "minion")
-    .map((r) => r.name);
-  for (const name of fallbackMinions) {
-    roleNames.add(name);
-  }
-
-  return Array.from(roleNames);
+  // P1-1：兜底池只允许**当前剧本内**的爪牙角色，严禁跨剧本泄露。
+  return getScriptRoleNamesForType(scriptRoleIds, "minion", seatNames);
 }
 
 /**
@@ -276,9 +269,10 @@ export function generateFakeInfo(
   seats: PlayerLookup[],
   selfSeatId: number,
   realInfo?: InvestigatorInfo,
-  rng: DeterministicRandom = Math.random
+  rng: DeterministicRandom = Math.random,
+  scriptRoleIds?: unknown
 ): InvestigatorInfo {
-  const minionRoles = getScriptMinionRoles(seats);
+  const minionRoles = getScriptMinionRoles(seats, scriptRoleIds);
   const others = seats.filter(
     (s: any) => s.id !== selfSeatId && isSeatAlive(s) && s.role
   );
@@ -352,7 +346,10 @@ function resolveInvestigatorInfo(
   if (initialNightInfo?.investigatorInfo) {
     const info = initialNightInfo.investigatorInfo as InvestigatorInfo;
     if (!abilityEffective) {
-      const allMinions = getScriptMinionRoles(snapshot.seats);
+      const allMinions = getScriptMinionRoles(
+        snapshot.seats,
+        (snapshot as any).scriptRoleIds
+      );
       const others = allMinions.filter((r) => r !== info.roleName);
       return {
         seat1: info.seat1,
@@ -369,7 +366,13 @@ function resolveInvestigatorInfo(
   // 优先级 4：动态生成
   return abilityEffective
     ? generateRealInfo(snapshot.seats, selfSeatId, rng)
-    : generateFakeInfo(snapshot.seats, selfSeatId, undefined, rng);
+    : generateFakeInfo(
+        snapshot.seats,
+        selfSeatId,
+        undefined,
+        rng,
+        (snapshot as any).scriptRoleIds
+      );
 }
 
 // ─── 计算中间件 ───────────────────────────────────────────────────────

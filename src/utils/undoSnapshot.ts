@@ -79,6 +79,15 @@ export const SNAPSHOT_KEYS = [
   //    ⚠️ 2026-10-16 实测：只加了 persistence + types 而漏了本处 ⇒
   //       三处白名单契约测试当场变红（`snapshot_keys_contract`）。切记三处同改。
   "fabledState",
+  // 🌺 罂粟种植者：死亡标记与「互认已消费」必须随撤销/重做走，否则会出现重复互认或永久跳过
+  "poppyGrowerDead",
+  "poppyGrowerRecognized",
+  "goodExecutionsCount",
+  "fearmongerTargetId",
+  "fearmongerNominated",
+  "storytellerExecuted",
+  "godfatherAdjustment",
+  "balloonistAdjustment",
 ] as const;
 
 /**

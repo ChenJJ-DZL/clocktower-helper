@@ -595,7 +595,7 @@ export async function advanceNightFast(
         //    而是「📋 展开对局记录」（打开魔典）与「✓ 我已查看完毕 (下一步)」
         //    （关闭魔典）。旧正则漏了这两个文案，导致间谍局被判「不可驱动」
         //    并整局 skip —— 实际应用完全正常，是驱动器认不出按钮。
-        /确认&下一步|下一步|天亮了|展开对局记录|我已查看完毕/.test(norm(b))
+        /确认&下一步|下一步|天亮了|展开对局记录|展示间谍魔典|我已查看完毕/.test(norm(b))
       );
       const sig = `${dlg ? norm(dlg).slice(0, 80) : ""}||${mainBtn ? norm(mainBtn) : ""}`;
       // ⚠️ 间谍步骤会「有主按钮可点、但点了不推进」→ 仍按签名无变化熔断；
@@ -712,7 +712,7 @@ export async function advanceNightFast(
       }
 
       const next = btnsIn(document).find(
-        (b) => /确认&下一步|下一步|天亮了|展开对局记录|我已查看完毕/.test(norm(b)) && !b.disabled
+        (b) => /确认&下一步|下一步|天亮了|展开对局记录|展示间谍魔典|我已查看完毕/.test(norm(b)) && !b.disabled
       );
       if (next) {
         next.click();

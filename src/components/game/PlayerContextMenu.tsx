@@ -6,11 +6,13 @@ import { canNominate } from "../../utils/nominationEligibility";
 import { canGuessDamsel } from "../../utils/roleFlags";
 import { isEvilConversionBlockedBySpiritOfIvory } from "../../utils/spiritOfIvory";
 import { useGameActions } from "../../contexts/GameActionsContext";
-import { useGameContext } from "../../contexts/GameContext";
+import { gameActions, useGameContext } from "../../contexts/GameContext";
+import { isPlayerEvil } from "../../../app/gameLogic";
 
 export function PlayerContextMenu() {
   const props = useGameActions();
-  const { state: ctxState } = useGameContext();
+  const { state: ctxState, dispatch } = useGameContext();
+  const [showRolePicker, setShowRolePicker] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [clampedPos, setClampedPos] = useState<{
     top: number;
@@ -53,6 +55,7 @@ export function PlayerContextMenu() {
 
   // 每次菜单打开时：先隐藏测量，再钳制显示
   useEffect(() => {
+    setShowRolePicker(false);
     if (!props.contextMenu) {
       setClampedPos(null);
       return;
@@ -565,6 +568,59 @@ export function PlayerContextMenu() {
           {(targetSeat as any).apparentDemonRole?.name ?? "未设置"}）
         </button>
       )}
+
+      {/* P2（M-11）：说书人通用纠错 —— 临时改角色 / 翻转阵营 */}
+      <button
+        onClick={() => setShowRolePicker((v) => !v)}
+        className="block w-full text-left px-6 py-3 hover:bg-indigo-900/80 data-[open=true]:bg-indigo-900/60 text-indigo-200 text-lg font-medium border-t border-gray-700 transition-colors"
+        data-open={showRolePicker}
+      >
+        🎭 临时改角色 {showRolePicker ? "▾" : "▸"}
+      </button>
+      {showRolePicker && (
+        <div className="max-h-64 overflow-y-auto border-t border-gray-700 bg-gray-900/95 p-2">
+          {allSystemRoles
+            .filter((r) =>
+              ctxState.selectedScript?.roleIds?.length
+                ? ctxState.selectedScript.roleIds.includes(r.id)
+                : true
+            )
+            .map((r) => (
+              <button
+                key={r.id}
+                onClick={() => {
+                  props.changeRole(targetSeat.id, r.id, allSystemRoles);
+                  props.addLog?.(
+                    `🎭 说书人临时将 ${targetSeat.id + 1}号 改为【${r.name}】`
+                  );
+                  props.setContextMenu(null);
+                  setShowRolePicker(false);
+                }}
+                className="block w-full text-left px-3 py-1.5 rounded-lg text-sm text-slate-200 hover:bg-indigo-800/70"
+              >
+                {r.name}
+              </button>
+            ))}
+        </div>
+      )}
+      <button
+        onClick={() => {
+          const evilNow = isPlayerEvil(targetSeat);
+          dispatch(
+            gameActions.updateSeat(targetSeat.id, {
+              isEvilConverted: !evilNow,
+              isGoodConverted: evilNow,
+            })
+          );
+          props.addLog?.(
+            `🔁 说书人将 ${targetSeat.id + 1}号 的阵营切换为【${evilNow ? "善良" : "邪恶"}】`
+          );
+          props.setContextMenu(null);
+        }}
+        className="block w-full text-left px-6 py-3 hover:bg-amber-900/80 text-amber-200 text-lg font-medium border-t border-gray-700 transition-colors"
+      >
+        🔁 切换阵营（当前：{isPlayerEvil(targetSeat) ? "邪恶" : "善良"}）
+      </button>
     </div>,
     document.body
   );

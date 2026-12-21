@@ -755,12 +755,12 @@ describe("贞洁者：官方三前提（首次 / 镇民 / 本人未受干扰）"
     expect(shouldExecuteNominator(v, n)).toBe(false);
   });
 
-  it("❌ 被永久醉酒的镇民提名 ⇒ 能力不生效，不得处决", () => {
+  it("醉毒的真镇民提名 ⇒ 仍是镇民（P1-4：不因提名者醉毒否定其镇民身份）", () => {
     const v = virgin();
     const n = nominator("chef", "townsfolk", {
       statusEffects: [{ type: "drunk", permanent: true }],
     });
-    expect(resolveVirginTrigger(v, n).nominatorIsTownsfolk).toBe(false);
+    expect(resolveVirginTrigger(v, n).nominatorIsTownsfolk).toBe(true);
   });
 
   it("❌ 贞洁者本人中毒 ⇒ 仍弹窗，但不得处决提名者", () => {

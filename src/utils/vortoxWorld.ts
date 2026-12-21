@@ -42,14 +42,16 @@ export function isVortoxWorldActive(
   return seats.some((s) => hasVortoxIdentity(s) && s.isDead !== true);
 }
 
-/** 该座位是否是（或自认为）涡流——不含存活判断 */
+/**
+ * 该座位是否是涡流——不含存活判断。
+ *
+ * 🔴 P1-3（H-05）：**不认 `charadeRole`**。酒鬼/提线木偶的伪装身份只能是
+ * 镇民（或说书人指定的善良角色），本就不可能伪装成涡流触发全局涡流规则；
+ * 即便是疯子以为自己是涡流也只影响疯子本人，不得扭曲真镇民信息。
+ */
 export function hasVortoxIdentity(seat: VortoxCheckSeat | null | undefined): boolean {
   if (!seat) return false;
-  return (
-    seat.role?.id === "vortox" ||
-    seat.charadeRole?.id === "vortox" ||
-    seat.roleId === "vortox"
-  );
+  return seat.role?.id === "vortox" || seat.roleId === "vortox";
 }
 
 /**

@@ -447,9 +447,12 @@ export function generateDynamicNightQueue(
       entry.roleId === "minion_info" ||
       entry.roleId === "demon_info" ||
       entry.roleId === LEGION_MUTUAL_RECOGNITION_ID;
+    // 🔴 P0-3：互认已消费（poppyGrowerRecognized===true）⇒ **无条件**不再触发。
+    //   旧写法把 poppyGrowerDead 放在 || 前面：即便已消费，只要 poppyGrowerDead
+    //   残留为 true（或罂粟座位仍为死）就每夜重复唤醒爪牙/恶魔互认。
     const poppyGrowerDiedAndTriggersEvil =
-      (snapshot as any).poppyGrowerDead === true ||
-      (!(snapshot as any).poppyGrowerRecognized &&
+      (snapshot as any).poppyGrowerRecognized !== true &&
+      ((snapshot as any).poppyGrowerDead === true ||
         snapshot.seats.some(
           (s) =>
             s.role?.id === "poppy_grower" &&

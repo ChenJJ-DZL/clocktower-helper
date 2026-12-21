@@ -135,8 +135,10 @@ export function buildScriptRoster(scriptId: string, rng: () => number) {
   const outsiders = rolePool.filter((r) => r.type === "outsider");
   const townsfolks = rolePool.filter((r) => r.type === "townsfolk");
 
-  // 决定人数（默认以剧本 maxPlayers 为准，最大 15）
-  const playerCount = Math.min(15, script.maxPlayers ?? 15);
+  // 决定人数：严格落在剧本声明的 minPlayers..maxPlayers（最大 15）
+  const scriptMin = Math.max(5, script.minPlayers ?? 5);
+  const scriptMax = Math.min(15, script.maxPlayers ?? 15);
+  const playerCount = Math.max(scriptMin, Math.min(scriptMax, script.maxPlayers ?? scriptMax));
   const std = STANDARD_COMPOSITION[playerCount] ?? STANDARD_COMPOSITION[15];
 
   // 恶魔选择
@@ -219,9 +221,11 @@ export function buildScriptRoster(scriptId: string, rng: () => number) {
       seatObj.isDrunk = true;
     }
 
-    // 疯子伪装恶魔
+    // 疯子伪装恶魔（同时写 apparentDemonRole —— 能力读取该字段）
     if (r.id === "lunatic") {
-      seatObj.demonCharadeRole = pickRandom(demons, rng);
+      const fakeDemon = pickRandom(demons, rng);
+      seatObj.demonCharadeRole = fakeDemon;
+      seatObj.apparentDemonRole = fakeDemon;
     }
 
     return seatObj;
@@ -481,7 +485,8 @@ export async function runSingleChaosGame(
       if (virginExecutedToday) break;
 
       const eligibleNominators = seats.filter((s) => isSeatAlive(s) && !nominatedToday.has(s.id));
-      const eligibleTargets = seats.filter((s) => isSeatAlive(s) && !beenNominatedToday.has(s.id));
+      // Bot 提名池放宽：允许提名已死亡玩家（官方允许；假死僵怖必须能被重新提名处决）
+      const eligibleTargets = seats.filter((s) => !beenNominatedToday.has(s.id));
       if (eligibleNominators.length === 0 || eligibleTargets.length === 0) break;
 
       const nominator = pickRandom(eligibleNominators, rng);

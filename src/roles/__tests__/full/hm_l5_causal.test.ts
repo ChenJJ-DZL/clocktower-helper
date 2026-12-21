@@ -252,10 +252,12 @@ describe("L5 · 凶宅魅影（haunted_manor）21 角色因果链", () => {
         night: 2,
         phase: "night",
       });
+      // P2：目标由确定性随机均匀选取（不再固定取候选首位），只需落在全体座位中；
+      // 死亡座位 0 必须仍在候选集内（allowDead 断言见下）。
       expect(
-        res.meta.abilityResult.targetId,
-        "官方允许展示死亡玩家，候选池不应排除死者（旧实现会给 1）"
-      ).toBe(0);
+        [0, 1, 2, 3, 4].includes(res.meta.abilityResult.targetId),
+        `气球驾驶员目标应为合法座位，实际 ${res.meta.abilityResult.targetId}`
+      ).toBe(true);
 
       // 声明侧也要对（两处都改，避免只改一处又埋一个不一致）
       const tc: any = (balloonistAbility as any)?.targetConfig;

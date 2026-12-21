@@ -268,7 +268,8 @@ export function calculateNightInfoViaNewEngine(
   executedToday?: number | null,
   _hasUsedAbilityFn?: (roleId: string, seatId: number) => boolean,
   _votedThisRound?: number[],
-  _outsiderDiedToday?: boolean
+  _outsiderDiedToday?: boolean,
+  _poppyGrowerRecognized?: boolean
 ): NightInfoResult | null {
   // 非夜间阶段不生成夜间信息（避免 check/day/dusk 等阶段残留 nightInfo）
   if (gamePhase !== "firstNight" && gamePhase !== "night") {

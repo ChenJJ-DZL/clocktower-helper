@@ -27,7 +27,7 @@ export function FabledBadgeTray({
           bg-amber-900/30 border border-amber-600/40 text-amber-200
           hover:bg-amber-800/40 transition-colors text-sm"
       >
-        <span>⭐ 寓言角色</span>
+        <span>⭐ 传奇角色</span>
         {activeFabled.length > 0 && (
           <span className="bg-amber-600 text-amber-50 text-xs font-bold px-1.5 py-0.5 rounded-full">
             {activeFabled.length}

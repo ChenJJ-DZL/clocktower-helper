@@ -232,7 +232,8 @@ export function handleGoonInteraction(
       type: "drunk",
       source: "goon",
       sourceSeatId: goonSeat.id,
-      duration: "黄昏",
+      expiresAtDusk: true,
+      duration: "until_dusk",
     });
   }
 

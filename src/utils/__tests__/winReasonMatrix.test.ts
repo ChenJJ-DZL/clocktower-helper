@@ -577,6 +577,37 @@ const CASES: Record<WinReasonCode, CodeCase> = {
         { fearmongerTargetId: 5, fearmongerNominated: false } // 差一点：未被提名
       ),
   },
+  FEARMONGER_EVIL_TARGET_EXECUTED: {
+    label: "恐惧之灵选定并提名邪恶目标被处决 ⇒ 善良胜",
+    positive: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "fearmonger"),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+          dead(seat(5, "baron")), // 被选定并提名的邪恶目标
+        ],
+        "execution",
+        5,
+        { fearmongerTargetId: 5, fearmongerNominated: true }
+      ),
+    negative: () =>
+      checkGameEnd(
+        [
+          seat(0, "imp"),
+          seat(1, "fearmonger"),
+          seat(2, "chef"),
+          seat(3, "soldier"),
+          seat(4, "pixie"),
+          dead(seat(5, "baron")),
+        ],
+        "execution",
+        5,
+        { fearmongerTargetId: 5, fearmongerNominated: false }
+      ),
+  },
   ATHEIST_STORYTELLER_EXECUTED: {
     label: "无神论者：说书人被处决，善良阵营获胜",
     positive: () =>

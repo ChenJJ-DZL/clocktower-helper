@@ -72,6 +72,10 @@ export interface NightLogicGameState {
   outsiderDiedToday: boolean;
   nightInfo: NightInfoResult | null;
   nightQueuePreviewTitle: string;
+  poppyGrowerDead?: boolean;
+  poppyGrowerRecognized?: boolean;
+  gossipStatementToday?: string;
+  gossipTrueTonight?: boolean;
 }
 
 /** 新引擎 Hook 的 Actions 接口 */
@@ -285,6 +289,12 @@ function convertToNightStateMachineSnapshot(
     // 🔧 送葬者修复：把 todayExecutedId 传给 NightEngine，
     //   供 generateDynamicNightQueue 判断"今日有玩家死于处决"是否成立
     todayExecutedId: snapshot.todayExecutedId ?? null,
+    // 🌺 罂粟种植者：死亡触发互认 + 已消费标记（P0-3：漏传 ⇒ 死后每夜重复唤醒邪恶互认）
+    poppyGrowerDead: (snapshot as any).poppyGrowerDead ?? false,
+    poppyGrowerRecognized:
+      (snapshot as any).poppyGrowerRecognized ?? false,
+    gossipStatementToday: (snapshot as any).gossipStatementToday ?? "",
+    gossipTrueTonight: (snapshot as any).gossipTrueTonight ?? false,
   };
 }
 
@@ -318,6 +328,10 @@ export function useNightEngine(gameState: NightLogicGameState) {
     gameState.cerenovusTarget,
     gameState.outsiderDiedToday,
     gameState.isVortoxWorld,
+    gameState.poppyGrowerDead,
+    gameState.poppyGrowerRecognized,
+    gameState.gossipStatementToday,
+    gameState.gossipTrueTonight,
   ]);
 
   // 🔧 持有最新 gameState 的 ref：startNight 可能在处决/继承等状态变更后

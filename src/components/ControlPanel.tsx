@@ -3,6 +3,7 @@
 import type React from "react";
 import type { GamePhase, Seat } from "@/app/data";
 import { hasPendingCerenovusCheck as hasPendingCerenovusGate } from "../utils/cerenovusGate";
+import { hasOpeningDemonOrAtheist } from "../utils/gameRules";
 import {
   hasPendingMutantMadnessCheck as hasPendingMutantGate,
   listPendingMutantSeats,
@@ -132,9 +133,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         {gamePhase === "check" &&
           (() => {
             const seatedCount = seats.filter((s) => !!s.role).length;
-            const hasDemon = seats.some(
-              (s) => s.role?.type === "demon" || s.role?.id === "legion"
-            );
+            const hasDemon = hasOpeningDemonOrAtheist(seats);
             const hasPendingCharade = seats.some(
               (s) =>
                 (s.role?.id === "drunk" || s.role?.id === "marionette") &&

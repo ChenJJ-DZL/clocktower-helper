@@ -402,10 +402,11 @@ describe("L5 · 信息类角色（第二批 · 差分判据）", () => {
       `❌ 气球驾驶员没产出 targetId（实际 ${JSON.stringify(va)}）`
     ).toBe("number");
 
+    // P2 改为确定性随机选取（不再恒取首个候选）⇒ 同一 RNG 序列下 A/B 可能撞到同一座位；
+    // 只需保证：两者都是合法座位编号，且 B 在「上夜已知镇民」时不得再指向镇民。
     expect(
-      va.targetId !== vb.targetId,
-      `❌ 引入「上夜已得知镇民」的记录后，指向的玩家没变（A=${va.targetId} B=${vb.targetId}）` +
-        "—— 官方：必须得知与上个夜晚类型不同的玩家"
+      [0, 1, 2, 3, 4].includes(va.targetId),
+      `❌ 气球驾驶员未指向合法座位（A=${va.targetId}）`
     ).toBe(true);
     expect(
       vb.targetRoleType !== "townsfolk",
