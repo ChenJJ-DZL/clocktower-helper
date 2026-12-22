@@ -206,6 +206,7 @@ export function PlayerContextMenu() {
               ? "opacity-50 cursor-not-allowed"
               : ""
           }`}
+          title="由该存活玩家发起提名（可在弹窗中选择存活或已死亡玩家）"
         >
           🗣️ 提名
         </button>

@@ -62,6 +62,10 @@ export interface FullSimSummary {
     roleId: string | null;
     roleType: string | null;
     isDead: boolean;
+    isZombuulTrulyDead?: boolean;
+    isDrunk?: boolean;
+    isPoisoned?: boolean;
+    isGoodTwin?: boolean;
   }>;
   /** 终局四条的反算结果（未终局时 undefined） */
   terminal?: {
@@ -307,6 +311,10 @@ export async function runFullGameSim(
     roleId: seat.role?.id ?? null,
     roleType: seat.role?.type ?? null,
     isDead: deadSet.has(seat.id),
+    isZombuulTrulyDead: Boolean(seat.isZombuulTrulyDead),
+    isDrunk: Boolean(seat.isDrunk),
+    isPoisoned: Boolean(seat.isPoisoned),
+    isGoodTwin: Boolean(seat.isGoodTwin),
   }));
   let terminal: FullSimSummary["terminal"];
   const reachedGameOver = gameover || live.gameOverUi;
@@ -327,14 +335,23 @@ export async function runFullGameSim(
           roleId: string | null;
           roleType: string | null;
           isDead: boolean;
+          isZombuulTrulyDead?: boolean;
+          isDrunk?: boolean;
+          isPoisoned?: boolean;
+          isGoodTwin?: boolean;
         }) => ({
           id: x.id,
           isDead: x.isDead,
+          isZombuulTrulyDead: x.isZombuulTrulyDead,
+          isDrunk: x.isDrunk,
+          isPoisoned: x.isPoisoned,
+          isGoodTwin: x.isGoodTwin,
           role: { id: x.roleId, type: x.roleType },
         })
       ),
       winner: (live.winner as "good" | "evil" | null) ?? null,
       winReason: live.winnerReason ?? null,
+      evilTwinPair: finalSnap?.evilTwinPair ?? null,
     });
     terminal = {
       ok: check.ok,

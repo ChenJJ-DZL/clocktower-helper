@@ -10,6 +10,11 @@
  * 且必须命中下列官方判因之一；拿不出胜因 ⇒ 仍然报红。
  */
 
+import {
+  type EvilTwinPairLike,
+  resolveEvilTwinPair,
+} from "./evilTwinHelper";
+
 export interface TerminalSeatLike {
   id: number;
   isDead?: boolean | null;
@@ -20,6 +25,8 @@ export interface TerminalSeatLike {
   isZombuulTrulyDead?: boolean | null;
   isDrunk?: boolean | null;
   isPoisoned?: boolean | null;
+  /** 镜像双子对立善良双子标记 */
+  isGoodTwin?: boolean | null;
   /** 异端分子 / 哲学家获得等来源 */
   philosopherGainedRole?: string | null;
   grantedRoleId?: string | null;
@@ -31,6 +38,8 @@ export interface TerminalCheckInput {
   winner: "good" | "evil" | null;
   /** 终局 UI「胜利依据」文案（专属胜利必须靠它自证） */
   winReason?: string | null;
+  /** 镜像双子显式配对 */
+  evilTwinPair?: EvilTwinPairLike | null;
 }
 
 export interface TerminalCheckResult {
@@ -112,7 +121,25 @@ export function verifyTerminalOutcome(
       s.grantedRoleId === "actor"
   );
 
-  const goodWouldWin = !demonAlive;
+  // 镜像双子 + 善良双子双方存活时，阻断恶魔死后的善良胜利（官方：Good can't win if you both live.）
+  const livingEvilTwin = alive.find(
+    (s) =>
+      s.role?.id === "evil_twin" &&
+      s.isPoisoned !== true &&
+      s.isDrunk !== true
+  );
+  let goodBlockedByEvilTwin = false;
+  if (livingEvilTwin) {
+    const twin = resolveEvilTwinPair(seats as any, input.evilTwinPair);
+    const goodTwinLive = twin.goodTwinSeat
+      ? seats.find((x) => x.id === twin.goodTwinSeat!.id)
+      : undefined;
+    if (twin.resolved && goodTwinLive && goodTwinLive.isDead !== true) {
+      goodBlockedByEvilTwin = true;
+    }
+  }
+
+  const goodWouldWin = !demonAlive && !goodBlockedByEvilTwin;
   const evilWouldWin = aliveCountable.length <= 2;
 
   const why = (input.winReason ?? "").trim();

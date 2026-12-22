@@ -560,8 +560,40 @@ test.describe("黯月初升 · G3 S05 沙巴洛斯双杀", () => {
     expect((await driveNight(page, [])).status, "首夜应到白天").toBe("day");
     expect((await driveDusk(page, {})).status, "第 1 昼应能直接入夜").toBe("night");
 
-    // 第 2 夜：沙巴洛斯选 1、2 号双杀
-    const n2 = await driveNight(page, [{ role: "shabaloth", targets: [1, 2] }]);
+    const n1Snap = await snapNow(page);
+    const gmSeat = (n1Snap?.seats ?? []).find((s: any) => s.role?.id === "grandmother");
+    const grandchildId = gmSeat?.grandchildId ?? -1;
+    // 动态挑选 2 名非免疫目标（避开恶魔/水手/月之子/愚者/祖母/旅店老板），
+    // 并显式指定旅店老板保护第 2 名 + 另一个非第 1 名目标，确保洗牌后不会因盲点挡掉第 1 名必死验证。
+    const vulnerableSeats = (n1Snap?.seats ?? [])
+      .filter(
+        (s: any) =>
+          !s.isDead &&
+          s.id !== shabaSeat &&
+          s.id !== innSeat &&
+          !["sailor", "moonchild", "fool", "grandmother"].includes(s.role?.id)
+      )
+      .sort((a: any, b: any) => {
+        const aGc = a.id === grandchildId ? 1 : 0;
+        const bGc = b.id === grandchildId ? 1 : 0;
+        return aGc - bGc || a.id - b.id;
+      });
+    expect(vulnerableSeats.length, "S05 应至少有 2 个可验证目标").toBeGreaterThanOrEqual(2);
+    const [target1, target2] = [vulnerableSeats[0].id + 1, vulnerableSeats[1].id + 1];
+    const innOther =
+      (n1Snap?.seats ?? []).find(
+        (s: any) => !s.isDead && s.id + 1 !== target1 && s.id + 1 !== target2 && s.id !== innSeat
+      ) ??
+      (n1Snap?.seats ?? []).find(
+        (s: any) => !s.isDead && s.id + 1 !== target1 && s.id + 1 !== target2
+      );
+    expect(innOther, "应存在旅店老板第 2 个非冲突保护目标").toBeTruthy();
+
+    // 第 2 夜：沙巴洛斯选 target1、target2 双杀；旅店老板保护 target2 与无关玩家
+    const n2 = await driveNight(page, [
+      { role: "shabaloth", targets: [target1, target2] },
+      { role: "innkeeper", targets: [target2, innOther.id + 1] },
+    ]);
     expect.soft(n2.status, "第 2 夜应到白天").toBe("day");
 
     const shabaStep = stepsOf(n2, "shabaloth").find((x) => /恶魔击杀/.test(x.dialog));
@@ -570,18 +602,15 @@ test.describe("黯月初升 · G3 S05 沙巴洛斯双杀", () => {
 
     const after = await snapNow(page);
     const dead = (after?.seats ?? []).filter((s: any) => s.isDead).map((s: any) => s.id + 1);
-    // 旅店老板（1号）会保护 2/3 号中的一人 ⇒ 1 号必死，2 号可能被保护。
-    expect.soft(dead, "沙巴洛斯选中的 1 号必须死亡").toContain(1);
+    expect.soft(dead, `沙巴洛斯选中的 ${target1} 号必须死亡`).toContain(target1);
     /**
      * 官方【祖母】：孙子被恶魔杀死 ⇒ 祖母连带暴毙。
-     * 本局的孙子是首夜随机指定的；若恰好是沙巴洛斯击杀的 1/2 号之一，
-     * 死亡人数会 +1（实测 1,2,8 = 两个目标 + 祖母）。
      */
     const gmSeatObj = (after?.seats ?? []).find(
       (s: any) => s.role?.id === "grandmother"
     );
     const grandchildAmongTargets =
-      gmSeatObj?.grandchildId === 0 || gmSeatObj?.grandchildId === 1;
+      gmSeatObj?.grandchildId === target1 - 1 || gmSeatObj?.grandchildId === target2 - 1;
     expect
       .soft(
         dead.length >= 1 && dead.length <= (grandchildAmongTargets ? 3 : 2),
@@ -1378,9 +1407,15 @@ test.describe("黯月初升 · G10 沙巴洛斯反刍", () => {
     expect((await driveNight(page, [])).status, "首夜应推进到白天").toBe("day");
     expect((await driveDusk(page, {})).status, "第 1 昼不提名应能入夜").toBe("night");
 
-    // 第 2 夜：杀两人
+    // 第 2 夜：杀两人（显式避开旅店老板自动保护冲突）
+    const innSeat = seatByRole(snap, "innkeeper");
+    const n2InnTargets = (snap.seats as any[])
+      .filter((s: any) => s.id !== victim1 && s.id !== victim2 && s.id !== innSeat)
+      .slice(0, 2)
+      .map((s: any) => s.id + 1);
     const n2 = await driveNight(page, [
       { role: "shabaloth", targets: [victim1 + 1, victim2 + 1], note: "杀两人" },
+      ...(n2InnTargets.length === 2 ? [{ role: "innkeeper", targets: n2InnTargets }] : []),
     ]);
     expect.soft(n2.status, "第 2 夜应推进到白天").toBe("day");
     const after2 = await snapNow(page);
@@ -1390,9 +1425,14 @@ test.describe("黯月初升 · G10 沙巴洛斯反刍", () => {
 
     expect((await driveDusk(page, {})).status, "第 2 昼不提名应能入夜").toBe("night");
 
-    // 第 3 夜：点「已死的第 1 个目标」+ 一个活人 ⇒ 前者被反刍
+    // 第 3 夜：点「已死的第 1 个目标」+ 一个活人 ⇒ 前者被反刍（同样显式指定旅店老板保护非目标存活座位）
+    const n3InnTargets = (after2?.seats ?? [])
+      .filter((s: any) => !s.isDead && s.id !== extra && s.id !== innSeat)
+      .slice(0, 2)
+      .map((s: any) => s.id + 1);
     const n3 = await driveNight(page, [
       { role: "shabaloth", targets: [victim1 + 1, extra + 1], note: "反刍上一夜的目标" },
+      ...(n3InnTargets.length === 2 ? [{ role: "innkeeper", targets: n3InnTargets }] : []),
     ]);
     expect.soft(n3.status, "第 3 夜应推进到白天").toBe("day");
 

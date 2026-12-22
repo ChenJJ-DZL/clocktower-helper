@@ -37,6 +37,9 @@ import { APP_VERSION } from "../../constants/version";
 import { sweetheartAbility } from "../../roles/new_engine/sweetheart.ability";
 import { isSeatBlockedByExorcist } from "../bmrMechanics";
 import { CERENOVUS_NOTICE_STEP_ID } from "../cerenovusNotice";
+import { LEGION_MUTUAL_RECOGNITION_ID } from "../../roles/demon/demonFirstNightHelper";
+import { EVIL_CONVERTED_NOTICE_ID } from "../nightStepIds";
+import { computeSetupComposition } from "../setupComposition";
 import { setDealRng } from "../dealRng";
 import { hasExecutionProof } from "../gameRules";
 import {
@@ -1013,6 +1016,9 @@ describe("B5 & M-13 & R-01 核心字段与版本同步", () => {
     for (const roleId of [
       "demon_info",
       "minion_info",
+      LEGION_MUTUAL_RECOGNITION_ID,
+      "good_twin_info",
+      EVIL_CONVERTED_NOTICE_ID,
       CERENOVUS_NOTICE_STEP_ID,
       "exorcist",
       "vortox",
@@ -1034,5 +1040,247 @@ describe("B5 & M-13 & R-01 核心字段与版本同步", () => {
     ) as { version: string };
     expect(APP_VERSION).toBe("W12.16");
     expect(pkg.version).toBe("W12.16");
+  });
+});
+
+describe("W12.16 增量核对：僵怖保护/真死与快速开始配比同步", () => {
+  const mkExecDeps = (overrides: Record<string, any> = {}) => {
+    const noop: any = vi.fn();
+    const seatsArg = overrides.seats ?? [];
+    return {
+      seats: seatsArg,
+      roles,
+      nightInfo: null,
+      currentModal: null,
+      gamePhase: "dusk",
+      nightCount: 2,
+      nominationMap: {},
+      initialSeats: seatsArg,
+      voteRecords: [],
+      isVortoxWorld: false,
+      todayExecutedId: null,
+      hasExecutedThisDay: false,
+      mastermindFinalDay: null,
+      winResult: null,
+      winReason: null,
+      setCurrentModal: noop,
+      setSeats: noop,
+      setSelectedActionTargets: noop,
+      setOutsiderDiedToday: noop,
+      setWakeQueueIds: noop,
+      setDeadThisNight: noop,
+      setTodayDemonVoted: noop,
+      setTodayExecutedId: noop,
+      setHasExecutedThisDay: noop,
+      setVotedThisRound: noop,
+      setNominationRecords: noop,
+      setNominationMap: noop,
+      setWinReason: noop,
+      setWinResult: noop,
+      setGamePhase: noop,
+      setMastermindFinalDay: noop,
+      setVoteInputValue: noop,
+      setShowVoteErrorToast: noop,
+      baseDispatch: noop,
+      addLog: noop,
+      addLogWithDeduplication: noop,
+      killPlayer: noop,
+      continueToNextAction: noop,
+      checkGameOver: noop,
+      isActorDisabledByPoisonOrDrunk: () => false,
+      getRegistrationCached: () => ({}),
+      saveHistory: noop,
+      hasUsedAbility: () => false,
+      markAbilityUsed: noop,
+      dispatch: noop,
+      getRandom: (arr: any[]) => arr[0],
+      getAliveNeighbors: () => [],
+      isGoodAlignment: () => true,
+      addPoisonMark: noop,
+      computeIsPoisoned: () => false,
+      handleNightAction: noop,
+      executePoisonActionFn: noop,
+      enqueueDeathTriggeredIfNeeded: noop,
+      nightLogic: { processDemonKill: () => "resolved", startNight: noop },
+      getMisinformation: {},
+      findNearestAliveNeighbor: () => null,
+      processingRef: { current: false },
+      onEnterNextNight: noop,
+      moonchildChainPendingRef: { current: false },
+      victoryRef: { current: false },
+      reviveSeat: noop,
+      insertIntoWakeQueueAfterCurrent: noop,
+      ...overrides,
+    } as any;
+  };
+
+  it("魔鬼代言人保护下的僵怖被处决时保持存活且不消耗假死生命", () => {
+    let currentSeats: Seat[] = [
+      mkSeat(0, "zombuul", {
+        zombuulLives: 1,
+        isFirstDeathForZombuul: false,
+        isZombuulTrulyDead: false,
+        isExecutionProtected: true,
+        statusEffects: [{ type: "execution_protected", source: "devils_advocate" }],
+      }),
+      mkSeat(1, "devils_advocate"),
+      mkSeat(2, "sailor"),
+      mkSeat(3, "grandmother"),
+      mkSeat(4, "chambermaid"),
+    ];
+    const setSeats = vi.fn((updater: any) => {
+      currentSeats =
+        typeof updater === "function" ? updater(currentSeats) : updater;
+    });
+    const killPlayer = vi.fn(() => {
+      currentSeats = currentSeats.map((s) =>
+        s.id === 0
+          ? {
+              ...s,
+              isDead: false,
+              isExecutionProtected: false,
+              statusEffects: [],
+            }
+          : s
+      );
+    });
+    const checkGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      useExecutionHandlers(
+        mkExecDeps({
+          seats: currentSeats,
+          setSeats,
+          killPlayer,
+          checkGameOver,
+        })
+      )
+    );
+
+    act(() => {
+      result.current.executePlayer(0);
+    });
+
+    const zom = currentSeats.find((s) => s.id === 0)!;
+    expect(zom.isDead).toBe(false);
+    expect((zom as any).zombuulLives).toBe(1);
+    expect((zom as any).isFirstDeathForZombuul).toBe(false);
+    expect((zom as any).isZombuulTrulyDead).toBe(false);
+    expect(checkGameOver).toHaveBeenCalled();
+  });
+
+  it("假死状态僵怖再次被处决时同步写入 isZombuulTrulyDead 并触发善良终局", () => {
+    const fakeDeadZombuul = mkSeat(0, "zombuul", {
+      isDead: true,
+      zombuulLives: 0,
+      isFirstDeathForZombuul: true,
+      isZombuulTrulyDead: false,
+    });
+    const initialSeats: Seat[] = [
+      fakeDeadZombuul,
+      mkSeat(1, "sailor"),
+      mkSeat(2, "grandmother"),
+      mkSeat(3, "chambermaid"),
+      mkSeat(4, "exorcist"),
+    ];
+    let currentSeats = initialSeats;
+    const setSeats = vi.fn((updater: any) => {
+      currentSeats =
+        typeof updater === "function" ? updater(currentSeats) : updater;
+    });
+    const checkGameOver = vi.fn();
+
+    const snap = processGameEvent(initialSeats, "dusk", {
+      type: "EXECUTE_PLAYER",
+      targetId: 0,
+    } as any);
+    const snapZom = snap.seats.find((s) => s.id === 0) as any;
+    expect(snapZom.isDead).toBe(true);
+    expect(snapZom.isZombuulTrulyDead).toBe(true);
+
+    const { result } = renderHook(() =>
+      useExecutionHandlers(
+        mkExecDeps({
+          seats: initialSeats,
+          nightCount: 4,
+          setSeats,
+          checkGameOver,
+        })
+      )
+    );
+
+    act(() => {
+      result.current.executePlayer(0);
+    });
+
+    const passedSeats = checkGameOver.mock.calls.at(-1)?.[0] as Seat[];
+    const passedZom = passedSeats.find((s) => s.id === 0) as any;
+    expect(passedZom.isZombuulTrulyDead).toBe(true);
+
+    const aliveGoodWin = verifyTerminalOutcome({
+      seats: passedSeats.map((s: any) => ({
+        id: s.id,
+        isDead: s.isDead,
+        isZombuulTrulyDead: s.isZombuulTrulyDead,
+        role: s.role,
+      })),
+      winner: "good",
+      winReason: "恶魔已死亡",
+    });
+    expect(aliveGoodWin.ok).toBe(true);
+
+    const fakeAliveCheck = verifyTerminalOutcome({
+      seats: [
+        { id: 0, isDead: true, isZombuulTrulyDead: false, role: { id: "zombuul", type: "demon" } },
+        { id: 1, isDead: false, role: { id: "sailor", type: "townsfolk" } },
+        { id: 2, isDead: true, role: { id: "grandmother", type: "townsfolk" } },
+        { id: 3, isDead: true, role: { id: "chambermaid", type: "townsfolk" } },
+        { id: 4, isDead: true, role: { id: "exorcist", type: "townsfolk" } },
+      ],
+      winner: "evil",
+      winReason: "仅剩2名存活玩家（含假死僵怖）",
+    });
+    expect(fakeAliveCheck.ok).toBe(true);
+  });
+
+  it("QuickStart appliedAdjustments 写入后与 GameSetup 配比校验完全一致", () => {
+    let rngState = 91002;
+    setDealRng(() => {
+      rngState = (rngState * 1664525 + 1013904223) >>> 0;
+      return rngState / 4294967296;
+    });
+    try {
+      const bmr = scripts.find((s) => s.id === "bad_moon_rising")!;
+      const res = generateAndSortQuickStartLineup(bmr, roles, 5);
+      const comp = computeSetupComposition(5, {
+        baronInPlay: res.hasBaron,
+        inPlayRoleIds: res.sortedRoles.map((r) => r.id),
+        godfatherAdjustment: res.appliedAdjustments?.godfatherAdjustment ?? 0,
+        balloonistAdjustment: res.appliedAdjustments?.balloonistAdjustment ?? 0,
+      });
+      expect(res.composition.outsider).toBe(comp.counts.outsider);
+      expect(res.composition.townsfolk).toBe(comp.counts.townsfolk);
+      expect(res.composition.minion).toBe(comp.counts.minion);
+      expect(res.composition.demon).toBe(comp.counts.demon);
+    } finally {
+      setDealRng(null);
+    }
+  });
+
+  it("恶魔已死但镜像双子与对立善良双子共存仅剩 2 人时，verifyTerminalOutcome 判 evil 合法", () => {
+    const check = verifyTerminalOutcome({
+      seats: [
+        { id: 0, isDead: true, role: { id: "no_dashii", type: "demon" } },
+        { id: 1, isDead: true, role: { id: "snake_charmer", type: "townsfolk" } },
+        { id: 2, isDead: false, isGoodTwin: true, role: { id: "savant", type: "townsfolk" } },
+        { id: 3, isDead: false, role: { id: "evil_twin", type: "minion" } },
+        { id: 4, isDead: true, role: { id: "oracle", type: "townsfolk" } },
+      ],
+      winner: "evil",
+      winReason: "存活人数仅剩 2 人",
+      evilTwinPair: { evilId: 3, goodId: 2 },
+    });
+    expect(check.ok).toBe(true);
+    expect(check.expected).toBe("evil");
   });
 });

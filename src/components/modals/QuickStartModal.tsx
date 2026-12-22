@@ -16,6 +16,11 @@ import {
 import { useGameContext } from "../../contexts/GameContext";
 import { ModalWrapper } from "./ModalWrapper";
 
+export interface QuickStartAppliedAdjustments {
+  godfatherAdjustment?: -1 | 0 | 1;
+  balloonistAdjustment?: 0 | 1;
+}
+
 export interface QuickStartModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -28,7 +33,8 @@ export interface QuickStartModalProps {
         apparentDemonRole?: Role | null;
         displayRole?: Role | null;
       }
-    >
+    >,
+    appliedAdjustments?: QuickStartAppliedAdjustments
   ) => void;
 }
 
@@ -66,6 +72,7 @@ export function QuickStartModal({
     >;
     hasBaron: boolean;
     warnings?: string[];
+    appliedAdjustments?: QuickStartAppliedAdjustments;
     composition: {
       townsfolk: number;
       outsider: number;
@@ -262,7 +269,11 @@ export function QuickStartModal({
                 const randomizedRoles = ensureMarionetteAdjacency(
                   shuffle(lineupData.sortedRoles)
                 );
-                onConfirm(selectedCount, randomizedRoles);
+                onConfirm(
+                  selectedCount,
+                  randomizedRoles,
+                  lineupData.appliedAdjustments
+                );
                 onClose();
               }
             }}

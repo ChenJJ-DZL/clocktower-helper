@@ -383,6 +383,15 @@ export function processGameEvent(
       // Execute
       target.isDead = true;
       target.isSentenced = true;
+      if (
+        target.role?.id === "zombuul" &&
+        ((target.zombuulLives ?? 1) <= 0 ||
+          target.isFirstDeathForZombuul === true ||
+          target.isZombuulTrulyDead === true)
+      ) {
+        target.isZombuulTrulyDead = true;
+        target.zombuulLives = 0;
+      }
       logs.push(`${target.id + 1}号 被处决`);
 
       // Trigger death events

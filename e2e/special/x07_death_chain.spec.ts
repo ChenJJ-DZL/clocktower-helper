@@ -180,10 +180,16 @@ test.describe("X07-03 沙巴洛斯反刍", () => {
      *   只给 1 个目标会让弹窗永不满足 ⇒ `driveNight` 空转到 201 步 timeout（实测踩过）。
      *   所以每晚都要给两个座位。
      */
+    const innSeat = seatOf(snap, "innkeeper");
     const victimA = safePool[0].id + 1;
     const victimA2 = safePool[1].id + 1; // 陪杀
+    const n2InnTargets = n1Seats
+      .filter((s: any) => !s.isDead && s.id + 1 !== victimA && s.id + 1 !== victimA2 && s.id !== innSeat)
+      .slice(0, 2)
+      .map((s: any) => s.id + 1);
     const n2 = await driveNight(page, [
       { role: "shabaloth", targets: [victimA, victimA2], note: "吃掉 A 与陪杀" },
+      ...(n2InnTargets.length === 2 ? [{ role: "innkeeper", targets: n2InnTargets }] : []),
     ]);
     expect.soft(n2.status, "第 2 夜应推进到白天").toBe("day");
     const after2 = await snapNow(page);
@@ -194,6 +200,10 @@ test.describe("X07-03 沙巴洛斯反刍", () => {
     // 第 2 昼不提名 → 第 3 夜：**点上一夜被吃掉的 A（已死）+ 新目标 B** ⇒ A 反刍、B 死亡
     expect((await driveDusk(page, {})).status, "第 2 昼应能直接入夜").toBe("night");
     const victimB = safePool[2].id + 1;
+    const n3InnTargets = (after2?.seats ?? [])
+      .filter((s: any) => !s.isDead && s.id + 1 !== victimB && s.id !== innSeat)
+      .slice(0, 2)
+      .map((s: any) => s.id + 1);
     /**
      * 🔴 2026-10-23 改法：**反刍不再需要单独的「吐出」按钮**。
      *
@@ -214,6 +224,7 @@ test.describe("X07-03 沙巴洛斯反刍", () => {
         targets: [victimA, victimB],
         note: "反刍上一夜吃掉的 A，同时杀掉 B",
       },
+      ...(n3InnTargets.length === 2 ? [{ role: "innkeeper", targets: n3InnTargets }] : []),
     ]);
     expect.soft(n3.status, "第 3 夜应推进到白天").toBe("day");
 
@@ -355,6 +366,7 @@ test.describe("X07-12 全灭终局", () => {
      */
     const snap = await bootS(page, "S05"); // 9 人局，沙巴洛斯每晚必杀 2 人
     const shabSeat = seatOf(snap, "shabaloth");
+    const innSeat = seatOf(snap, "innkeeper");
 
     expect((await driveNight(page, [])).status, "首夜应到白天").toBe("day");
 
@@ -397,8 +409,20 @@ test.describe("X07-12 全灭终局", () => {
         });
       if (safeOrder.length < 2) break;
       const picks = safeOrder.slice(0, 2).map((s: any) => s.id + 1);
+      const innNonConflict = beforeSeats
+        .filter((s: any) => !s.isDead && !picks.includes(s.id + 1) && s.id !== innSeat)
+        .slice(0, 2)
+        .map((s: any) => s.id + 1);
+      const innFallback =
+        innNonConflict.length === 2
+          ? innNonConflict
+          : beforeSeats
+              .filter((s: any) => !s.isDead && !picks.includes(s.id + 1))
+              .slice(0, 2)
+              .map((s: any) => s.id + 1);
       const rep = await driveNight(page, [
         { role: "shabaloth", targets: picks, note: "每夜双杀" },
+        ...(innFallback.length === 2 ? [{ role: "innkeeper", targets: innFallback }] : []),
       ]);
       if (rep.status === "gameover") {
         sawGameOver = true;

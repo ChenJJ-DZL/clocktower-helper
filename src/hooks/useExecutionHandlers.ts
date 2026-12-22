@@ -309,7 +309,22 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
        *   ⇒ 「处决死弄臣反而复活」（X05 seed=94035 实测 I2-resurrect）。
        *   这里只登记“今日已处决”并走正常结果弹窗，不调 killPlayer / 能力保护链。
        */
-      if (t.isDead === true) {
+      const protectedByDa = isProtectedByDevilsAdvocate(t);
+      const protectedByLeech = isProtectedByAliveLeechHost(
+        seatsSnapshot,
+        t,
+        "execution"
+      );
+      const protectedByTeaLady = hasTeaLadyProtection(t, seatsSnapshot);
+      const executionProtectedBeforeDeath =
+        protectedByDa ||
+        protectedByLeech ||
+        protectedByTeaLady ||
+        hasExecutionProof(t);
+      const isZombuulFakeDead =
+        t.role.id === "zombuul" && t.isZombuulTrulyDead !== true;
+
+      if (t.isDead === true && !isZombuulFakeDead) {
         dispatch({ type: "EXECUTE_PLAYER", targetId: id });
         setTodayExecutedId(id);
         setHasExecutedThisDay?.(true);
@@ -320,22 +335,31 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
       }
 
       // --- Modular onExecution Support ---
-      const execResult = handleExecution({
-        executedSeat: t,
-        seats,
-        gamePhase,
-        nightCount,
-        nominationMap,
-        forceExecution: options?.forceExecution,
-        skipLunaticRps: options?.skipLunaticRps,
-        setSeats,
-        setWinResult,
-        setWinReason,
-        setGamePhase,
-        addLog,
-        checkGameOver,
-        setCurrentModal,
-      });
+      // 🧟 僵怖若已被魔鬼代言人/茶艺师/痢蛭宿主等处决保护免疫，先跳过 onExecution，
+      // 避免在「并未死亡」时白白消耗 zombuulLives (1 → 0) 与置假死标记。
+      const skipZombuulHandleExecution =
+        t.role.id === "zombuul" &&
+        !options?.forceExecution &&
+        executionProtectedBeforeDeath;
+
+      const execResult = skipZombuulHandleExecution
+        ? { handled: false }
+        : handleExecution({
+            executedSeat: t,
+            seats,
+            gamePhase,
+            nightCount,
+            nominationMap,
+            forceExecution: options?.forceExecution,
+            skipLunaticRps: options?.skipLunaticRps,
+            setSeats,
+            setWinResult,
+            setWinReason,
+            setGamePhase,
+            addLog,
+            checkGameOver,
+            setCurrentModal,
+          });
 
       // If modular logic handled it or returned shouldWait, handle cleanly without swallowing Saint/Psychopath modals
       if (execResult && (execResult.handled || execResult.shouldWait)) {
@@ -473,15 +497,8 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         return true;
       }
 
-      const protectedByDa = isProtectedByDevilsAdvocate(t);
       const savedByFool =
         t.role.id === "fool" && canFoolSurvive(t, { ignoreAlive: true });
-      const protectedByLeech = isProtectedByAliveLeechHost(
-        seatsSnapshot,
-        t,
-        "execution"
-      );
-      const protectedByTeaLady = hasTeaLadyProtection(t, seatsSnapshot);
       const survivedExecution =
         protectedByDa ||
         savedByFool ||
@@ -501,9 +518,22 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         skipGameOverCheck: true,
       });
       if (!survivedExecution) {
-        seatsSnapshot = seatsSnapshot.map((s) =>
-          s.id === id ? { ...s, isDead: true, executedToday: true } : s
-        );
+        seatsSnapshot = seatsSnapshot.map((s) => {
+          if (s.id !== id) return s;
+          const zombuulTrulyDeadNow =
+            s.role?.id === "zombuul" &&
+            ((s.zombuulLives ?? 1) <= 0 ||
+              s.isFirstDeathForZombuul === true ||
+              s.isZombuulTrulyDead === true);
+          return {
+            ...s,
+            isDead: true,
+            executedToday: true,
+            ...(zombuulTrulyDeadNow
+              ? { isZombuulTrulyDead: true, zombuulLives: 0 }
+              : {}),
+          };
+        });
         addLog(`⚖️ ${id + 1}号玩家被处决死亡`);
       } else {
         seatsSnapshot = seatsSnapshot.map((s) =>

@@ -517,10 +517,11 @@ export function TableCenterHUD({
             title="显示/隐藏旅行者座位行；点击可添加旅行者（最多 4 名，不占玩家座位；落座后也可加入/离开）"
           >
             <span className="flex flex-col items-start leading-tight">
-              <span className="text-xs text-sky-200/80">旅行者座位 · 点击展开</span>
+              <span className="text-xs text-sky-200/80">
+                {showTravelerRow ? "点击收起 ▾" : "点击展开 ▸"}
+              </span>
               <span className="text-xl font-bold">
                 🧳 旅行者 {travelerCount}/{TRAVELER_MAX}
-                {showTravelerRow ? " ▾" : " ▸"}
               </span>
             </span>
           </button>

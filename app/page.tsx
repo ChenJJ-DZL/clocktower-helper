@@ -173,8 +173,14 @@ export default function Home() {
     const max = Math.min(15, selectedScript.maxPlayers ?? 15);
     // 默认尽量取 15 人标准局；小剧本（无上愉悦 5-8 / 窃窃私语 7-10）自动落在上限
     const targetCount = Math.min(max, Math.max(min, 15));
-    const gfAdj = (controller as any).godfatherAdjustment ?? 0;
-    const blAdj = (controller as any).balloonistAdjustment ?? 0;
+    const gfAdj =
+      gameState.godfatherAdjustment ??
+      (controller as any).godfatherAdjustment ??
+      0;
+    const blAdj =
+      gameState.balloonistAdjustment ??
+      (controller as any).balloonistAdjustment ??
+      0;
     const result = generateAndSortQuickStartLineup(
       selectedScript,
       roles,
@@ -241,9 +247,10 @@ export default function Home() {
       townsfolk: allRoles.filter((r: any) => r.type === "townsfolk"),
       demon: allRoles.filter((r: any) => r.type === "demon"),
     };
+    const inPlayIds = new Set(newSeats.map((s: any) => s.role?.id));
+    const usedCharadeIds = new Set<string>();
     const drunkSeat = newSeats.find((s: any) => s.role?.id === "drunk");
     if (drunkSeat && !(drunkSeat as any).charadeRole) {
-      const inPlayIds = new Set(newSeats.map((s: any) => s.role?.id));
       const pool = groups.townsfolk.filter(
         (r: any) => r.id !== "drunk" && !inPlayIds.has(r.id)
       );
@@ -251,8 +258,36 @@ export default function Home() {
       const bag = pool.length > 0 ? pool : fallback;
       if (bag.length > 0) {
         const c = bag[Math.floor(Math.random() * bag.length)];
+        usedCharadeIds.add(c.id);
         (drunkSeat as any).charadeRole = { id: c.id, name: c.name, type: c.type };
         (drunkSeat as any).displayRole = { id: c.id, name: c.name, type: c.type };
+      }
+    }
+    const marionetteSeat = newSeats.find(
+      (s: any) => s.role?.id === "marionette"
+    );
+    if (marionetteSeat && !(marionetteSeat as any).charadeRole) {
+      const pool = groups.townsfolk.filter(
+        (r: any) =>
+          r.id !== "drunk" &&
+          !inPlayIds.has(r.id) &&
+          !usedCharadeIds.has(r.id)
+      );
+      const fallback = groups.townsfolk.filter((r) => r.id !== "drunk");
+      const bag = pool.length > 0 ? pool : fallback;
+      if (bag.length > 0) {
+        const c = bag[Math.floor(Math.random() * bag.length)];
+        usedCharadeIds.add(c.id);
+        (marionetteSeat as any).charadeRole = {
+          id: c.id,
+          name: c.name,
+          type: c.type,
+        };
+        (marionetteSeat as any).displayRole = {
+          id: c.id,
+          name: c.name,
+          type: c.type,
+        };
       }
     }
     const lunaticSeat = newSeats.find((s: any) => s.role?.id === "lunatic");
@@ -290,12 +325,22 @@ export default function Home() {
         let roleName = s.role?.name || "未知";
         if (s.role?.id === "drunk" && s.charadeRole?.name) {
           roleName = `酒鬼(伪:${s.charadeRole.name})`;
+        } else if (s.role?.id === "marionette" && s.charadeRole?.name) {
+          roleName = `提线木偶(伪:${s.charadeRole.name})`;
         } else if (s.role?.id === "lunatic" && s.apparentDemonRole?.name) {
           roleName = `疯子(伪:${s.apparentDemonRole.name})`;
         }
         return `${s.id + 1}号${roleName}`;
       })
       .join("、");
+    dispatch(
+      gameActions.updateState({
+        godfatherAdjustment:
+          result.appliedAdjustments?.godfatherAdjustment ?? 0,
+        balloonistAdjustment:
+          result.appliedAdjustments?.balloonistAdjustment ?? 0,
+      })
+    );
     addLogWithDeduplication?.(
       `⚡ 快速测试（${newSeats.length}人落座）：${details}`
     );
@@ -303,7 +348,10 @@ export default function Home() {
   }, [
     selectedScript,
     seats,
+    gameState.godfatherAdjustment,
+    gameState.balloonistAdjustment,
     controller,
+    dispatch,
     addLogWithDeduplication,
     proceedToCheckPhase,
   ]);
@@ -318,7 +366,11 @@ export default function Home() {
           apparentDemonRole?: Role | null;
           displayRole?: Role | null;
         }
-      >
+      >,
+      appliedAdjustments?: {
+        godfatherAdjustment?: -1 | 0 | 1;
+        balloonistAdjustment?: 0 | 1;
+      }
     ) => {
       if (!selectedScript || !sortedRoles || sortedRoles.length === 0) return;
 
@@ -376,6 +428,10 @@ export default function Home() {
         gameActions.updateState({
           seats: newSeats,
           initialSeats: JSON.parse(JSON.stringify(newSeats)),
+          godfatherAdjustment:
+            appliedAdjustments?.godfatherAdjustment ?? 0,
+          balloonistAdjustment:
+            appliedAdjustments?.balloonistAdjustment ?? 0,
         })
       );
       dispatch(gameActions.saveHistory({ seats: newSeats }));

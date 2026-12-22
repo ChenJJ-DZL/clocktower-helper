@@ -620,7 +620,7 @@ export const GameStage = () => {
       nightCount,
       deadThisNight,
       isGoodAlignment,
-      currentRoleId: nightInfo?.effectiveRole?.id ?? null,
+      currentRoleId: nightInfo?.roleId ?? nightInfo?.effectiveRole?.id ?? null,
     });
     const merged: string[] = [];
     const seen = new Set<string>();
@@ -634,6 +634,8 @@ export const GameStage = () => {
   }, [
     gamePhase,
     nightInfo?.guide,
+    nightInfo?.roleId,
+    nightInfo?.effectiveRole?.id,
     seats,
     nightCount,
     deadThisNight,

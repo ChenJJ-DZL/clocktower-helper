@@ -30,6 +30,12 @@
   - `npm run build`（`next build`）：编译与静态页面导出成功。
   - 针对性 Playwright E2E（8 组 spec 共 54 条，运行于本地 `127.0.0.1:3100`）：**50 passed / 4 failed**（`poppyganda/cerenovus_notice_queue`、`fabled_traveler_flow`、`sects_and_violets`、`trouble_brewing/game_end_regression`、`d1_seat_click`、`smoke` 全部通过；4 条失败为既有的 `center_hud_no_overlap` fabled 双行按钮视口越界及 `bad_moon_rising` S05 沙巴洛斯用例未显式指定同座次旅店老板默认保护目标导致的测试冲突，非本次改动引入）。
 
+### 四、增量核对与二次回归修复（2026-12-22）
+- **僵怖魔鬼代言人保护与真死持久化闭环**：`useExecutionHandlers.ts::executePlayer` 在调用 `handleExecution` 前先校验魔鬼代言人 / 茶艺师 / 痢蛭宿主 / 通用处决保护，避免保护生效时误扣僵怖假死生命 `zombuulLives`；同时放行假死态僵怖的第二次处决并同步更新 `seatsSnapshot` 与 `app/gameLogic.ts::EXECUTE_PLAYER` 中的 `isZombuulTrulyDead: true`、`zombuulLives: 0`，确保处决立即推进善良终局。
+- **快速开始配比修正同步与提线木偶伪装**：`QuickStartModal.tsx` 将 `appliedAdjustments` 随 `onConfirm` 传回 `GameSetup.tsx` 与 `app/page.tsx::handleQuickStart`，连同 `handleQuickTest` 一并同步 `godfatherAdjustment` / `balloonistAdjustment` 状态，消除抽中教父或气球驾驶员后点击开始游戏时的「阵容配置错误」弹窗阻断；`handleQuickTest` 同步补全提线木偶（`marionette`）不在场镇民伪装身份。
+- **中央 HUD 与提示 UI 收口**：收紧 `TableCenterHUD.tsx` 旅行者展开按钮双行文案宽度（保持 15 人局传奇按钮同行与 `min-h-[68px]` 高度契约），消除 `fabled` 场景在 `1280×720` 下与座位椭圆内沿的越界重叠；`GameStage.tsx` 将 `nightInfo?.roleId ?? nightInfo?.effectiveRole?.id` 与对应依赖传入 `getStorytellerTips` 并在 `storytellerTips.ts` 补充军团互认/善良双子/邪恶转化提示；`PlayerContextMenu.tsx` 为存活玩家「提名」按钮补充规则说明提示。
+- **终局判据与 E2E 用例消除冲突**：`terminalRules.ts::verifyTerminalOutcome` 复用 `evilTwinHelper::resolveEvilTwinPair` 对齐「恶魔已死但镜像双子与对立善良双子共存时善良无法获胜，仅剩 2 人判邪恶胜」规则；`fullSimRunner.ts` 在终局快照保留 `isZombuulTrulyDead` / `isDrunk` / `isPoisoned` / `isGoodTwin` 与 `evilTwinPair`；`bad_moon_rising/role_scenarios.spec.ts`（G3/G10）与 `special/x07_death_chain.spec.ts`（X07-03/X07-12）显式指定 S05 旅店老板非冲突保护目标。
+
 ## W12.16 — 盲区收口：异端分子判胜 / 限（Xaan）中毒 / 毒源动态失效 / 范例与 E2E 补盲（2026-12-16）
 
 > 承接 W12.15.326 之后的增量审计：把已检出问题残留边角、新判胜未登记、官方范例与 E2E 断言盲区一并收口（未升版本号，应用版本仍为 W12.15.326）。

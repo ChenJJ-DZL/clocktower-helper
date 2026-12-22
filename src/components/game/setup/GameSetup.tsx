@@ -110,7 +110,11 @@ interface GameSetupProps {
         apparentDemonRole?: Role | null;
         displayRole?: Role | null;
       }
-    >
+    >,
+    appliedAdjustments?: {
+      godfatherAdjustment?: -1 | 0 | 1;
+      balloonistAdjustment?: 0 | 1;
+    }
   ) => void;
   onOpenCharadeModal?: (targetSeatId?: number | null) => void;
 }
@@ -1203,9 +1207,9 @@ export default function GameSetup({
         isOpen={showQuickStartModal}
         onClose={() => setShowQuickStartModal(false)}
         selectedScript={selectedScript}
-        onConfirm={(count, sortedRoles) => {
+        onConfirm={(count, sortedRoles, appliedAdjustments) => {
           if (onQuickStart) {
-            onQuickStart(count, sortedRoles);
+            onQuickStart(count, sortedRoles, appliedAdjustments);
           } else if (onQuickTest) {
             onQuickTest();
           }
