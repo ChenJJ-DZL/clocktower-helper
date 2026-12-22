@@ -19,115 +19,32 @@ import type { Role, Seat } from "../../app/data";
 import { isPlayerEvil } from "../../app/gameLogic";
 import { canScapegoatSubstitute } from "./expansionMechanics";
 import { isSeatAlive } from "./seatAlive";
+import {
+  hasTravelerRole,
+  isTravelerEvil,
+  isTravelerSlotId,
+  listAliveTravelerSlots,
+  travelerExecutedId,
+  travelerIndexOfExecutedId,
+  travelerIndexOfSlotId,
+  travelerRoleAtSlotId,
+  travelerSlotId,
+  type TravelerAlignments,
+  type TravelerSlot,
+} from "./travelerSlots";
 
-/**
- * 旅行者阵营映射：key = `travelers` 槽位下标（0..3），value = 本局说书人指定的阵营。
- *
- * ⚠️ 为什么不用 `role.type` 表达：`role.type` 是**角色定义**的静态属性（一局内不变），
- *   而旅行者阵营是**本局选择**（每局可不同）；混用会污染角色表并牵连
- *   `resolveRoleType()` 等扁平兼容逻辑。故走独立 state，与 seats 解耦。
- */
-export type TravelerAlignments =
-  | { [slot: number]: "good" | "evil" }
-  | null
-  | undefined;
-
-/**
- * 旅行者阵营判据（唯一收口）。
- *
- * ⭐⭐ 背景（2026-10-16 P0 缺陷）：`utils/seatAlignment.ts:66` 把 `traveler`
- * 硬编码进 `GOOD_ROLE_TYPES` ⇒ 任何走 `isPlayerGood/isSeatGood` 的判定
- * 都把旅行者**永远判为善良**，邪恶旅行者无法表达。
- * ⇒ 旅行者阵营一律走本函数（读说书人指定的 `alignments`），**禁止**再走 seat 系判据。
- */
-export function isTravelerEvil(
-  alignments: TravelerAlignments,
-  slot: number
-): boolean {
-  return alignments?.[slot] === "evil";
-}
-
-/**
- * travelers 索引 → **旅行者插槽 id**（负数编码，见文件头）。
- *
- * ⭐ 这是旅行者在「一切以数字 id 为键的流程」里的唯一表示：
- *   · 处决记录 `todayExecutedId`（`travelerExecutedId` 只是它的语义别名）
- *   · 投票者列表（旅行者可投票；投票 UI / 日志 / `votedThisRound` 都是 `number[]`）
- *   · 流放记录（`proposeExile({ targetKind: "traveler", targetId })` 复用同一编码）
- *   三处共用一份编码 ⇒ 任何一处改动都必须同时满足其它两处（单点定义在**这里**）。
- */
-export function travelerSlotId(travelerIndex: number): number {
-  return -(travelerIndex + 1);
-}
-
-/** 旅行者插槽 id → travelers 索引；非本编码返回 null */
-export function travelerIndexOfSlotId(
-  id: number | null | undefined
-): number | null {
-  if (typeof id !== "number" || !Number.isInteger(id) || id >= 0) return null;
-  return -id - 1;
-}
-
-/** 是否为旅行者插槽 id（负数整数）。用于把「旅行者投票者」与「座位投票者」分流。 */
-export function isTravelerSlotId(id: unknown): boolean {
-  return typeof id === "number" && Number.isInteger(id) && id < 0;
-}
-
-/** 处决记录用的旅行者 id（= 插槽 id，保留旧名以免大面积改名） */
-export function travelerExecutedId(travelerIndex: number): number {
-  return travelerSlotId(travelerIndex);
-}
-
-/** 处决记录里的旅行者 id → travelers 索引；非本编码返回 null */
-export function travelerIndexOfExecutedId(
-  id: number | null | undefined
-): number | null {
-  return travelerIndexOfSlotId(id);
-}
-
-/** 存活的旅行者槽位（槽位非 null = 在场；旅行者的"死亡/离场"就是把槽位置 null） */
-export interface TravelerSlot {
-  /** 槽位下标 0..3 */
-  index: number;
-  /** 旅行者插槽 id（负数） */
-  slotId: number;
-  role: Role;
-}
-
-/**
- * 列出当前**在场**的旅行者槽位。
- *
- * ⚠️ 一切旅行者遍历都必须走本函数，**禁止** `seats.filter(s => s.role.type === "traveler")`
- *   —— 旅行者不占 seats，那种写法恒为空数组（本轮多次踩到）。
- */
-export function listAliveTravelerSlots(
-  travelers: (Role | null)[] | null | undefined
-): TravelerSlot[] {
-  if (!Array.isArray(travelers)) return [];
-  const out: TravelerSlot[] = [];
-  travelers.forEach((role, index) => {
-    if (role) out.push({ index, slotId: travelerSlotId(index), role });
-  });
-  return out;
-}
-
-/** 场上是否存在某个旅行者角色（按 id；槽位非 null 即在场） */
-export function hasTravelerRole(
-  travelers: (Role | null)[] | null | undefined,
-  roleId: string
-): boolean {
-  return listAliveTravelerSlots(travelers).some((t) => t.role.id === roleId);
-}
-
-/** 旅行者插槽 id → 该槽位的角色（不在场/非法返回 null） */
-export function travelerRoleAtSlotId(
-  travelers: (Role | null)[] | null | undefined,
-  slotId: number | null | undefined
-): Role | null {
-  const index = travelerIndexOfSlotId(slotId);
-  if (index === null || !Array.isArray(travelers)) return null;
-  return travelers[index] ?? null;
-}
+export {
+  hasTravelerRole,
+  isTravelerEvil,
+  isTravelerSlotId,
+  listAliveTravelerSlots,
+  travelerExecutedId,
+  travelerIndexOfExecutedId,
+  travelerIndexOfSlotId,
+  travelerRoleAtSlotId,
+  travelerSlotId,
+};
+export type { TravelerAlignments, TravelerSlot };
 
 /**
  * 统一的**投票者显示名**（座位与旅行者共用一套口径）。

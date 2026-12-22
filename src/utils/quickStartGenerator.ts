@@ -145,6 +145,11 @@ export function generateAndSortQuickStartLineup(
     }
   >;
   hasBaron: boolean;
+  warnings: string[];
+  appliedAdjustments?: {
+    godfatherAdjustment?: -1 | 0 | 1;
+    balloonistAdjustment?: 0 | 1;
+  };
   composition: {
     townsfolk: number;
     outsider: number;
@@ -177,6 +182,11 @@ export function generateAndSortQuickStartLineup(
   let pickedTownsfolk: Role[] = [];
   let finalDemons: Role[] = [];
   let hasBaron = false;
+  let compositionWarnings: string[] = [];
+  let appliedGodfatherAdjustment: -1 | 0 | 1 | undefined =
+    setupAdjustments?.godfatherAdjustment;
+  let appliedBalloonistAdjustment: 0 | 1 | undefined =
+    setupAdjustments?.balloonistAdjustment;
 
   if (forcedRoles) {
     /**
@@ -271,6 +281,20 @@ export function generateAndSortQuickStartLineup(
       // ⚠️⚠️ 2026-10-21：setup 修正角色（方古 / 亡骨魔 / 教父 / 气球驾驶员）的配比
       //   修正也统一由 `computeSetupComposition` 出数 —— 把**已抽到的**
       //   爪牙 + 恶魔 id 传进去（这四种角色在本仓分属爪牙/恶魔，抽到即在场）。
+      const hasGodfather = pickedMinions.some((r) => r.id === "godfather");
+      // 官方【教父】：[-1 或 +1 外来者]，随机发牌未指定具体偏移时不得恒为 0。
+      const effectiveGodfatherAdj: -1 | 0 | 1 | undefined =
+        hasGodfather &&
+        (setupAdjustments?.godfatherAdjustment == null ||
+          setupAdjustments.godfatherAdjustment === 0)
+          ? nextDealRandom() < 0.5
+            ? -1
+            : 1
+          : setupAdjustments?.godfatherAdjustment;
+      if (hasGodfather) {
+        appliedGodfatherAdjustment = effectiveGodfatherAdj;
+      }
+
       const composition = computeSetupComposition(playerCount, {
         baronInPlay: hasBaron,
         availableOutsiderPool: groups.outsider.length,
@@ -281,7 +305,11 @@ export function generateAndSortQuickStartLineup(
           ...pickedDemon.map((r) => r.id),
         ],
         ...(setupAdjustments ?? {}),
+        ...(effectiveGodfatherAdj !== undefined
+          ? { godfatherAdjustment: effectiveGodfatherAdj }
+          : {}),
       });
+      compositionWarnings = composition.warnings;
       const outsiderCount = composition.counts.outsider;
       const townsfolkCount = composition.counts.townsfolk;
       if (composition.warnings.length > 0) {
@@ -294,6 +322,49 @@ export function generateAndSortQuickStartLineup(
 
       pickedOutsiders = pick(groups.outsider, outsiderCount);
       pickedTownsfolk = pick(groups.townsfolk, townsfolkCount);
+      // 🎈 若气球驾驶员在抽取后落入本局且未显式指定 +1，随机发牌可在 [0 or +1] 之间行使一次调整（若池有余量则重算）
+      const hasBalloonist = pickedTownsfolk.some((r) => r.id === "balloonist");
+      if (
+        hasBalloonist &&
+        setupAdjustments?.balloonistAdjustment == null &&
+        nextDealRandom() < 0.5 &&
+        groups.outsider.length > outsiderCount &&
+        townsfolkCount > 0
+      ) {
+        const blComp = computeSetupComposition(playerCount, {
+          baronInPlay: hasBaron,
+          availableOutsiderPool: groups.outsider.length,
+          inPlayRoleIds: [
+            ...pickedTownsfolk.map((r) => r.id),
+            ...pickedMinions.map((r) => r.id),
+            ...pickedDemon.map((r) => r.id),
+          ],
+          ...(setupAdjustments ?? {}),
+          ...(effectiveGodfatherAdj !== undefined
+            ? { godfatherAdjustment: effectiveGodfatherAdj }
+            : {}),
+          balloonistAdjustment: 1,
+        });
+        compositionWarnings = blComp.warnings;
+        if (blComp.counts.outsider > pickedOutsiders.length) {
+          appliedBalloonistAdjustment = 1;
+          pickedOutsiders = pick(groups.outsider, blComp.counts.outsider);
+          // 保留抽中气球驾驶员本身，再从其余镇民补足数量
+          const blRole = pickedTownsfolk.find((r) => r.id === "balloonist")!;
+          const otherTownsfolk = pickedTownsfolk.filter((r) => r.id !== "balloonist");
+          const poolOthers = shuffle(
+            groups.townsfolk.filter((r) => r.id !== "balloonist")
+          );
+          const extra = poolOthers.filter(
+            (r) => !otherTownsfolk.some((x) => x.id === r.id)
+          );
+          const rebuilt = [blRole, ...otherTownsfolk, ...extra].slice(
+            0,
+            blComp.counts.townsfolk
+          );
+          pickedTownsfolk = rebuilt;
+        }
+      }
       finalDemons = pickedDemon;
     }
   }
@@ -362,6 +433,15 @@ export function generateAndSortQuickStartLineup(
   return {
     sortedRoles: finalRoles,
     hasBaron,
+    warnings: compositionWarnings,
+    appliedAdjustments: {
+      ...(appliedGodfatherAdjustment !== undefined
+        ? { godfatherAdjustment: appliedGodfatherAdjustment }
+        : {}),
+      ...(appliedBalloonistAdjustment !== undefined
+        ? { balloonistAdjustment: appliedBalloonistAdjustment }
+        : {}),
+    },
     composition: {
       townsfolk: pickedTownsfolk.length,
       outsider: pickedOutsiders.length,

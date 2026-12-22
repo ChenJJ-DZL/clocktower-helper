@@ -1381,6 +1381,8 @@ export function useGameController() {
       // 🐋👁️🛐 P1-5 特殊判胜计数（ref + 落库 patch）
       specialWinRef,
       patchSpecialWin,
+      travelers,
+      travelerAlignments,
       // 🔴 共享座位镜像：杜绝「控制器 ref 已更新、dispatcher ref 仍是上一帧」
       //   导致的 checkGameOver 旧数组写回（贞洁者处决被抹掉的根因）
       //   ⚠️ 必须是**最后一个实参**（status_details_contract 棘轮）
@@ -2358,7 +2360,8 @@ export function useGameController() {
       if (!victoryRef.current) {
         const mayorWin = resolveMayorDuskWin(
           seatsRef.current,
-          hasExecutionToday
+          hasExecutionToday,
+          travelers
         );
         if (mayorWin) {
           const finalWinner =
@@ -2455,6 +2458,7 @@ export function useGameController() {
     hasExecutedThisDay,
     checkGameOver,
     victoryRef,
+    travelers,
   ]);
 
   // 初始化/刷新夜晚步骤信息

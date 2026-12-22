@@ -13,9 +13,15 @@ import { appendExecutedDeathTriggeredToQueue } from "../utils/dynamicQueueGenera
 import { resolveEvilTwinPair } from "../utils/evilTwinHelper";
 import { FABLED_SEAT_ID } from "../utils/fabledLock";
 import {
+  canFoolSurvive,
+  isProtectedByDevilsAdvocate,
+} from "../utils/bmrMechanics";
+import {
+  hasExecutionProof,
   hasTeaLadyProtection,
   isBaristaCleared,
 } from "../utils/gameRules";
+import { isProtectedByAliveLeechHost } from "../utils/leechHostRule";
 import { shouldZeroLegionVote } from "../utils/legionVoteRule";
 import { resolveMastermindExtraDay } from "../utils/mastermindRule";
 import {
@@ -344,8 +350,10 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
           (t.role.id === "psychopath" && !options?.skipLunaticRps);
         if (!isInteractiveFallbackRole) {
           if (t.role.id === "zombuul" && execResult.handled) {
+            setTodayExecutedId(id);
             setHasExecutedThisDay?.(true);
             setNominationMap({});
+            checkGameOver(seatsSnapshot, id, false);
             return false;
           }
           return Boolean(execResult.shouldWait);
@@ -465,8 +473,25 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         return true;
       }
 
+      const protectedByDa = isProtectedByDevilsAdvocate(t);
+      const savedByFool =
+        t.role.id === "fool" && canFoolSurvive(t, { ignoreAlive: true });
+      const protectedByLeech = isProtectedByAliveLeechHost(
+        seatsSnapshot,
+        t,
+        "execution"
+      );
+      const protectedByTeaLady = hasTeaLadyProtection(t, seatsSnapshot);
+      const survivedExecution =
+        protectedByDa ||
+        savedByFool ||
+        protectedByLeech ||
+        protectedByTeaLady ||
+        hasExecutionProof(t);
+
       // Atomic Dispatch
       setTodayExecutedId(id);
+      setHasExecutedThisDay?.(true);
       dispatch({ type: "EXECUTE_PLAYER", targetId: id });
 
       // 实际杀死玩家（处决必须实际杀死玩家；延迟胜负判定待入殓师变形等副作用完成后统一检查）
@@ -475,114 +500,133 @@ export function useExecutionHandlers(deps: ExecutionHandlersDeps) {
         recordNightDeath: false,
         skipGameOverCheck: true,
       });
-      if (
-        t.role.id !== "fool" ||
-        (t as any).foolUsed ||
-        (t as any).hasUsedFoolAbility ||
-        (!isBaristaCleared(t) && isSeatDisabled(t, seatsSnapshot))
-      ) {
+      if (!survivedExecution) {
         seatsSnapshot = seatsSnapshot.map((s) =>
           s.id === id ? { ...s, isDead: true, executedToday: true } : s
         );
-      }
-      addLog(`⚖️ ${id + 1}号玩家被处决死亡`);
-
-      // Godfather: If outsider executed, trigger night ability
-      if (t.role.type === "outsider") {
-        setOutsiderDiedToday(true);
-        addLog(
-          "📜 规则提示：今日有外来者被处决，若场上有教父且未醉/毒，当晚将被唤醒执行额外杀人"
+        addLog(`⚖️ ${id + 1}号玩家被处决死亡`);
+      } else {
+        seatsSnapshot = seatsSnapshot.map((s) =>
+          s.id === id
+            ? {
+                ...s,
+                isDead: false,
+                executedToday: true,
+                ...(protectedByDa
+                  ? {
+                      isExecutionProtected: false,
+                      statusEffects: (s.statusEffects ?? []).filter(
+                        (e: any) => e?.source !== "devils_advocate"
+                      ),
+                    }
+                  : {}),
+                ...(savedByFool
+                  ? { foolUsed: true, hasUsedFoolAbility: true }
+                  : {}),
+              }
+            : s
         );
+        addLog(`⚖️ ${id + 1}号今日被处决，但免于死亡`);
       }
 
-      // 🔧 吟游诗人（Bard）被动：爪牙死于处决 → 除吟游诗人、爪牙、旅行者外的存活玩家醉酒直到明天黄昏
-      const bardSeat = seatsSnapshot.find(
-        (s) =>
-          s.role?.id === "bard" &&
-          !s.isDead &&
-          (isBaristaCleared(s) || !isSeatDisabled(s, seatsSnapshot))
-      );
-      const isMinionExecuted = t.role.type === "minion";
-      if (bardSeat && isMinionExecuted) {
-        const drunkIds = seatsSnapshot
-          .filter(
-            (s) =>
-              !s.isDead &&
-              s.id !== bardSeat.id &&
-              s.role?.type !== "minion" &&
-              s.role?.type !== "traveler"
-          )
-          .map((s) => s.id);
-        if (drunkIds.length > 0) {
-          setSeats((prev: Seat[]) =>
-            prev.map((s) =>
-              drunkIds.includes(s.id)
-                ? {
-                    ...s,
-                    isDrunk: true,
-                    statusEffects: [
-                      ...(s.statusEffects ?? []).filter(
-                        (e: any) => !(e.type === "drunk" && e.source === "bard")
-                      ),
-                      {
-                        type: "drunk",
-                        source: "bard",
-                        appliedAtNight: nightCount,
-                        expiresAtNight: nightCount + 1,
-                        duration: 1,
-                      },
-                    ],
-                    statuses: [
-                      ...(s.statuses ?? []).filter(
-                        (st: any) =>
-                          !(
-                            st.effect === "Drunk" &&
-                            st.duration === "至下个黄昏"
-                          )
-                      ),
-                      { effect: "Drunk", duration: "至下个黄昏" },
-                    ],
-                    statusDetails: [
-                      ...(s.statusDetails || []).filter(
-                        (d) => !d.includes("醉酒（至下个黄昏）")
-                      ),
-                      "醉酒（至下个黄昏）",
-                    ],
-                  }
-                : s
-            )
-          );
+      if (!survivedExecution) {
+        // Godfather: If outsider executed, trigger night ability
+        if (t.role.type === "outsider") {
+          setOutsiderDiedToday(true);
           addLog(
-            `🎵 吟游诗人能力触发：${id + 1}号爪牙被处决，其他非爪牙存活玩家醉酒直到明天黄昏`
+            "📜 规则提示：今日有外来者被处决，若场上有教父且未醉/毒，当晚将被唤醒执行额外杀人"
           );
         }
-      }
 
-      // 🔧 入殓师（Mortician）：提名恶魔且恶魔死于处决 → 入殓师变为该恶魔，游戏继续。
-      //   判定用"处决后"视角（恶魔已死）；转化后传入判胜的座位列表含新恶魔 → 判胜不触发。
-      const executedIsDemon =
-        t.role.type === "demon" || t.isDemonSuccessor === true;
-      if (executedIsDemon) {
-        const nominatorId = nominationMap[id] ?? null;
-        const seatsAfterExec = seatsSnapshot.filter(
-          (s) => !(s.id === id && !s.isDead)
-        ); // 恶魔视为已死
-        const mt = shouldMorticianTransform(seatsAfterExec, id, nominatorId);
-        if (mt.transformed) {
-          const demonRoleId = t.role.id;
-          setSeats((prev: Seat[]) =>
-            transformMorticianToDemon(prev, nominatorId!, demonRoleId)
-          );
-          addLog(
-            `⚰️ ${nominatorId! + 1}号入殓师提名并使${id + 1}号恶魔死于处决，变为邪恶的${demonRoleId}，游戏继续！`
-          );
-          seatsSnapshot = transformMorticianToDemon(
-            seatsSnapshot,
-            nominatorId!,
-            demonRoleId
-          );
-        } else if (mt.reason.includes("失去能力")) {
-          addLog(`⚰️ 入殓师能力失效（${mt.reason}），游戏正常判定胜负`);
+        // 🔧 吟游诗人（Bard）被动：爪牙死于处决 → 除吟游诗人、爪牙、旅行者外的存活玩家醉酒直到明天黄昏
+        const bardSeat = seatsSnapshot.find(
+          (s) =>
+            s.role?.id === "bard" &&
+            !s.isDead &&
+            (isBaristaCleared(s) || !isSeatDisabled(s, seatsSnapshot))
+        );
+        const isMinionExecuted = t.role.type === "minion";
+        if (bardSeat && isMinionExecuted) {
+          const drunkIds = seatsSnapshot
+            .filter(
+              (s) =>
+                !s.isDead &&
+                s.id !== bardSeat.id &&
+                s.role?.type !== "minion" &&
+                s.role?.type !== "traveler"
+            )
+            .map((s) => s.id);
+          if (drunkIds.length > 0) {
+            setSeats((prev: Seat[]) =>
+              prev.map((s) =>
+                drunkIds.includes(s.id)
+                  ? {
+                      ...s,
+                      isDrunk: true,
+                      statusEffects: [
+                        ...(s.statusEffects ?? []).filter(
+                          (e: any) => !(e.type === "drunk" && e.source === "bard")
+                        ),
+                        {
+                          type: "drunk",
+                          source: "bard",
+                          appliedAtNight: nightCount,
+                          expiresAtNight: nightCount + 1,
+                          duration: 1,
+                        },
+                      ],
+                      statuses: [
+                        ...(s.statuses ?? []).filter(
+                          (st: any) =>
+                            !(
+                              st.effect === "Drunk" &&
+                              st.duration === "至下个黄昏"
+                            )
+                        ),
+                        { effect: "Drunk", duration: "至下个黄昏" },
+                      ],
+                      statusDetails: [
+                        ...(s.statusDetails || []).filter(
+                          (d) => !d.includes("醉酒（至下个黄昏）")
+                        ),
+                        "醉酒（至下个黄昏）",
+                      ],
+                    }
+                  : s
+              )
+            );
+            addLog(
+              `🎵 吟游诗人能力触发：${id + 1}号爪牙被处决，其他非爪牙存活玩家醉酒直到明天黄昏`
+            );
+          }
+        }
+
+        // 🔧 入殓师（Mortician）：提名恶魔且恶魔死于处决 → 入殓师变为该恶魔，游戏继续。
+        //   判定用"处决后"视角（恶魔已死）；转化后传入判胜的座位列表含新恶魔 → 判胜不触发。
+        const executedIsDemon =
+          t.role.type === "demon" || t.isDemonSuccessor === true;
+        if (executedIsDemon) {
+          const nominatorId = nominationMap[id] ?? null;
+          const seatsAfterExec = seatsSnapshot.filter(
+            (s) => !(s.id === id && !s.isDead)
+          ); // 恶魔视为已死
+          const mt = shouldMorticianTransform(seatsAfterExec, id, nominatorId);
+          if (mt.transformed) {
+            const demonRoleId = t.role.id;
+            setSeats((prev: Seat[]) =>
+              transformMorticianToDemon(prev, nominatorId!, demonRoleId)
+            );
+            addLog(
+              `⚰️ ${nominatorId! + 1}号入殓师提名并使${id + 1}号恶魔死于处决，变为邪恶的${demonRoleId}，游戏继续！`
+            );
+            seatsSnapshot = transformMorticianToDemon(
+              seatsSnapshot,
+              nominatorId!,
+              demonRoleId
+            );
+          } else if (mt.reason.includes("失去能力")) {
+            addLog(`⚰️ 入殓师能力失效（${mt.reason}），游戏正常判定胜负`);
+          }
         }
       }
 

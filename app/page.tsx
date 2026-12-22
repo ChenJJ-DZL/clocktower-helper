@@ -173,15 +173,22 @@ export default function Home() {
     const max = Math.min(15, selectedScript.maxPlayers ?? 15);
     // 默认尽量取 15 人标准局；小剧本（无上愉悦 5-8 / 窃窃私语 7-10）自动落在上限
     const targetCount = Math.min(max, Math.max(min, 15));
+    const gfAdj = (controller as any).godfatherAdjustment ?? 0;
+    const blAdj = (controller as any).balloonistAdjustment ?? 0;
     const result = generateAndSortQuickStartLineup(
       selectedScript,
       roles,
       targetCount,
       {
-        godfatherAdjustment: (controller as any).godfatherAdjustment ?? 0,
-        balloonistAdjustment: (controller as any).balloonistAdjustment ?? 0,
+        ...(gfAdj !== 0 ? { godfatherAdjustment: gfAdj } : {}),
+        ...(blAdj !== 0 ? { balloonistAdjustment: blAdj } : {}),
       }
     );
+    if (result.warnings?.length) {
+      for (const w of result.warnings) {
+        addLogWithDeduplication?.(`⚠️ 配比告警：${w}`);
+      }
+    }
     const selected = result.sortedRoles as any[];
 
     const newSeats: Seat[] = Array.from({ length: selected.length }, (_, i) => {
@@ -226,8 +233,10 @@ export default function Home() {
       } as Seat;
     });
 
-    // 酒鬼 / 疯子伪装身份补全（与正式发牌规则一致）
-    const allRoles = selected as Role[];
+    // 酒鬼 / 疯子伪装身份补全（与正式发牌规则一致：仅从当前剧本角色池抽取，避免剧外角色渗入）
+    const scriptRoleIdSet = new Set(selectedScript.roleIds);
+    const scriptRoles = roles.filter((r: any) => scriptRoleIdSet.has(r.id));
+    const allRoles = scriptRoles.length > 0 ? scriptRoles : (selected as Role[]);
     const groups = {
       townsfolk: allRoles.filter((r: any) => r.type === "townsfolk"),
       demon: allRoles.filter((r: any) => r.type === "demon"),

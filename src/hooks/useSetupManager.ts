@@ -57,6 +57,7 @@ export function useSetupManager(
           playerCount,
           hasBaron,
           hasLegion,
+          warnings: [] as string[],
         };
       }
 
@@ -75,7 +76,15 @@ export function useSetupManager(
         actual.minion === standard.minion &&
         actual.demon === standard.demon;
 
-      return { valid, standard, actual, playerCount, hasBaron, hasLegion };
+      return {
+        valid,
+        standard,
+        actual,
+        playerCount,
+        hasBaron,
+        hasLegion,
+        warnings: expected.warnings,
+      };
     },
     [availableOutsiderPool, setupAdjustments?.godfatherAdjustment, setupAdjustments?.balloonistAdjustment]
   );

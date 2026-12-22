@@ -22,6 +22,7 @@ import {
   type RegistrationCacheOptions,
   shouldShowFakeInfo,
 } from "./gameRules";
+import { resolveScriptScopedRoles } from "./scriptRolePool";
 import { isSeatAlive } from "./seatAlive";
 
 export const calculateNightInfo = (
@@ -95,21 +96,9 @@ export const calculateNightInfo = (
   };
 
   const getRolePoolByType = (type: RoleType): Role[] => {
-    const all = roles.filter((r) => r.type === type && !r.hidden);
-    if (!selectedScript) return all;
-    return all.filter((r) => {
-      return (
-        !r.script ||
-        r.script === selectedScript.name ||
-        (selectedScript.id === "trouble_brewing" && !r.script) ||
-        (selectedScript.id === "bad_moon_rising" &&
-          (!r.script || r.script === "黯月初升")) ||
-        (selectedScript.id === "sects_and_violets" &&
-          (!r.script || r.script === "梦陨春宵")) ||
-        (selectedScript.id === "midnight_revelry" &&
-          (!r.script || r.script === "夜半狂欢"))
-      );
-    });
+    return resolveScriptScopedRoles(selectedScript, seats, roles).filter(
+      (r) => r.type === type
+    );
   };
 
   const _getPerceivedRoleForViewer = (
@@ -263,8 +252,12 @@ export const calculateNightInfo = (
     ? roleDef?.firstNight || roleDef?.night
     : roleDef?.night;
 
+  const scopedScriptRoles = resolveScriptScopedRoles(selectedScript, seats, roles);
+
   const context: NightActionContext = {
     seats,
+    roles: scopedScriptRoles,
+    scriptRoleIds: scopedScriptRoles.map((r) => r.id),
     gamePhase,
     lastDuskExecution,
     nightCount,
@@ -589,6 +582,18 @@ function generateFakeNightInfo(
   roles: Role[],
   selectedScript: Script | null
 ): { guide: string; speak: string } | null {
+  const scriptRoles = resolveScriptScopedRoles(selectedScript, seats, roles);
+  const usedRoleIds = new Set(
+    seats.map((s) => s.role?.id).filter((id): id is string => Boolean(id))
+  );
+  const pickFakeRole = (type: RoleType): Role | undefined => {
+    const typed = scriptRoles.filter((r) => r.type === type);
+    const unused = typed.filter((r) => !usedRoleIds.has(r.id));
+    if (unused.length > 0) return getRandom(unused);
+    if (typed.length > 0) return getRandom(typed);
+    return undefined;
+  };
+
   switch (roleId) {
     case "washerwoman": {
       const potentialFakePlayers = seats.filter((s) => s.id !== currentSeatId);
@@ -598,28 +603,7 @@ function generateFakeNightInfo(
         );
         const player1 = shuffled[0].id + 1;
         const player2 = shuffled[1].id + 1;
-
-        const usedRoleIds = seats.map((s) => s.role?.id).filter(Boolean);
-        const scriptRoles: Role[] = selectedScript
-          ? roles.filter(
-              (r) =>
-                r.script === selectedScript.name ||
-                r.script === selectedScript.id
-            )
-          : roles;
-
-        const availableTownsfolkRoles: Role[] = scriptRoles.filter(
-          (r: Role) =>
-            r.type === "townsfolk" && !usedRoleIds.includes(r.id) && !r.hidden
-        );
-
-        const fakeRole: Role | undefined =
-          availableTownsfolkRoles.length > 0
-            ? getRandom(availableTownsfolkRoles)
-            : roles.find(
-                (r: Role) =>
-                  r.type === "townsfolk" && !usedRoleIds.includes(r.id)
-              ) || roles.find((r: Role) => r.type === "townsfolk");
+        const fakeRole = pickFakeRole("townsfolk");
 
         return {
           guide: `🧺 洗衣妇虚假信息：${player1}号、${player2}号中存在（镇民）${fakeRole?.name || "未知镇民"}。`,
@@ -639,28 +623,7 @@ function generateFakeNightInfo(
         );
         const player1 = shuffled[0].id + 1;
         const player2 = shuffled[1].id + 1;
-
-        const usedRoleIds = seats.map((s) => s.role?.id).filter(Boolean);
-        const scriptRoles: Role[] = selectedScript
-          ? roles.filter(
-              (r) =>
-                r.script === selectedScript.name ||
-                r.script === selectedScript.id
-            )
-          : roles;
-
-        const availableOutsiderRoles: Role[] = scriptRoles.filter(
-          (r: Role) =>
-            r.type === "outsider" && !usedRoleIds.includes(r.id) && !r.hidden
-        );
-
-        const fakeRole: Role | undefined =
-          availableOutsiderRoles.length > 0
-            ? getRandom(availableOutsiderRoles)
-            : roles.find(
-                (r: Role) =>
-                  r.type === "outsider" && !usedRoleIds.includes(r.id)
-              ) || roles.find((r: Role) => r.type === "outsider");
+        const fakeRole = pickFakeRole("outsider");
 
         return {
           guide: `📚 图书管理员虚假信息：${player1}号、${player2}号中存在（外来者）${fakeRole?.name || "未知外来者"}。`,
@@ -680,27 +643,7 @@ function generateFakeNightInfo(
         );
         const player1 = shuffled[0].id + 1;
         const player2 = shuffled[1].id + 1;
-
-        const usedRoleIds = seats.map((s) => s.role?.id).filter(Boolean);
-        const scriptRoles: Role[] = selectedScript
-          ? roles.filter(
-              (r) =>
-                r.script === selectedScript.name ||
-                r.script === selectedScript.id
-            )
-          : roles;
-
-        const availableMinionRoles: Role[] = scriptRoles.filter(
-          (r: Role) =>
-            r.type === "minion" && !usedRoleIds.includes(r.id) && !r.hidden
-        );
-
-        const fakeRole: Role | undefined =
-          availableMinionRoles.length > 0
-            ? getRandom(availableMinionRoles)
-            : roles.find(
-                (r: Role) => r.type === "minion" && !usedRoleIds.includes(r.id)
-              ) || roles.find((r: Role) => r.type === "minion");
+        const fakeRole = pickFakeRole("minion");
 
         return {
           guide: `🔍 调查员虚假信息：${player1}号、${player2}号中存在（爪牙）${fakeRole?.name || "未知爪牙"}。`,
@@ -734,9 +677,10 @@ function generateFakeNightInfo(
     }
 
     case "undertaker": {
-      const allRoles = roles.filter((r) => r.type !== "traveler");
+      const allRoles = scriptRoles.filter((r) => r.type !== "traveler");
       const fakeExecutedRole =
-        allRoles[Math.floor(Math.random() * allRoles.length)];
+        allRoles[Math.floor(Math.random() * allRoles.length)] ||
+        roles.find((r) => r.type !== "traveler")!;
       return {
         guide: `⚰️ 得知：今天被处决的玩家是${fakeExecutedRole.name}。（虚假信息）`,
         speak: `"今天被处决的玩家是${fakeExecutedRole.name}。"`,

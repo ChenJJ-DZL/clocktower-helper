@@ -1,4 +1,5 @@
 import type { Role, RoleType, Seat, StatusEffect } from "../../app/data";
+import { isProtectedByDevilsAdvocate } from "./executionProtection";
 import type { RegistrationResult } from "../types/registration";
 import { interceptInspection } from "./JinxManager";
 import { isSeatEvil, isSeatGood } from "./seatAlignment";
@@ -1195,6 +1196,10 @@ export const hasExecutionProof = (
         status.effect === "ExecutionProof" || status.effect === "Protected"
     )
   ) {
+    return true;
+  }
+  // Check Devil's Advocate / execution protection fields (isExecutionProtected / statusEffects)
+  if (isProtectedByDevilsAdvocate(seat)) {
     return true;
   }
   // Check statusDetails for execution_protected marker (from Devil's Advocate, etc.)

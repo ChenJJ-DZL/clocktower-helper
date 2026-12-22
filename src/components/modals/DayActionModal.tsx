@@ -38,16 +38,11 @@ export function DayActionModal({ modal }: { modal: any }) {
       <div className="grid grid-cols-6 gap-3.5 p-1 w-full">
         {props.seats
           .filter((s) => {
-            // 暗月初升剧本：存活玩家可以提名死人
-            // 其他剧本：只能提名存活玩家
-            if (
-              modal.type === "nominate" &&
-              props.selectedScript?.id === "bad_moon_rising"
-            ) {
-              // 暗月初升：可以提名死人（包括僵怖假死状态）
+            // 官方规则：白天任何玩家都可以被提名（含已死亡玩家，如僵怖假死状态或其他常规尸体）
+            if (modal.type === "nominate") {
               return s.role !== null;
             }
-            // 其他情况：只能提名存活玩家
+            // 其他日间行动（如疯子击杀等）：只能选择存活玩家
             return !s.isDead;
           })
           .map((s) => {
@@ -117,8 +112,16 @@ export function DayActionModal({ modal }: { modal: any }) {
                     : "bg-slate-800/90 hover:bg-slate-700 hover:border-slate-500 border-slate-600 text-white active:scale-95"
                 }`}
               >
-                <span className="text-amber-400 font-bold">{s.id + 1}号</span>
+                <span className="text-amber-400 font-bold">
+                  {s.id + 1}号
+                  {s.isDead ? " 💀" : ""}
+                </span>
                 <span className="truncate">{s.role?.name}</span>
+                {s.isDead && modal.type === "nominate" && (
+                  <span className="text-[10px] text-rose-300/90 font-semibold">
+                    已死亡
+                  </span>
+                )}
                 {displayPlayerName(s.playerName, s.id) && (
                   <span className="text-[10px] sm:text-xs text-slate-400 font-normal truncate">
                     ({displayPlayerName(s.playerName, s.id)})

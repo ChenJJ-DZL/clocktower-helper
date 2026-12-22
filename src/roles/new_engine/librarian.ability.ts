@@ -50,7 +50,10 @@
  * ============================================================
  */
 
-import { getScriptRoleNamesForType } from "../../utils/scriptRolePool";
+import {
+  getScriptRoleNamesForType,
+  resolveScriptScopedRoles,
+} from "../../utils/scriptRolePool";
 import {
   createDeterministicRandom,
   type DeterministicRandom,
@@ -210,8 +213,12 @@ function getScriptOutsiderRoles(
       seatNames.add(seat.role.name);
     }
   }
+  const effectiveScriptIds =
+    Array.isArray(scriptRoleIds) && scriptRoleIds.length > 0
+      ? scriptRoleIds
+      : resolveScriptScopedRoles(null, seats as any).map((r) => r.id);
   // P1-1：兜底池仅限当前剧本；强制排除间谍（不是外来者）。
-  return getScriptRoleNamesForType(scriptRoleIds, "outsider", seatNames).filter(
+  return getScriptRoleNamesForType(effectiveScriptIds, "outsider", seatNames).filter(
     (name) => name !== "间谍" && name !== "Spy"
   );
 }

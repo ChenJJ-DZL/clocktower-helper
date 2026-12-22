@@ -49,7 +49,10 @@
  * ============================================================
  */
 
-import { getScriptRoleNamesForType } from "../../utils/scriptRolePool";
+import {
+  getScriptRoleNamesForType,
+  resolveScriptScopedRoles,
+} from "../../utils/scriptRolePool";
 import {
   createDeterministicRandom,
   type DeterministicRandom,
@@ -177,8 +180,16 @@ function getScriptTownsfolkRoles(
       seatNames.add(seat.role.name);
     }
   }
+  const effectiveScriptIds =
+    Array.isArray(scriptRoleIds) && scriptRoleIds.length > 0
+      ? scriptRoleIds
+      : resolveScriptScopedRoles(null, seats as any).map((r) => r.id);
   // P1-1：兜底池只允许当前剧本内的镇民角色
-  return getScriptRoleNamesForType(scriptRoleIds, "townsfolk", seatNames);
+  return getScriptRoleNamesForType(
+    effectiveScriptIds,
+    "townsfolk",
+    seatNames
+  );
 }
 
 /**

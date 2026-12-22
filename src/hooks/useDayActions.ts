@@ -36,6 +36,7 @@ import {
 import { isSeatDead } from "../utils/seatAlive";
 import { isSeatDisabled } from "../utils/seatDisabled";
 import { hasTravelerRole } from "../utils/travelerHooks";
+import { isVortoxWorldActive } from "../utils/vortoxWorld";
 
 /**
  * DayAbilityConfig 类型重新声明（与 useGameController 中一致）
@@ -445,28 +446,29 @@ export function useDayActions(deps: DayActionsDeps) {
                 nominatorSeat.role?.id !== "drunk" &&
                 nominatorSeat.role?.id !== "recluse") ||
                 isSpyAsTownsfolk ||
-                isRecluseAsTownsfolk) &&
-              (isBaristaCleared(nominatorSeat) ||
-                !isSeatDisabled(nominatorSeat, seats)));
+                isRecluseAsTownsfolk));
 
           const nominatorName = nominatorSeat?.role?.name || "镇民";
 
           if (!isVirginDisabled && isRealTownsfolk) {
             // 条件 ① + ② 均满足：处决提名者，跳过投票环节，当天白天结束推进至夜晚
-            const updatedSeats = seats.map((s) => {
-              if (s.id === id) {
-                return {
-                  ...s,
-                  hasBeenNominated: true,
-                  hasUsedVirginAbility: true,
-                  abilityUsed: true,
-                };
-              }
-              if (s.id === sourceId) {
-                return { ...s, isDead: true };
-              }
-              return s;
-            });
+            // 先标记贞洁者已消耗能力（保持提名者此刻仍为存活状态，以便 dispatch EXECUTE_PLAYER 正确计入利维坦善良处决计数）
+            const virginConsumedSeats = seats.map((s) =>
+              s.id === id
+                ? {
+                    ...s,
+                    hasBeenNominated: true,
+                    hasUsedVirginAbility: true,
+                    abilityUsed: true,
+                  }
+                : s
+            );
+            setSeats(virginConsumedSeats);
+            dispatch({ type: "EXECUTE_PLAYER", targetId: sourceId });
+
+            const updatedSeats = virginConsumedSeats.map((s) =>
+              s.id === sourceId ? { ...s, isDead: true } : s
+            );
             setSeats(updatedSeats);
 
             setExecutedPlayerId(sourceId);
@@ -503,13 +505,15 @@ export function useDayActions(deps: DayActionsDeps) {
 
             checkGameOver(updatedSeats, sourceId);
 
-            setCurrentModal({
-              type: "EXECUTION_RESULT",
-              data: {
-                message: `【${sourceId + 1}号-${nominatorName}】提名了【${id + 1}号-贞洁者】\n触发贞洁者能力，【${sourceId + 1}号】被立即处决死亡！`,
-                isVirginTrigger: true,
-              },
-            });
+            if (!victoryRef?.current) {
+              setCurrentModal({
+                type: "EXECUTION_RESULT",
+                data: {
+                  message: `【${sourceId + 1}号-${nominatorName}】提名了【${id + 1}号-贞洁者】\n触发贞洁者能力，【${sourceId + 1}号】被立即处决死亡！`,
+                  isVirginTrigger: true,
+                },
+              });
+            }
             // 🔧 返回 virginHandled 标记：贞洁者已自动处决提名者（跳过投票环节）
             return { success: true, virginHandled: true };
           } else {
@@ -1121,9 +1125,7 @@ export function useDayActions(deps: DayActionsDeps) {
               string,
               any
             >,
-            vortoxWorld: seats.some(
-              (s) => s.role?.id === "vortox" && !s.isDead
-            ),
+            vortoxWorld: isVortoxWorldActive(seats),
             // ⚠️ P0-3：真实夜数必须传入，否则确定性种子与结算路径错位
             nightCount,
           },
@@ -1686,9 +1688,7 @@ export function useDayActions(deps: DayActionsDeps) {
             guessedDemonIds: demonIds,
             guessedMinionIds: minionIds,
           },
-          vortoxWorld: seats.some(
-            (s) => s.role?.id === "vortox" && !s.isDead
-          ),
+          vortoxWorld: isVortoxWorldActive(seats),
           nightCount,
         },
         "conjurer",
@@ -1828,9 +1828,7 @@ export function useDayActions(deps: DayActionsDeps) {
         targetIds,
         gamePhase,
         nightCount: nightCount ?? 0,
-        vortoxWorld: seats.some(
-          (s) => s.role?.id === "vortox" && !isSeatDead(s)
-        ),
+        vortoxWorld: isVortoxWorldActive(seats),
       });
       setCurrentModal(null);
       if (!res.success) {

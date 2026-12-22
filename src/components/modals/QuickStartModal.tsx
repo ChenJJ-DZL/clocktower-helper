@@ -65,6 +65,7 @@ export function QuickStartModal({
       }
     >;
     hasBaron: boolean;
+    warnings?: string[];
     composition: {
       townsfolk: number;
       outsider: number;
@@ -77,13 +78,15 @@ export function QuickStartModal({
   const rollLineup = useCallback(
     (count: number) => {
       if (!selectedScript) return;
+      const gfAdj = gameState.godfatherAdjustment ?? 0;
+      const blAdj = gameState.balloonistAdjustment ?? 0;
       const res = generateAndSortQuickStartLineup(
         selectedScript,
         allSystemRoles,
         count,
         {
-          godfatherAdjustment: gameState.godfatherAdjustment ?? 0,
-          balloonistAdjustment: gameState.balloonistAdjustment ?? 0,
+          ...(gfAdj !== 0 ? { godfatherAdjustment: gfAdj } : {}),
+          ...(blAdj !== 0 ? { balloonistAdjustment: blAdj } : {}),
         }
       );
       setLineupData(res);
@@ -330,6 +333,18 @@ export function QuickStartModal({
                 {lineupData.composition.demon} 恶魔
               </b>
             </span>
+          </div>
+        )}
+
+        {/* 配比告警（池钳制等，B3 / M-14 / R-15） */}
+        {lineupData?.warnings && lineupData.warnings.length > 0 && (
+          <div className="flex flex-col gap-1 px-3 py-2 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-200 text-xs font-medium shrink-0">
+            {lineupData.warnings.map((w, idx) => (
+              <div key={`qs-warn-${idx}`} className="flex items-start gap-1.5">
+                <span>⚠️</span>
+                <span>{w}</span>
+              </div>
+            ))}
           </div>
         )}
 

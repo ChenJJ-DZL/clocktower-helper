@@ -17,6 +17,9 @@
  * 所有调用点必须走本模块，禁止再内联 `s.role?.id === "vortox"`。
  */
 
+import { isBaristaCleared } from "./gameRules";
+import { isSeatDisabled } from "./seatDisabled";
+
 export interface VortoxCheckSeat {
   role?: { id?: string | null } | null;
   /** 伪装角色：酒鬼 / 提线木偶「自认为」是涡流时，其信息同样按涡流世界处理 */
@@ -39,7 +42,12 @@ export function isVortoxWorldActive(
   seats: readonly VortoxCheckSeat[] | null | undefined
 ): boolean {
   if (!seats) return false;
-  return seats.some((s) => hasVortoxIdentity(s) && s.isDead !== true);
+  return seats.some(
+    (s) =>
+      hasVortoxIdentity(s) &&
+      s.isDead !== true &&
+      (isBaristaCleared(s as any) || !isSeatDisabled(s as any, seats as any[]))
+  );
 }
 
 /**

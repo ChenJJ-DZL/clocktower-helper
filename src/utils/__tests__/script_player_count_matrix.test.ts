@@ -106,6 +106,7 @@ describe.each(cells)("$scriptName · $playerCount 人", ({ scriptName, playerCou
           baronInPlay: res.hasBaron,
           availableOutsiderPool: pool.outsider,
           inPlayRoleIds: sorted.map((r) => r.id),
+          ...(res.appliedAdjustments ?? {}),
         }),
       );
       const poolSufficient =
@@ -139,6 +140,7 @@ describe.each(cells)("$scriptName · $playerCount 人", ({ scriptName, playerCou
           // ⚠️ 2026-10-21：配比随在场角色变化 ⇒ 校验必须拿到**在场角色 id**，
           //    否则会把「方古在场（+1 外来者）」误判成配比非法。
           inPlayRoleIds: sorted.map((r) => r.id),
+          ...(res.appliedAdjustments ?? {}),
         });
         expect(
           verdict.valid,

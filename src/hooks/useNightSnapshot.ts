@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Script, Seat } from "@/app/data";
+import { isSeatBlockedByExorcist } from "../utils/bmrMechanics";
 import { isDeathTriggeredRole } from "../utils/dynamicQueueGenerator";
+import { isSeatDemon } from "../utils/seatAlignment";
 import type { NightInfoResult } from "@/src/types/game";
 import { calculateNightInfoViaNewEngine } from "../utils/nightInfoAdapter";
 import { buildDawnAnnouncementFromSeats } from "../utils/dawnAnnouncement";
@@ -362,6 +364,18 @@ export function useNightSnapshot(
           (s) => s.id === candidateSeatId
         );
         if (!candidateSeat) {
+          nextIndex++;
+          continue;
+        }
+
+        const isCandidateDemon =
+          isSeatDemon(candidateSeat) ||
+          Boolean((candidateSeat as any)?.isLilMonstaHolder) ||
+          Boolean(candidateSeat?.statusDetails?.includes("is_lil_monsta"));
+        if (isCandidateDemon && isSeatBlockedByExorcist(candidateSeat, nightCount)) {
+          addLog(
+            `✝️ 驱魔人封锁生效：${candidateSeatId + 1}号(${candidateSeat.role?.name || "恶魔"}) 今晚无法因其自身能力被唤醒`
+          );
           nextIndex++;
           continue;
         }

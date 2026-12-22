@@ -216,8 +216,8 @@ export const MUTATIONS: MutationSpec[] = [
   {
     id: "gl4-mayor-three-alive-boundary",
     targetFile: "app/gameLogic.ts",
-    find: `    aliveCount === 3 && // 恰好 3 人存活（aliveSeats 含旅行者 → 与官方口径一致）`,
-    replace: `    aliveCount === 2 && // 恰好 3 人存活（aliveSeats 含旅行者 → 与官方口径一致）`,
+    find: `    totalAliveForMayor === 3 && // 恰好 3 人存活（含旅行者槽位 → 与官方口径一致）`,
+    replace: `    totalAliveForMayor === 2 && // 恰好 3 人存活（含旅行者槽位 → 与官方口径一致）`,
     tests: [
       "src/roles/__tests__/mayor_peaceful_win_boundary.test.ts",
       "src/roles/__tests__/mayor.test.ts",

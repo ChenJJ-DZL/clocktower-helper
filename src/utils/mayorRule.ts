@@ -28,9 +28,11 @@
  *     不是固定的善良 —— 异端分子/政客等转换场景下镇长可能是邪恶。
  */
 
+import type { Role } from "../../app/data";
 import { isSeatAlive } from "./seatAlive";
 import { isSeatDisabled } from "./seatDisabled";
 import { isSeatEvil } from "./seatAlignment";
+import { listAliveTravelerSlots } from "./travelerSlots";
 
 /** 判据只需要这几个字段；用宽松类型避免与 Seat 的完整定义耦合 */
 export interface MayorRuleSeat {
@@ -64,7 +66,8 @@ function roleIdOf(seat: MayorRuleSeat): string {
  */
 export function resolveMayorDuskWin(
   seats: MayorRuleSeat[] | null | undefined,
-  todayExecuted: boolean
+  todayExecuted: boolean,
+  travelers?: (Role | null)[] | null
 ): MayorDuskWin | null {
   const list = seats ?? [];
   if (list.length === 0) return null;
@@ -77,7 +80,12 @@ export function resolveMayorDuskWin(
   if (isSeatDisabled(mayor as never)) return null;
 
   // 官方：旅行者计入镇长的「三人存活」胜利计数（与 app/gameLogic 同口径）
-  const aliveCount = list.filter((s) => isSeatAlive(s)).length;
+  // 生产中旅行者存储在 state.travelers 槽位而非 seats 中，需一并计入。
+  const aliveTravelerSlotCount = travelers
+    ? listAliveTravelerSlots(travelers).length
+    : 0;
+  const aliveCount =
+    list.filter((s) => isSeatAlive(s)).length + aliveTravelerSlotCount;
   if (aliveCount !== 3) return null;
 
   const winner: "good" | "evil" = isSeatEvil(mayor as never) ? "evil" : "good";

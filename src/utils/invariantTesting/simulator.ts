@@ -265,6 +265,28 @@ export async function simulateNight(
       targetIds,
       storytellerInput
     );
+    const exorcistBlockedSeatId = (currentSnapshot as any).lastExorcistTarget;
+    if (
+      (currentSnapshot as any).demonBlocked === true &&
+      exorcistBlockedSeatId != null &&
+      node.seatId === exorcistBlockedSeatId &&
+      node.roleId !== "demon_info"
+    ) {
+      context.aborted = true;
+      context.abortReason = "被驱魔人封锁，今晚无法行动";
+      const blockedAction: ExecutedAction = {
+        node,
+        targetIds,
+        prevSnapshot: currentSnapshot,
+        context,
+        snapshot: currentSnapshot,
+        aborted: true,
+        abortReason: context.abortReason,
+      };
+      if (onAction) onAction(blockedAction, actions.length);
+      actions.push(blockedAction);
+      continue;
+    }
     const minTargets = ability?.targetConfig?.min ?? 0;
     if (minTargets > 0 && (targetIds?.length ?? 0) < minTargets) {
       context.aborted = true;

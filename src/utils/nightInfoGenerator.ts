@@ -29,6 +29,7 @@ import type { RegistrationResult } from "../types/registration";
 import type { NightActionContext } from "../types/roleDefinition";
 import { roleHasNightAction } from "./dynamicQueueGenerator";
 import { computeIsPoisoned, getPoisonSources } from "./gameRules";
+import { resolveScriptScopedRoles } from "./scriptRolePool";
 
 /** 唤醒词表快查表（模块级一次构建；id 形如 role.<roleId>.wake） */
 const WAKE_TEMPLATE_MAP = new Map(
@@ -268,10 +269,8 @@ export function generateNightInfo(
     };
   }
 
-  // 从 selectedScript 获取角色列表（通过 roleIds 过滤全局角色列表）
-  const scriptRoles = selectedScript?.roleIds
-    ? allRoles.filter((r) => selectedScript.roleIds!.includes(r.id))
-    : [];
+  // 从 selectedScript 或在场座位收敛当前剧本角色池（避免缺失 selectedScript 时泄漏跨剧本角色）
+  const scriptRoles = resolveScriptScopedRoles(selectedScript, seats, allRoles);
 
   // 构建 NightActionContext（供 dialog 函数使用）
   //
@@ -290,6 +289,7 @@ export function generateNightInfo(
     gamePhase,
     nightCount,
     roles: scriptRoles,
+    scriptRoleIds: scriptRoles.map((r) => r.id),
     vortoxWorld: !!vortoxWorld,
     isVortoxWorld: !!vortoxWorld,
     demonVotedToday: !!demonVotedToday,

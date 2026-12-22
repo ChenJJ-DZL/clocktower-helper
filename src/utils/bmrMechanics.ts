@@ -12,6 +12,7 @@
  */
 
 import type { Seat } from "../../app/data";
+import { isProtectedByDevilsAdvocate } from "./executionProtection";
 import { isSeatGood } from "./seatAlignment";
 import { isSeatDisabled } from "./seatDisabled";
 import { isSeatAlive } from "./seatAlive";
@@ -158,15 +159,26 @@ export function canFoolSurvive(
   return !hasUsed;
 }
 
+export { isProtectedByDevilsAdvocate };
+
 /**
- * 判定魔鬼代言人处决免死
+ * 判定玩家今晚是否被驱魔人封锁（当晚无法因其自身能力被唤醒/行动）
  */
-export function isProtectedByDevilsAdvocate(seat: Seat | undefined | null): boolean {
+export function isSeatBlockedByExorcist(
+  seat: Seat | undefined | null,
+  nightCount?: number
+): boolean {
   if (!seat) return false;
-  if ((seat as any).isExecutionProtected === true) return true;
   const effects = seat.statusEffects ?? [];
   return effects.some(
-    (e: any) => e.type === "execution_protected" || e.source === "devils_advocate"
+    (e: any) =>
+      e?.type === "exorcist_blocked" &&
+      (nightCount == null ||
+        e?.appliedAtNight == null ||
+        e.appliedAtNight === nightCount) &&
+      (nightCount == null ||
+        e?.expiresAtNight == null ||
+        e.expiresAtNight > nightCount)
   );
 }
 

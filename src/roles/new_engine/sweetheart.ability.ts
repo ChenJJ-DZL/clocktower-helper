@@ -163,7 +163,7 @@ export const sweetheartAbility = createRoleAbility({
   firstNightPriority: null,
   otherNightPriority: 79,
   firstNightOnly: false,
-  wakePromptId: "",
+  wakePromptId: "role.sweetheart.wake",
   targetConfig: { min: 0, max: 0, allowSelf: false, allowDead: false },
   preCheck: [preCheck],
   calculate: [calculate],

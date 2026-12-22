@@ -47,7 +47,13 @@ export const investigator: RoleDefinition = {
         nightInfoSeed("investigator", playerSeatId, nightCount ?? 1)
       );
       const info = isDisabled
-        ? generateFakeInfo(seats as never, playerSeatId, undefined, rng)
+        ? generateFakeInfo(
+            seats as never,
+            playerSeatId,
+            undefined,
+            rng,
+            context.scriptRoleIds
+          )
         : generateRealInfo(seats as never, playerSeatId, rng);
 
       if (info.seat1 < 0 || !info.roleName) {

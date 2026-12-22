@@ -1,10 +1,9 @@
 /** @vitest-environment jsdom */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Seat } from "../../../app/data";
+import { hasOpeningDemonOrAtheist } from "../../utils/gameRules";
 import {
   type SpecialWinRuntime,
   useLogicDispatcher,
@@ -88,6 +87,8 @@ function setupDispatcher(params: {
         mastermindFinalDayRef,
         specialWinRef,
         patchSpecialWin,
+        undefined,
+        undefined,
         seatsRef
       ),
     {
@@ -249,11 +250,23 @@ describe("P1-5 特殊判胜生产接线（恐惧之灵 / 利维坦 / 无神论�
     expect(h.setWinResult).not.toHaveBeenCalled();
   });
 
-  it("无神论者：useGameFlow 首夜门禁允许无恶魔（atheist 在场）开局", () => {
-    const flowSrc = readFileSync(
-      resolve(__dirname, "../useGameFlow.ts"),
-      "utf-8"
-    );
-    expect(flowSrc).toContain('s.role?.id === "atheist"');
+  it("无神论者：无恶魔但 atheist 在场时通过首夜开局门禁，零恶魔且无神论者不在场时拒绝", () => {
+    const seatsWithAtheist = [
+      mkSeat(0, "atheist", "townsfolk"),
+      mkSeat(1, "chef", "townsfolk"),
+      mkSeat(2, "empath", "townsfolk"),
+      mkSeat(3, "monk", "townsfolk"),
+      mkSeat(4, "butler", "outsider"),
+    ];
+    expect(hasOpeningDemonOrAtheist(seatsWithAtheist)).toBe(true);
+
+    const seatsWithoutDemonOrAtheist = [
+      mkSeat(0, "chef", "townsfolk"),
+      mkSeat(1, "empath", "townsfolk"),
+      mkSeat(2, "monk", "townsfolk"),
+      mkSeat(3, "butler", "outsider"),
+      mkSeat(4, "saint", "outsider"),
+    ];
+    expect(hasOpeningDemonOrAtheist(seatsWithoutDemonOrAtheist)).toBe(false);
   });
 });

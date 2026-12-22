@@ -305,6 +305,19 @@ export function calculateNightInfoViaNewEngine(
   // 若存在角色覆盖（如小精灵执行继承角色技能），使用覆盖的角色ID
   const roleId = systemStepRoleId || targetSeat.role.id;
 
+  // 🧠 洗脑师：显式告知节点（stepOverride = CERENOVUS_NOTICE_STEP_ID）必须优先于
+  //    首夜无自行动恶魔转 demon_info 的兜底分支，避免洗脑师选中无首夜行动恶魔后重复弹出恶魔互认。
+  const cerenovusNoticeInfo = buildCerenovusNoticeNightInfo(
+    targetSeat,
+    nightCount
+  );
+  if (
+    cerenovusNoticeInfo &&
+    systemStepRoleId === CERENOVUS_NOTICE_STEP_ID
+  ) {
+    return cerenovusNoticeInfo;
+  }
+
   // 🛡️ 首夜恶魔信息保障：官方规则中恶魔（如小恶魔、军团等）首夜不执行夜杀，其首夜行动均为恶魔伪装与互认信息
   //
   // ⚠️ 2026-10-24 修复（普卡首夜不下毒）：
@@ -327,40 +340,11 @@ export function calculateNightInfoViaNewEngine(
     );
   }
 
-  // 🧠 洗脑师：被洗脑玩家当夜必须拿到属于他自己的一个步骤。
-  //    若该座位自身没有任何夜间信息，则退化为「得知自己被洗脑」合成节点，
-  //    保证这一夜的信息不会因为"角色没有夜间技能 → 空步骤被自动跳过"而丢失。
-  const cerenovusNoticeInfo = buildCerenovusNoticeNightInfo(
-    targetSeat,
-    nightCount
-  );
-
-  /**
-   * 🧠 2026-09-21 修复（用户实测：「洗脑师洗脑后缺少唤醒被洗脑者的环节」）
-   * ------------------------------------------------------------------
-   * 洗脑师执行成功后，`useNightActionHandler:1778` 会用
-   * `insertIntoWakeQueueAfterCurrent(targetId, { force: true })`
-   * 把**被洗脑者**作为独立节点插进本夜队列。
-   *
-   * 但队列节点只存**座位 id**，而 `systemStepRoleIds`（`useGameController`
-   * 开局一次性构建）里并没有这个新节点的 index ⇒ 下游算出的 `roleId` 是该座位的
-   * **真实角色**（如 `soldier`），`isRoleMigrated` 为真 ⇒ 下方分支**不会返回告知信息**
-   * ⇒ 被洗脑者被唤醒后看到的是自己的技能页，永远收不到
-   * 「你需要疯狂证明自己是【X】」。
-   *
-   * ⇒ 判据：**该座位自身没有夜间行动**时（这个节点只可能是我们插进来的告知节点），
-   *   直接返回洗脑告知信息。
-   *   ⚠️ 有夜间行动的座位**不会**被重复插入（`insertIntoWakeQueueAfterCurrent`
-   *   有 `prev.includes(id)` 去重），他会在**自己的技能步骤**里被唤醒并当场被告知
-   *   ⇒ 此处不能返回告知信息，否则会顶掉他的技能结果。
-   */
+  // 若该座位自身没有任何夜间信息，则退化为「得知自己被洗脑」合成节点，
+  // 保证这一夜的信息不会因为"角色没有夜间技能 → 空步骤被自动跳过"而丢失。
   if (
     cerenovusNoticeInfo &&
-    (!seatHasNightAction(targetSeat) ||
-      // ⭐ 2026-09-24：**显式告知节点**（`insertIntoWakeQueueAfterCurrent` 带
-      //   `stepOverride: CERENOVUS_NOTICE_STEP_ID` 插入的）恒返回告知信息 ——
-      //   否则有夜间技能的座位会按真实角色再弹一次技能页（见上方 2026-09-21 注释）。
-      systemStepRoleId === CERENOVUS_NOTICE_STEP_ID)
+    !seatHasNightAction(targetSeat)
   ) {
     return cerenovusNoticeInfo;
   }

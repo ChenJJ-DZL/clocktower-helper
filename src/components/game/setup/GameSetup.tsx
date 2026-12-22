@@ -41,6 +41,7 @@ interface GameSetupProps {
     };
     playerCount: number;
     hasBaron: boolean;
+    warnings?: string[];
   };
   getBaronStatus: (activeSeats: Seat[]) => {
     valid: boolean;
@@ -150,6 +151,11 @@ export default function GameSetup({
   const [ignoreMarionetteSetup, setIgnoreMarionetteSetup] = useState(false);
   const [showMarionetteModal, setShowMarionetteModal] = useState(false);
   const [showCharadeModal, setShowCharadeModal] = useState(false);
+
+  const liveCompositionStatus = useMemo(() => {
+    const active = seats.filter((s) => s.role);
+    return active.length >= 5 ? getCompositionStatus(active) : null;
+  }, [seats, getCompositionStatus]);
 
   // 🎪 提线木偶座次检测（按官方规则必须与恶魔相邻；若恶魔为小怪宝则与爪牙相邻）
   const marionetteStatus = useMemo(() => {
@@ -618,18 +624,25 @@ export default function GameSetup({
           </div>
         </div>
 
-        {/* 🔧 P1-5 setup 配比修正开关：教父（-1/0/+1）与气球驾驶员（0/+1） */}
+        {/* 🔧 P1-5 setup 配比修正开关：教父（-1/+1，官方二选一）与气球驾驶员（0/+1） */}
         {(seats.some((s) => s.role?.id === "godfather") ||
           seats.some((s) => s.role?.id === "balloonist")) && (
           <div className="space-y-2 rounded-xl border border-indigo-500/30 bg-indigo-950/30 p-3">
             <div className="text-sm font-bold text-indigo-200">
-              🧩 角色 setup 配比修正（说书人可选）
+              🧩 角色 setup 配比修正
             </div>
             {seats.some((s) => s.role?.id === "godfather") && (
               <div className="flex items-center justify-between gap-2 text-sm text-slate-200">
-                <span>教父：外来者数量</span>
+                <span>
+                  教父：外来者数量
+                  {(setupState.godfatherAdjustment ?? 0) === 0 && (
+                    <span className="ml-2 text-xs font-semibold text-amber-300">
+                      (请二选一: -1 或 +1)
+                    </span>
+                  )}
+                </span>
                 <div className="flex gap-1">
-                  {([-1, 0, 1] as const).map((v) => (
+                  {([-1, 1] as const).map((v) => (
                     <button
                       key={`gf-${v}`}
                       type="button"
@@ -681,6 +694,19 @@ export default function GameSetup({
             )}
           </div>
         )}
+
+        {/* 配比池钳制等警告（B3 / M-14 / R-15） */}
+        {liveCompositionStatus?.warnings &&
+          liveCompositionStatus.warnings.length > 0 && (
+            <div className="border-l-4 border-amber-500/60 bg-amber-950/30 p-3 rounded-r-xl text-sm text-amber-100 space-y-1">
+              {liveCompositionStatus.warnings.map((w, idx) => (
+                <div key={`setup-warn-${idx}`} className="flex items-start gap-1.5">
+                  <span>⚠️</span>
+                  <span>{w}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
         {/* 已移除简版座位视图，使用左侧的大圆桌进行落座操作 */}
         {/* {!hideSeatingChart && circularSeats} */}

@@ -5,7 +5,7 @@ import {
   useEffect,
   useRef,
 } from "react";
-import type { GamePhase, Seat } from "@/app/data";
+import type { GamePhase, Role, Seat } from "@/app/data";
 import type { GameAction } from "@/app/gameLogic";
 import { processGameEvent } from "@/app/gameLogic";
 import { isPlayerEvil } from "../../app/gameLogic";
@@ -20,6 +20,7 @@ import {
 import { getScriptSpecialRules } from "../utils/scriptSpecialRules";
 import { isSeatDead } from "../utils/seatAlive";
 import { isSeatDisabled } from "../utils/seatDisabled";
+import type { TravelerAlignments } from "../utils/travelerSlots";
 
 export interface SpecialWinRuntime {
   goodExecutionsCount: number;
@@ -85,6 +86,8 @@ export function useLogicDispatcher(
    */
   specialWinRef?: { current: SpecialWinRuntime },
   patchSpecialWin?: (patch: Partial<SpecialWinRuntime>) => void,
+  travelers?: (Role | null)[] | null,
+  travelerAlignments?: TravelerAlignments,
   /**
    * 🔴 2026-10-21：**共享座位镜像**（可选）。
    *
@@ -132,6 +135,8 @@ export function useLogicDispatcher(
       fearmongerNominated: runtime.fearmongerNominated,
       storytellerExecuted: runtime.storytellerExecuted,
       atheistPresent: seatsForCheck.some((s) => s.role?.id === "atheist"),
+      travelers: travelers ?? null,
+      travelerAlignments: travelerAlignments ?? null,
     };
   };
 
@@ -337,6 +342,8 @@ export function useLogicDispatcher(
       setHasExecutedThisDay,
       setVictorySnapshot,
       setGamePhase,
+      travelers,
+      travelerAlignments,
     ]
   );
 
@@ -498,6 +505,8 @@ export function useLogicDispatcher(
       setCurrentModal,
       isVortoxWorld,
       evilTwinPair,
+      travelers,
+      travelerAlignments,
     ]
   );
 

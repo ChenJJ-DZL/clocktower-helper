@@ -51,7 +51,13 @@ export const washerwoman: RoleDefinition = {
         nightInfoSeed("washerwoman", playerSeatId, nightCount ?? 1)
       );
       const info = isDisabled
-        ? generateFakeInfo(seats as never, playerSeatId, undefined, rng)
+        ? generateFakeInfo(
+            seats as never,
+            playerSeatId,
+            undefined,
+            rng,
+            context.scriptRoleIds
+          )
         : generateRealInfo(seats as never, playerSeatId, rng);
 
       return {

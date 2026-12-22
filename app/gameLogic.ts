@@ -16,6 +16,12 @@ import {
   isGoodAlignment,
 } from "../src/utils/gameRules";
 import { isSeatDisabled } from "../src/utils/seatDisabled";
+import { isProtectedByAliveLeechHost } from "../src/utils/leechHostRule";
+import {
+  isTravelerEvil,
+  listAliveTravelerSlots,
+  type TravelerAlignments,
+} from "../src/utils/travelerSlots";
 import {
   resolveMastermindExtraDay,
   shouldEnterMastermindExtraDay,
@@ -30,7 +36,7 @@ import {
   type WinEvidence,
   type WinReasonCode,
 } from "../src/utils/winConditions/winReasonCodes";
-import type { GamePhase, Seat } from "./data";
+import type { GamePhase, Role, Seat } from "./data";
 import { roles } from "./data";
 
 // --- 类型定义 ---
@@ -151,6 +157,9 @@ export interface GameContext {
   cultLeaderUnanimousSeatId?: number | null;
   // 戏法师公开猜测全部命中
   conjurerCorrectSeatId?: number | null;
+  // 旅行者槽位与阵营（state.travelers 不在 seats 中，镇长三人胜与全邪恶判定需计入）
+  travelers?: (Role | null)[] | null;
+  travelerAlignments?: TravelerAlignments;
 }
 
 export type GameAction =
@@ -360,6 +369,13 @@ export function processGameEvent(
       // 3. Generic Execution Proof
       if (hasExecutionProof(target)) {
         logs.push(`🛡️ ${target.id + 1}号 免于处决`);
+        nextActionHint = "EXECUTION_BLOCKED";
+        break;
+      }
+
+      // 4. Lleech host alive protection
+      if (isProtectedByAliveLeechHost(nextSeats, target, "execution")) {
+        logs.push(`🩸 ${target.id + 1}号(痢蛭) 的宿主仍存活，免于处决`);
         nextActionHint = "EXECUTION_BLOCKED";
         break;
       }
@@ -657,6 +673,8 @@ function checkGameEndRaw(
     grandmotherGrandchildId = null,
     cultLeaderUnanimousSeatId = null,
     conjurerCorrectSeatId = null,
+    travelers = null,
+    travelerAlignments = null,
   } = options;
 
   // 0. 特殊即时胜利/失败触发 (未在金字塔中明确列出，但属于即时结算，置于顶层)
@@ -755,6 +773,11 @@ function checkGameEndRaw(
 
   const aliveSeats = seats.filter((s) => !s.isDead);
   const aliveCount = aliveSeats.length;
+  const aliveTravelerSlots = travelers ? listAliveTravelerSlots(travelers) : [];
+  const aliveTravelerSlotCount = aliveTravelerSlots.length;
+  const aliveGoodTravelerCount = aliveTravelerSlots.filter(
+    (slot) => !isTravelerEvil(travelerAlignments, slot.index)
+  ).length;
 
   /**
    * 🧠 主谋「是否生效」的**兜底自算**（2026-10-22 真凶修复）。
@@ -797,7 +820,8 @@ function checkGameEndRaw(
 
   // 1.1 恶魔全灭 -> 好人获胜 (除非受阻)
   if (totalEffectiveDemons === 0) {
-    // 官方【无神论者】：无邪恶角色在场，恶魔数量为0是预设状态；处决说书人时善良才获胜
+    // 官方【无神论者】：无邪恶角色在场，恶魔数量为0是预设状态；处决说书人时善良才获胜；
+    // 未处决说书人时仅跳过“恶魔全灭 ⇒ 善良胜”，不得短路后方圣徒/两人阈值/镇长和平等通用终局。
     if (atheistPresent) {
       if (storytellerExecuted) {
         return makeWinResult(
@@ -806,107 +830,101 @@ function checkGameEndRaw(
           { trigger: "storytellerExecuted_withAtheist" }
         );
       }
-      // 无神论者在场且未处决说书人，零恶魔属于常态，游戏继续
-      return {
-        isGameOver: false,
-        winner: null,
-        reason: "无神论者在场，零恶魔正常进行",
-      };
-    }
+    } else {
+      // M-15：LEGION_ALL_DEAD 不再提前 return —— 必须像其他恶魔全灭一样
+      // 先经过下方镜像双子阻挡检查与主谋逻辑，再在最终分支落 LEGION_ALL_DEAD。
 
-    // M-15：LEGION_ALL_DEAD 不再提前 return —— 必须像其他恶魔全灭一样
-    // 先经过下方镜像双子阻挡检查与主谋逻辑，再在最终分支落 LEGION_ALL_DEAD。
+      // 特例：主谋 (Mastermind) 触发用于在处决导致恶魔死亡时延续游戏
+      if (lastAction === "execution") {
+        const demoSeat = seats.find((s) => s.id === executedPlayerId);
+        const demonDied = Boolean(demoSeat && isPlayerDemon(demoSeat, seats));
+        // 唯一判据：utils/mastermindRule
+        if (
+          shouldEnterMastermindExtraDay({
+            mastermindActive: isMastermindActive,
+            demonDiedByExecution: demonDied,
+          })
+        ) {
+          return {
+            isGameOver: false,
+            winner: null,
+            reason: "主谋使游戏在恶魔死后继续（额外一夜一昼）",
+            extraDay: true,
+          };
+        }
 
-    // 特例：主谋 (Mastermind) 触发用于在处决导致恶魔死亡时延续游戏
-    if (lastAction === "execution") {
-      const demoSeat = seats.find((s) => s.id === executedPlayerId);
-      const demonDied = Boolean(demoSeat && isPlayerDemon(demoSeat, seats));
-      // 唯一判据：utils/mastermindRule
-      if (
-        shouldEnterMastermindExtraDay({
-          mastermindActive: isMastermindActive,
-          demonDiedByExecution: demonDied,
-        })
-      ) {
-        return {
-          isGameOver: false,
-          winner: null,
-          reason: "主谋使游戏在恶魔死后继续（额外一夜一昼）",
-          extraDay: true,
-        };
+        // 🔴 主谋额外一天结算：恶魔死后的额外白天中发生处决 ⇒ 其阵营落败
+        // 官方【主谋#1】：「沙巴洛斯死亡。在下一个白天，教授被处决且死亡。邪恶阵营获胜。」
+        // 官方【主谋#2】：「珀死亡。在下一个白天，教父被处决...由于一名邪恶玩家被处决，善良阵营获胜。」
+        if (isMastermindExtraDay && isMastermindActive) {
+          const r = resolveMastermindExtraDay(demoSeat as any);
+          return makeWinResult(
+            r.winner === "evil"
+              ? "MASTERMIND_EXECUTION_EVIL_WINS"
+              : "MASTERMIND_EXECUTION_GOOD_WINS",
+            r.reason,
+            {
+              executedSeatId: executedPlayerId,
+              executedRoleId: demoSeat?.role?.id ?? null,
+              mastermindSeatId:
+                seats.find(
+                  (s) =>
+                    s.role?.id === "mastermind" &&
+                    !s.isDead &&
+                    isSeatEffective(s)
+                )?.id ?? null,
+            }
+          );
+        }
       }
 
-      // 🔴 主谋额外一天结算：恶魔死后的额外白天中发生处决 ⇒ 其阵营落败
-      // 官方【主谋#1】：「沙巴洛斯死亡。在下一个白天，教授被处决且死亡。邪恶阵营获胜。」
-      // 官方【主谋#2】：「珀死亡。在下一个白天，教父被处决...由于一名邪恶玩家被处决，善良阵营获胜。」
-      if (isMastermindExtraDay && isMastermindActive) {
-        const r = resolveMastermindExtraDay(demoSeat as any);
+      // 检查邪恶双子阻挡（唯一事实源：utils/evilTwinHelper 的**严格**解析）
+      let goodWinBlockedByTwin = false;
+      //
+      // ⚠️ 失败关闭（2026-11-01 P0 复盘）：恶魔已死 + 场上仍有存活镜像双子，但配对
+      //   **无证据**（unresolved）时，既不能判善良胜、也不能落到下方「仅剩 2 人 ⇒ 邪恶胜」——
+      //   两个结论都依赖"善良双子是谁 / 是否存活"这一无法证明的事实。
+      //   ⇒ 不结束对局，交还说书人指定配对（UI 有指定入口），这才是 fail-closed。
+      const livingEvilTwin = seats.find(
+        (s) =>
+          s.role?.id === "evil_twin" && !s.isDead && !s.isPoisoned && !s.isDrunk
+      );
+      if (livingEvilTwin) {
+        const twin = resolveEvilTwinPair(seats, evilTwinPair);
+        if (!twin.resolved) {
+          return {
+            isGameOver: false,
+            winner: null,
+            reason:
+              "恶魔已死，但镜像双子配对未指定，无法判定胜负（请说书人指定对立善良双子）",
+          };
+        }
+        // 配对有证据：善良双子存活 ⇒ 善良无法获胜（官方 "Good can't win if you both live."），
+        // 游戏继续（好人还需处决邪恶双子），交由下方人数阈值收口。
+        if (twin.goodTwinSeat && !twin.goodTwinSeat.isDead) {
+          goodWinBlockedByTwin = true;
+        }
+      }
+
+      if (!goodWinBlockedByTwin) {
         return makeWinResult(
-          r.winner === "evil"
-            ? "MASTERMIND_EXECUTION_EVIL_WINS"
-            : "MASTERMIND_EXECUTION_GOOD_WINS",
-          r.reason,
+          hasLegionInPlay ? "LEGION_ALL_DEAD" : "DEMON_ALL_DEAD",
+          hasLegionInPlay ? "所有军团已被彻底消灭" : "恶魔已被彻底消灭",
           {
-            executedSeatId: executedPlayerId,
-            executedRoleId: demoSeat?.role?.id ?? null,
-            mastermindSeatId:
-              seats.find(
-                (s) =>
-                  s.role?.id === "mastermind" &&
-                  !s.isDead &&
-                  isSeatEffective(s)
-              )?.id ?? null,
+            livingDemonCount: 0,
+            aliveCount,
           }
         );
       }
+      // ⚠️ 被双子阻止 → 善良**无法**获胜，但**不代表**邪恶立刻获胜：
+      //    官方 Evil Twin："Good can't win if you both live."
+      //      → 只剥夺善良的胜利条件，游戏继续（好人还需处决邪恶双子）。
+      //    此时若人数已到官方阈值（仅剩 2 人非旅行者存活）→ 邪恶仍然获胜：
+      //      官方 Evil Twin Tips："evil will win if the Evil Twin and the Demon are
+      //      both alive when just 3 players are left alive"
+      //      （3 人 → 好人无处分票，下一轮必然只剩 2 人 → 邪恶胜）。
+      //    因此这里**继续向下**走 1.5 的人数阈值判定，而非直接 return。
     }
-
-    // 检查邪恶双子阻挡（唯一事实源：utils/evilTwinHelper 的**严格**解析）
-    let goodWinBlockedByTwin = false;
-    //
-    // ⚠️ 失败关闭（2026-11-01 P0 复盘）：恶魔已死 + 场上仍有存活镜像双子，但配对
-    //   **无证据**（unresolved）时，既不能判善良胜、也不能落到下方「仅剩 2 人 ⇒ 邪恶胜」——
-    //   两个结论都依赖"善良双子是谁 / 是否存活"这一无法证明的事实。
-    //   ⇒ 不结束对局，交还说书人指定配对（UI 有指定入口），这才是 fail-closed。
-    const livingEvilTwin = seats.find(
-      (s) =>
-        s.role?.id === "evil_twin" && !s.isDead && !s.isPoisoned && !s.isDrunk
-    );
-    if (livingEvilTwin) {
-      const twin = resolveEvilTwinPair(seats, evilTwinPair);
-      if (!twin.resolved) {
-        return {
-          isGameOver: false,
-          winner: null,
-          reason:
-            "恶魔已死，但镜像双子配对未指定，无法判定胜负（请说书人指定对立善良双子）",
-        };
-      }
-      // 配对有证据：善良双子存活 ⇒ 善良无法获胜（官方 "Good can't win if you both live."），
-      // 游戏继续（好人还需处决邪恶双子），交由下方人数阈值收口。
-      if (twin.goodTwinSeat && !twin.goodTwinSeat.isDead) {
-        goodWinBlockedByTwin = true;
-      }
-    }
-
-    if (!goodWinBlockedByTwin) {
-      return makeWinResult(
-        hasLegionInPlay ? "LEGION_ALL_DEAD" : "DEMON_ALL_DEAD",
-        hasLegionInPlay ? "所有军团已被彻底消灭" : "恶魔已被彻底消灭",
-        {
-          livingDemonCount: 0,
-          aliveCount,
-        }
-      );
-    }
-    // ⚠️ 被双子阻止 → 善良**无法**获胜，但**不代表**邪恶立刻获胜：
-    //    官方 Evil Twin："Good can't win if you both live."
-    //      → 只剥夺善良的胜利条件，游戏继续（好人还需处决邪恶双子）。
-    //    此时若人数已到官方阈值（仅剩 2 人非旅行者存活）→ 邪恶仍然获胜：
-    //      官方 Evil Twin Tips："evil will win if the Evil Twin and the Demon are
-    //      both alive when just 3 players are left alive"
-    //      （3 人 → 好人无处分票，下一轮必然只剩 2 人 → 邪恶胜）。
-    //    因此这里**继续向下**走 1.5 的人数阈值判定，而非直接 return。
   }
 
   // --- 1.2 【处决特殊结算】特殊角色导致邪恶获胜 (圣徒、地精、双子) ---
@@ -1038,12 +1056,15 @@ function checkGameEndRaw(
     executedPlayerId === null &&
     (lastAction === "execution" || lastAction === "check_phase");
 
+  const totalAliveForMayor = aliveCount + aliveTravelerSlotCount;
+  const totalAliveGood = aliveGood.length + aliveGoodTravelerCount;
+
   const peacefulMayorSeat = aliveSeats.find(
     (s) => s.role?.id === "mayor" && isSeatEffective(s)
   );
   const hasMayorPeacefulWin =
     isNoExecutionResolution &&
-    aliveCount === 3 && // 恰好 3 人存活（aliveSeats 含旅行者 → 与官方口径一致）
+    totalAliveForMayor === 3 && // 恰好 3 人存活（含旅行者槽位 → 与官方口径一致）
     !!peacefulMayorSeat;
 
   // ⭐ 官方优先规则：「If both teams would win at the same time, good wins.」
@@ -1057,18 +1078,18 @@ function checkGameEndRaw(
     return makeWinResult(
       mayorIsEvil ? "MAYOR_CONVERTED_PEACEFUL_WIN" : "MAYOR_PEACEFUL_WIN",
       "镇长触发和平获胜条件",
-      { aliveCount, mayorSeatId: peacefulMayorSeat.id }
+      { aliveCount: totalAliveForMayor, mayorSeatId: peacefulMayorSeat.id }
     );
   }
 
   if (hasLegionInPlay) {
     // 军团在场专属规则：
     // 军团开局占全场多数，故豁免常规人数阈值判定
-    // 邪恶获胜条件：存活善良人数 <= 1（无法达成全灭恶魔）或存活总人数 <= 2 且有军团存活
+    // 邪恶获胜条件：存活善良（含善良旅行者）归零（无法提名）或核心存活总人数 <= 2 且有军团存活
     // M-15：移除「善良剩 1 人立即判邪恶胜」的非官方条件，只保留：
-    //   ① 存活者全为邪恶（aliveGood===0，没人能提名）；② 仅剩 2 人规则。
+    //   ① 存活者全为邪恶（totalAliveGood===0，没人能提名）；② 仅剩 2 人规则。
     if (
-      aliveGood.length === 0 ||
+      totalAliveGood === 0 ||
       (aliveCount <= 2 && totalEffectiveDemons > 0)
     ) {
       return makeWinResult(
@@ -1082,10 +1103,10 @@ function checkGameEndRaw(
       );
     }
   } else {
-    // 官方点名允许的提前结束：存活者**全部为邪恶** → 善良无法提名恶魔
+    // 官方点名允许的提前结束：存活者**全部为邪恶**（含善良旅行者不在场）→ 善良无法提名恶魔
     if (
       totalEffectiveDemons > 0 &&
-      aliveGood.length === 0 &&
+      totalAliveGood === 0 &&
       aliveEvil.length > 0
     ) {
       return makeWinResult(

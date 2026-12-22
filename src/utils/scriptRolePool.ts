@@ -8,7 +8,71 @@
  * 约定：snapshot.scriptRoleIds 存在且非空 ⇒ 只允许该集合内的角色；
  * 缺失（旧测试 / 未提供剧本）才降级全量，保证向后兼容。
  */
-import { roles, type Role } from "../../app/data";
+import {
+  roles,
+  scripts,
+  type Role,
+  type Script,
+  type Seat,
+} from "../../app/data";
+
+/**
+ * 解析当前对局允许的角色池：
+ * 1. 若提供了 selectedScript，按 roleIds 或剧本归属过滤；
+ * 2. 若缺失 selectedScript，优先根据在场角色所属的首个完整剧本收敛，避免跨剧本泄漏。
+ */
+export function resolveScriptScopedRoles(
+  selectedScript: Script | null,
+  seats: Seat[],
+  roleList: Role[] = roles
+): Role[] {
+  const visible = roleList.filter((r) => !r.hidden);
+  if (selectedScript) {
+    if (
+      Array.isArray(selectedScript.roleIds) &&
+      selectedScript.roleIds.length > 0
+    ) {
+      const allowedIds = new Set(selectedScript.roleIds);
+      return visible.filter((r) => allowedIds.has(r.id));
+    }
+    return visible.filter(
+      (r) =>
+        !r.script ||
+        r.script === selectedScript.name ||
+        r.script === selectedScript.id ||
+        (selectedScript.id === "trouble_brewing" && !r.script) ||
+        (selectedScript.id === "bad_moon_rising" &&
+          (!r.script || r.script === "黯月初升")) ||
+        (selectedScript.id === "sects_and_violets" &&
+          (!r.script || r.script === "梦陨春宵")) ||
+        (selectedScript.id === "midnight_revelry" &&
+          (!r.script || r.script === "夜半狂欢"))
+    );
+  }
+  const inPlayIds = seats
+    .map((s) => s.role?.id)
+    .filter((id): id is string => Boolean(id));
+  if (inPlayIds.length > 0) {
+    const coveringScripts = scripts.filter((sc) =>
+      inPlayIds.every((id) => sc.roleIds?.includes(id))
+    );
+    if (coveringScripts.length > 0) {
+      const allowedIds = new Set(coveringScripts[0].roleIds ?? []);
+      return visible.filter((r) => allowedIds.has(r.id));
+    }
+    const inPlayScriptNames = new Set(
+      seats
+        .map((s) => s.role?.script)
+        .filter((name): name is string => Boolean(name))
+    );
+    if (inPlayScriptNames.size > 0) {
+      return visible.filter(
+        (r) => !r.script || inPlayScriptNames.has(r.script)
+      );
+    }
+  }
+  return visible.filter((r) => !r.script || r.script === "暗流涌动");
+}
 
 export function getScriptRolesForType(
   scriptRoleIds: unknown,

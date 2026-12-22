@@ -49,7 +49,10 @@
  */
 
 import { roles } from "../../../app/data";
-import { getScriptRoleNamesForType } from "../../utils/scriptRolePool";
+import {
+  getScriptRoleNamesForType,
+  resolveScriptScopedRoles,
+} from "../../utils/scriptRolePool";
 import type { MiddlewareContext } from "../../utils/middlewareTypes";
 import { applyInfoSeatMark } from "../../utils/seatMarks";
 import {
@@ -194,8 +197,12 @@ function getScriptMinionRoles(seats: PlayerLookup[], scriptRoleIds?: unknown): s
       seatNames.add(seat.role.name);
     }
   }
+  const effectiveScriptIds =
+    Array.isArray(scriptRoleIds) && scriptRoleIds.length > 0
+      ? scriptRoleIds
+      : resolveScriptScopedRoles(null, seats as any).map((r) => r.id);
   // P1-1：兜底池只允许**当前剧本内**的爪牙角色，严禁跨剧本泄露。
-  return getScriptRoleNamesForType(scriptRoleIds, "minion", seatNames);
+  return getScriptRoleNamesForType(effectiveScriptIds, "minion", seatNames);
 }
 
 /**

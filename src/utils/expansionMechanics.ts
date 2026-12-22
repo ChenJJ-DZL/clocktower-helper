@@ -119,7 +119,14 @@ export function injectChoirboyKing<T extends { id: string; type: string }>(
   if (!kingRole) {
     return { items, changed: false, replacedId: null, reason: "king 角色未注册" };
   }
-  const target = items.find((r) => r.type === "townsfolk" && r.id !== "choir_boy");
+  // Prefer replacing a Townsfolk without setup side effects (e.g. avoid overwriting Balloonist's +1 Outsider setup)
+  const target =
+    items.find(
+      (r) =>
+        r.type === "townsfolk" &&
+        r.id !== "choir_boy" &&
+        r.id !== "balloonist"
+    ) ?? items.find((r) => r.type === "townsfolk" && r.id !== "choir_boy");
   if (!target) {
     return { items, changed: false, replacedId: null, reason: "无可用镇民可替换" };
   }
@@ -137,10 +144,8 @@ export function applyChoirboyKingSetup(
   if (!res.changed) {
     return { seats, changed: false, replacedSeatId: null, reason: res.reason };
   }
-  // 找出被替换的座位：原本是目标镇民、现在应当变成 king 的那个
-  const targetSeat = seats.find(
-    (s: any) => s.role?.type === "townsfolk" && s.role?.id !== "choir_boy"
-  );
+  // 找出被替换的座位：以 injectChoirboyKing 选中的 replacedId 为准，保持两条设置路径单一事实来源
+  const targetSeat = seats.find((s: any) => s.role?.id === res.replacedId);
   if (!targetSeat) {
     return { seats, changed: false, replacedSeatId: null, reason: "无可用镇民可替换" };
   }

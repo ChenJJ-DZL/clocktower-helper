@@ -1,5 +1,35 @@
 # 更新日志
 
+## W12.16（正式发版）— 复测报告（2026-12-21）全面修复与版本同步（2026-12-22）
+
+> 基于《clocktower-helper W12.15.326 复测报告（2026-12-21）》完成代码核验、规则与链路修复、补充回归测试，并正式将应用版本号从 `W12.15.326` 升级为 `W12.16`。
+
+### 一、已验证澄清（保持官方口径不变）
+- **H-03（弄臣 `fool` 类型）**：经核对官方百科文档（`src/data/officialRoleDocs.json`）、`src/roles/townsfolk/fool.ts`、`src/data/rolesData.json` 及《黯月初升》标准 13 镇民 / 4 外来者 / 4 爪牙 / 4 恶魔配比，弄臣官方属于**镇民（`townsfolk`）**，并非外来者，保留现有定义并在回归测试中锁定校验。
+
+### 二、阻断级与规则链修复
+1. **B1 魔鬼代言人处决免死接线**：新增无环辅助模块 `src/utils/executionProtection.ts`（`isProtectedByDevilsAdvocate`，经 `bmrMechanics.ts` 再导出）；打通 `gameRules.ts::hasExecutionProof`、`app/gameLogic.ts`（`EXECUTE_PLAYER` 尊重魔鬼代言人及存活寄生宿主 `isProtectedByAliveLeechHost` 处决保护）与 `useExecutionHandlers.ts::executePlayer`（免死时保持 `isDead: false`、清理保护标记、记录「免于死亡」日志、跳过死亡触发链）。
+2. **B2 驱魔人封锁恶魔当晚行动**：`bmrMechanics.ts` 新增 `isSeatBlockedByExorcist`；`useNightActionHandler.ts` 向 `exorcist` 快照传入 `lastExorcistTarget` 并在命中恶魔时写入黄昏过期的 `exorcist_blocked` 状态，同时在 `executeViaNewEngine` 二次拦截被封锁恶魔的自身行动；`useNightSnapshot.ts::continueToNextAction` 与 `invariantTesting/simulator.ts::simulateNight` 同步跳过被封锁的恶魔步骤。
+3. **M-01 首夜洗脑师告知恶魔防重**：`src/utils/nightInfoAdapter.ts` 将显式系统步骤 `CERENOVUS_NOTICE_STEP_ID` 判断前移至「首夜无自主行动恶魔转 `demon_info`」分支之前，避免重复触发恶魔互认。
+4. **R-02 & R-05 旅行者槽位纳入终局计算**：新增无环模块 `src/utils/travelerSlots.ts`（`travelerHooks.ts` 再导出）；`mayorRule.ts::resolveMayorDuskWin` 增加 `travelers` 参数、`app/gameLogic.ts::checkGameEndRaw` 在 `hasMayorPeacefulWin` / `ONLY_EVIL_ALIVE` / `LEGION_THRESHOLD` 纳入存活善良旅行者，并经 `useLogicDispatcher.ts` 与 `useGameController.ts` 接入生产状态；同步更新 `scripts/conformance/mutation.ts` 中的 `gl4-mayor-three-alive-boundary` 定位表达式。
+5. **R-03 无神论者零恶魔仅跳过恶魔全灭支路**：`app/gameLogic.ts` 收窄 `atheistPresent` 判定，未处决说书人时仅跳过 1.1「恶魔全灭 ⇒ 善良胜」，确保 2 人存活、处决圣徒、镇长和平日等通用终局条件仍正常评估。
+6. **R-04 & H-05 涡流失能停效与咖啡师免疫**：`vortoxWorld.ts::isVortoxWorldActive` 改为 `isBaristaCleared(s) || !isSeatDisabled(s, seats)`；同步替换 `abilityPriorityMiddleware.ts` 与 `useDayActions.ts` 中 4 处内联涡流判断。
+7. **M-02 & R-07 全剧本允许提名已死亡玩家**：`DayActionModal.tsx` 在 `nominate` 模式下对所有剧本放开已死亡有角色座位并补充 `💀` / `已死亡` 状态标识。
+8. **R-08 & R-13 剧本角色池防跨剧本泄漏**：在 `scriptRolePool.ts` 提取统一函数 `resolveScriptScopedRoles`，接入 `nightLogic.ts`、`nightInfoGenerator.ts`（扩展 `NightActionContext.scriptRoleIds`）、以及 `librarian` / `washerwoman` / `investigator` 的能力与对话适配层，避免缺失 `selectedScript` 时假信息泄漏剧外角色；同步修正 `app/page.tsx::handleQuickTest` 改从 `selectedScript.roleIds` 抽取酒鬼/疯子伪装池。
+9. **R-10 & R-11 贞洁者与僵怖假死处决链路**：`useDayActions.ts` 移除贞洁者对「中毒/醉酒镇民提名者」的禁用限制，并将立即处决改经 `EXECUTE_PLAYER` 派发以计入利维坦 `goodExecutionsCount`；`useExecutionHandlers.ts` 在僵怖首次假死早退分支补充 `setTodayExecutedId` 与 `checkGameOver` 以推进恐惧之灵等处决目标检查。
+10. **H-04 / R-06 / R-12 / R-15 配比修正与告警传播**：`GameSetup.tsx` 移除教父 `0` 选项并补充 `[-1, +1]` 提示与实时配比警告条；`quickStartGenerator.ts` 在随机发牌模式下为教父（`-1 | +1`）与气球驾驶员（`0 | +1`）随机行使设置调整并返回 `warnings` 与 `appliedAdjustments`；`expansionMechanics.ts::injectChoirboyKing` 保护 `balloonist` 不被国王注入优先顶替（并令 `applyChoirboyKingSetup` 按 `replacedId` 对齐）；`QuickStartModal.tsx`、`useSetupManager.ts` 与 `app/page.tsx` 接入警告展示与日志去重。
+11. **R-09 / R-14 / M-09 / M-13 / B5 / R-01**：收严 `terminalRules.ts` 专属胜因阵营方向校验；为 `sweetheart.ability.ts` 补齐 `wakePromptId: "role.sweetheart.wake"`；增强 `SeatNode.tsx` 幽灵票可访问标识（`aria-label`/`title`/`票`）；补充 `storytellerTips.ts` 系统步骤及 BMR/S&V 角色提示；将 `p1_5_special_win_wiring.test.ts` 源码正则断言改为行为测试；同步 `package.json` 与 `src/constants/version.ts` 至 `W12.16`。
+
+### 三、回归测试与验收（2026-12-22）
+- 新增 `src/utils/__tests__/w1216_audit_fixes.test.tsx`（19 用例），并修正 `script_player_count_matrix.test.ts` 以传入 `res.appliedAdjustments`。
+- 验收实测结果（全部在最终代码改动后执行）：
+  - `npm run type`（`tsc --noEmit`）0 错；`npm run circular`（`madge --circular`，637 文件）0 环；`npx biome lint --diagnostic-level=error app src tests e2e scripts`（1176 文件）0 错。
+  - `npm test`（`vitest run`）：**461 文件 / 6457 用例全部通过**（89.98s）。
+  - `npm run conformance:audit`：**P0=0 P1=0 P2=0 INFO=44 waived=20**（mutation `23/23`）。
+  - `npx tsx scripts/conformance/chaos.ts --all --games 100`：**9 剧本 × 100 局 = 900 局 0 违例**。
+  - `npm run build`（`next build`）：编译与静态页面导出成功。
+  - 针对性 Playwright E2E（8 组 spec 共 54 条，运行于本地 `127.0.0.1:3100`）：**50 passed / 4 failed**（`poppyganda/cerenovus_notice_queue`、`fabled_traveler_flow`、`sects_and_violets`、`trouble_brewing/game_end_regression`、`d1_seat_click`、`smoke` 全部通过；4 条失败为既有的 `center_hud_no_overlap` fabled 双行按钮视口越界及 `bad_moon_rising` S05 沙巴洛斯用例未显式指定同座次旅店老板默认保护目标导致的测试冲突，非本次改动引入）。
+
 ## W12.16 — 盲区收口：异端分子判胜 / 限（Xaan）中毒 / 毒源动态失效 / 范例与 E2E 补盲（2026-12-16）
 
 > 承接 W12.15.326 之后的增量审计：把已检出问题残留边角、新判胜未登记、官方范例与 E2E 断言盲区一并收口（未升版本号，应用版本仍为 W12.15.326）。

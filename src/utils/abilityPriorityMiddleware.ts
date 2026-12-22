@@ -9,6 +9,7 @@ import {
   getNoDashiiPoisonedPlayers,
   isBaristaCleared,
 } from "./gameRules";
+import { isVortoxWorldActive } from "./vortoxWorld";
 
 /**
  * 全局优先级计算中间件
@@ -135,9 +136,7 @@ export const abilityPriorityCalculation = async (
     ? "drunk"
     : ((seat as any).charadeRole?.id ?? seat.role?.id ?? "");
 
-  const hasAliveVortoxDemon = snapshot.seats.some(
-    (s: any) => s.role?.id === "vortox" && !s.isDead
-  );
+  const hasAliveVortoxDemon = isVortoxWorldActive(snapshot.seats);
   const isVortoxWorld = Boolean(
     (snapshot.globalEffects?.vortoxWorld ??
       snapshot.vortoxWorld ??

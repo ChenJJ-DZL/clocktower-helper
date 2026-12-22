@@ -56,6 +56,7 @@ import {
   isBaristaCleared,
 } from "../utils/gameRules";
 import { isSeatDisabled } from "../utils/seatDisabled";
+import { isSeatBlockedByExorcist } from "../utils/bmrMechanics";
 import { resolveGrandmotherChainDeaths } from "../utils/grandmotherChain";
 import {
   isProtectedByAliveLeechHost,
@@ -453,6 +454,44 @@ export async function executeViaNewEngine(
     return false;
   }
 
+  const actorId =
+    context.nightInfo?.seat?.id ??
+    (ability as any).seatId ??
+    context.seats.find((s) => s.role?.id === roleId)?.id ??
+    findAbilityGrantingSeat(context.seats as any[], roleId)?.id ??
+    -1;
+  const actorSeat = context.seats.find((s) => s.id === actorId);
+  const rawRoleName =
+    context.nightInfo?.effectiveRole?.name || actorSeat?.role?.name || roleId;
+  const seatPrefix = actorId >= 0 ? `${actorId + 1}号-` : "";
+  const roleName = `${seatPrefix}${rawRoleName.replace(/^\d+号[-_]/, "")}`;
+  const playerFacingRoleObj =
+    context.nightInfo?.playerFacingRole ?? getPlayerFacingRole(actorSeat);
+  const playerFacingRoleLabel = playerFacingRoleObj?.name
+    ? seatPrefix + String(playerFacingRoleObj.name).replace(/^\d+号[-_]/, "")
+    : roleName;
+
+  // ✝️ 驱魔人封锁：当晚被驱魔人选中的恶魔无法因自身能力行动
+  const isActorDemon =
+    actorSeat != null &&
+    (isSeatDemon(actorSeat) ||
+      Boolean(actorSeat.isDemonSuccessor) ||
+      Boolean((actorSeat as any).isLilMonstaHolder) ||
+      Boolean(actorSeat.statusDetails?.includes("is_lil_monsta")));
+  if (
+    isActorDemon &&
+    roleId !== "demon_info" &&
+    roleId !== LEGION_MUTUAL_RECOGNITION_ID &&
+    isSeatBlockedByExorcist(actorSeat, context.nightCount)
+  ) {
+    context.addLog(
+      `✝️ 驱魔人封锁生效：${actorId + 1}号(${playerFacingRoleLabel}) 今晚被驱魔人封锁，无法行动`
+    );
+    context.setCurrentModal(null);
+    context.continueToNextAction();
+    return true;
+  }
+
   // ---------- 构建 MiddlewareContext ----------
   // 双向翻译：将 React Seat 的遗留字段翻译为 statusEffects
   //
@@ -487,16 +526,16 @@ export async function executeViaNewEngine(
    *   必须在构造 snapshot **之前**算出来：侍女的统计要的是「她之前被唤醒过的人」，
    *   不含她自己。所以顺序是「先取值 → 构造快照 → 再把它自己加进集合」。
    */
-  const currentActorId =
-    (context.nightInfo?.seat?.id as number | undefined) ??
-    context.seats.find((s) => s.role?.id === roleId)?.id ??
-    -1;
+  const currentActorId = actorId;
 
   const gameStateSnapshot: GameStateSnapshot = {
     nightCount: context.nightCount,
     seats: snapshotSeats,
     statusEffects: {},
     gamePhase: context.gamePhase,
+    ...(roleId === "exorcist" && (actorSeat as any)?.lastExorcistTarget != null
+      ? { lastExorcistTarget: (actorSeat as any).lastExorcistTarget }
+      : {}),
     // 🔧 送葬者修复：能力管道快照补传 todayExecutedId。
     //   guide 路径（nightInfoGenerator）用上下文 todayExecutedId 找到被处决者，
     //   但 executeViaNewEngine 构造的快照此前不含该字段，导致送葬者
@@ -537,22 +576,6 @@ export async function executeViaNewEngine(
   // 🎭 能力继承路由（SST：utils/grantedAbilityHelper）
   //   小精灵/哲学家「角色不变、能力叠加」——原角色不在场时由继承者顶上其行动槽。
   //   ⚠️ 2026-09-20：此前这里硬编码 `role.id === "pixie"`，哲学家无法走通。
-  const actorId =
-    context.nightInfo?.seat?.id ??
-    (ability as any).seatId ??
-    context.seats.find((s) => s.role?.id === roleId)?.id ??
-    findAbilityGrantingSeat(context.seats as any[], roleId)?.id ??
-    -1;
-  const actorSeat = context.seats.find((s) => s.id === actorId);
-  const rawRoleName =
-    context.nightInfo?.effectiveRole?.name || actorSeat?.role?.name || roleId;
-  const seatPrefix = actorId >= 0 ? `${actorId + 1}号-` : "";
-  const roleName = `${seatPrefix}${rawRoleName.replace(/^\d+号[-_]/, "")}`;
-  const playerFacingRoleObj =
-    context.nightInfo?.playerFacingRole ?? getPlayerFacingRole(actorSeat);
-  const playerFacingRoleLabel = playerFacingRoleObj?.name
-    ? seatPrefix + String(playerFacingRoleObj.name).replace(/^\d+号[-_]/, "")
-    : roleName;
 
   const middlewareContext = {
     snapshot: gameStateSnapshot,
@@ -2288,13 +2311,55 @@ export async function executeViaNewEngine(
         }
       }
 
-      // 同步 isGoodTwin / 一次性夜间能力消耗 / selfDeadTrigger hasAbilityEvenDead（全不可变更新后再统一 setSeats）
+      const exorcistRes =
+        roleId === "exorcist"
+          ? ((resultContext as any)?.meta?.exorcistResult ||
+            (resultContext as any)?.snapshot?._abilityResults?.exorcist)
+          : null;
+      // 同步 isGoodTwin / 一次性夜间能力消耗 / selfDeadTrigger hasAbilityEvenDead / 驱魔人封锁（全不可变更新后再统一 setSeats）
       const goodTwinSeatIdFromPair =
         evilTwinPair != null
           ? (evilTwinPair.goodSeatId ?? evilTwinPair.goodId)
           : null;
       syncedSeats = syncedSeats.map((s) => {
         let nextSeat: any = s;
+        if (exorcistRes && s.id === actorId) {
+          if (exorcistRes.targetId != null) {
+            nextSeat = {
+              ...nextSeat,
+              lastExorcistTarget: exorcistRes.targetId,
+            };
+          }
+        }
+        if (
+          exorcistRes?.blocked === true &&
+          exorcistRes.targetId != null &&
+          s.id === exorcistRes.targetId
+        ) {
+          const prevEffects = (nextSeat.statusEffects ?? []).filter(
+            (e: any) =>
+              !(
+                e?.type === "exorcist_blocked" &&
+                (e?.appliedAtNight == null ||
+                  e.appliedAtNight === context.nightCount)
+              )
+          );
+          nextSeat = {
+            ...nextSeat,
+            statusEffects: [
+              ...prevEffects,
+              {
+                type: "exorcist_blocked",
+                source: "exorcist",
+                sourceSeatId: actorId,
+                appliedAtNight: context.nightCount,
+                expiresAtNight: context.nightCount + 1,
+                expiresAtDusk: true,
+                duration: "until_dusk",
+              },
+            ],
+          };
+        }
         if (selfDeadTriggerIds.has(s.id) && !nextSeat.hasAbilityEvenDead) {
           nextSeat = { ...nextSeat, hasAbilityEvenDead: true };
         }

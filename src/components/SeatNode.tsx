@@ -836,11 +836,15 @@ export const SeatNode: React.FC<SeatNodeProps> = (props) => {
         {/* 幽灵票标记 */}
         {s.isDead && s.hasGhostVote && (
           <div
-            className={`absolute ${isPortrait ? "-bottom-1 -right-1" : "-bottom-1 -right-1"} ${isPortrait ? "w-4 h-4" : "w-5 h-5"} bg-white rounded-full border-2 border-slate-900 flex items-center justify-center shadow-md z-30`}
+            role="img"
+            title="保留幽灵票（死亡后仍可用一次投票权）"
+            aria-label="拥有幽灵票"
+            data-testid={`ghost-vote-token-${s.id}`}
+            className={`absolute ${isPortrait ? "-bottom-1 -right-1" : "-bottom-1 -right-1"} ${isPortrait ? "w-5 h-5" : "w-6 h-6"} bg-white rounded-full border-2 border-slate-900 flex items-center justify-center shadow-md z-30`}
           >
-            <div
-              className={`${isPortrait ? "w-1.5 h-1.5" : "w-2 h-2"} bg-black rounded-full`}
-            ></div>
+            <span className="text-[10px] font-black text-slate-900 leading-none select-none">
+              票
+            </span>
           </div>
         )}
 

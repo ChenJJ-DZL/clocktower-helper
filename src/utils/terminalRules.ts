@@ -98,12 +98,18 @@ export function verifyTerminalOutcome(
     (s) => typeOf(s) === "demon" || s.role?.id === "legion"
   );
 
-  // 异端分子：胜负对调（只要在场即有效，含哲学家/能力获得者）
+  // 异端分子 / 戏子：胜负对调（只要在场即有效，含哲学家/能力获得者）
   const hereticActive = seats.some(
     (s) =>
       s.role?.id === "heretic" ||
       s.philosopherGainedRole === "heretic" ||
       s.grantedRoleId === "heretic"
+  );
+  const actorActive = seats.some(
+    (s) =>
+      s.role?.id === "actor" ||
+      s.philosopherGainedRole === "actor" ||
+      s.grantedRoleId === "actor"
   );
 
   const goodWouldWin = !demonAlive;
@@ -112,11 +118,51 @@ export function verifyTerminalOutcome(
   const why = (input.winReason ?? "").trim();
   const specialHit = SPECIAL_WIN_PATTERNS.find((re) => re.test(why));
   /**
-   * 专属胜利**优先于**通用四条：例如「善良双子被处决」触发邪恶胜时，
-   * 恶魔可能已死且存活恰好 2 人（通用四条会推出善良胜）——专属规则仍应压过通用四条。
-   * （X05 seed=94012 实测：镜像双子处决善良双子，旧实现只在 expected===null 时才看专属胜因，误报「胜方判反」。）
+   * 专属胜利**优先于**通用四条，但仍必须校验证据与胜方方向一致（R-09）：
+   * 防止「圣徒被处决（无异端/戏子）却判善良胜」等胜负反判被短路放过。
    */
   if (specialHit && input.winner !== null) {
+    const inferredSpecialSide = ((): "good" | "evil" | null => {
+      if (/所有军团.*彻底消灭/.test(why)) return "good";
+      if (
+        /落难少女|呆瓜|圣徒|地精|善良双子|涡流|全为邪恶|战胜军团/.test(why) ||
+        (/利维坦/.test(why) && /第.*5|善良/.test(why)) ||
+        /祖母/.test(why)
+      ) {
+        return "evil";
+      }
+      if (/无神论者|猎手/.test(why)) return "good";
+      if (/所有玩家均已死亡/.test(why)) return demonAlive ? "evil" : "good";
+      if (/和平获胜|仅剩三名玩家/.test(why)) {
+        const mayorSeat = seats.find(
+          (s) => s.role?.id === "mayor" && s.isDead !== true
+        );
+        if (mayorSeat) {
+          return (mayorSeat as any).isEvilConverted ? "evil" : "good";
+        }
+      }
+      if (/善良(阵营)?获胜/.test(why) && !/反转|对调/.test(why)) return "good";
+      if (/邪恶(阵营)?获胜/.test(why) && !/反转|对调/.test(why)) return "evil";
+      return null;
+    })();
+
+    if (
+      inferredSpecialSide !== null &&
+      !hereticActive &&
+      !actorActive &&
+      !/异端分子|戏子|反转|对调/.test(why) &&
+      input.winner !== inferredSpecialSide
+    ) {
+      return {
+        ok: false,
+        expected: inferredSpecialSide,
+        special: true,
+        demonAlive,
+        aliveCount: aliveCountable.length,
+        reason: `专属胜因【${why}】指向 ${inferredSpecialSide}，但 UI 显示为 ${input.winner}`,
+      };
+    }
+
     return {
       ok: true,
       expected: null,
